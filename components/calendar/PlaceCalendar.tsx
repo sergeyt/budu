@@ -46,7 +46,12 @@ export default function PlaceCalendar({
 }: {
   timezone: string;
   events: CalendarEventItem[];
-  onRangeChange?: (from: Date, to: Date) => Promise<void>;
+  /** `isLatest` turns false once another range is requested. */
+  onRangeChange?: (
+    from: Date,
+    to: Date,
+    isLatest: () => boolean,
+  ) => Promise<void>;
   onEventClick?: (eventId: string) => void;
 }) {
   // en-GB rather than en-US: 24-hour clock, week starts on Monday.
@@ -80,14 +85,16 @@ export default function PlaceCalendar({
     end: Temporal.ZonedDateTime;
   }) => {
     const request = ++lastRequest.current;
+    const isLatest = () => request === lastRequest.current;
     setLoading(true);
     try {
       await onRangeChangeRef.current?.(
         new Date(range.start.epochMilliseconds),
         new Date(range.end.epochMilliseconds),
+        isLatest,
       );
     } finally {
-      if (request === lastRequest.current) {
+      if (isLatest()) {
         setLoading(false);
       }
     }

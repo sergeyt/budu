@@ -1,6 +1,8 @@
 {
   "common": {
-    "loading": "Загрузка…"
+    "loading": "Загрузка…",
+    "discard_changes": "Закрыть без сохранения изменений?",
+    "skip_to_content": "К содержанию"
   },
   "home": {
     "title": "Я БУДУ ТУТ"
@@ -27,6 +29,8 @@
     "open_map": "Открыть на карте"
   },
   "register": {
+    "confirm_leave": "Отменить запись?",
+    "confirm_leave_waitlist": "Выйти из листа ожидания?",
     "no_upcoming_event": "Нет ближайшего события.",
 
     "today": "Сегодня в",
@@ -233,6 +237,7 @@
     "channel_save_failed": "Не удалось сохранить канал",
     "channel_remove_failed": "Не удалось удалить канал",
     "channel_add": "Добавить",
+    "confirm_channel_remove": "Больше не публиковать анонсы в «{channel}»?",
     "channel_remove": "Убрать",
     "md_title": "Расписание в Markdown",
     "md_hint": "Скачайте, отредактируйте как текст, затем загрузите или примените. Шаблоны, которых нет в файле, будут удалены.",

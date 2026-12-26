@@ -1,6 +1,8 @@
 {
   "common": {
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "discard_changes": "Discard unsaved changes?",
+    "skip_to_content": "Skip to content"
   },
   "home": {
     "title": "I'LL BE"
@@ -27,6 +29,8 @@
     "open_map": "Open map"
   },
   "register": {
+    "confirm_leave": "Cancel your registration?",
+    "confirm_leave_waitlist": "Leave the waitlist?",
     "no_upcoming_event": "No upcoming event for this place.",
 
     "today": "Today at",
@@ -237,6 +241,7 @@
     "channel_save_failed": "Could not save the channel",
     "channel_remove_failed": "Could not remove the channel",
     "channel_add": "Add",
+    "confirm_channel_remove": "Stop announcing in “{channel}”?",
     "channel_remove": "Remove",
     "md_title": "Markdown schedule",
     "md_hint": "Download, edit as text, then upload or apply. Templates missing from the file are deleted.",

@@ -41,6 +41,7 @@ export function useEventRegistration(
   opts?: { onRegsChange?: (regs: Registration[]) => void },
 ): EventRegistrationState {
   const t = useTranslations("errors");
+  const tr = useTranslations("register");
   const showError = (e: unknown, fallback: string) => {
     const key = e instanceof ApiError && e.code && ERROR_KEYS[e.code];
     toast.error({ title: t(key || fallback) });
@@ -97,6 +98,13 @@ export function useEventRegistration(
 
   const unregister = () => {
     if (!event) {
+      return;
+    }
+    const question =
+      myReg?.status === RegistrationStatus.RESERVED
+        ? "confirm_leave_waitlist"
+        : "confirm_leave";
+    if (!confirm(tr(question))) {
       return;
     }
     startTransition(async () => {

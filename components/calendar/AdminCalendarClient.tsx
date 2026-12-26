@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Box, HStack } from "@chakra-ui/react";
 import { Heading, Link, Text, toast } from "@/ui/index";
@@ -12,6 +11,10 @@ import EventDetailDrawer, {
   type EventDetailData,
 } from "@/components/calendar/EventDetailDrawer";
 import { api } from "@/lib/api";
+import { useSelectedEvent } from "@/lib/hooks/useSelectedEvent";
+
+const loadEvent = (eventId: string): Promise<EventDetailData> =>
+  api.events.detail(eventId);
 
 export default function AdminCalendarClient({
   placeId,
@@ -23,21 +26,18 @@ export default function AdminCalendarClient({
   timezone: string;
 }) {
   const t = useTranslations("calendar");
-  const searchParams = useSearchParams();
   const [events, setEvents] = useState<CalendarEventItem[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(
-    searchParams.get("event"),
-  );
-  const [detail, setDetail] = useState<EventDetailData | null>(null);
-  const [detailLoading, setDetailLoading] = useState(!!selectedId);
 
   const loadRange = useCallback(
-    async (from: Date, to: Date) => {
+    async (from: Date, to: Date, isLatest: () => boolean) => {
       try {
         const list = await api.places.events(placeId, {
           from: from.toISOString(),
           to: to.toISOString(),
         });
+        if (!isLatest()) {
+          return;
+        }
         setEvents(
           list.map((e) => ({
             id: e.id,
@@ -50,34 +50,18 @@ export default function AdminCalendarClient({
           })),
         );
       } catch {
-        toast.error({ title: t("load_failed") });
+        if (isLatest()) {
+          toast.error({ title: t("load_failed") });
+        }
       }
     },
     [placeId, t],
   );
 
-  const loadDetail = useCallback(async (eventId: string) => {
-    setDetailLoading(true);
-    try {
-      const data = await api.events.detail(eventId);
-      setDetail(data);
-    } catch {
-      setDetail(null);
-    } finally {
-      setDetailLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!selectedId) {
-      setDetail(null);
-      return;
-    }
-    void loadDetail(selectedId);
-  }, [selectedId, loadDetail]);
+  const selected = useSelectedEvent(loadEvent);
 
   return (
-    <Box as="main" w="full" px={{ base: 2, md: 4 }} py={3}>
+    <Box w="full" px={{ base: 2, md: 4 }} py={3}>
       <HStack justify="space-between" mb={2} flexWrap="wrap" gap={2}>
         <Heading size="lg" as="h1">
           {placeName} — {t("admin_title")}
@@ -96,19 +80,15 @@ export default function AdminCalendarClient({
         timezone={timezone}
         events={events}
         onRangeChange={loadRange}
-        onEventClick={setSelectedId}
+        onEventClick={selected.open}
       />
       <EventDetailDrawer
-        open={!!selectedId}
-        onClose={() => setSelectedId(null)}
-        event={detail}
-        loading={detailLoading}
+        open={!!selected.selectedId}
+        onClose={selected.close}
+        event={selected.event}
+        loading={selected.loading}
         isAdmin
-        onUpdated={() => {
-          if (selectedId) {
-            void loadDetail(selectedId);
-          }
-        }}
+        onUpdated={selected.reload}
       />
     </Box>
   );

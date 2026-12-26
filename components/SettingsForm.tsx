@@ -33,7 +33,7 @@ export default function SettingsForm() {
     });
 
   return (
-    <VStack as="main" align="stretch" gap={6} p={4} w="full">
+    <VStack as="main" id="main" align="stretch" gap={6} p={4} w="full">
       <HStack justify="space-between">
         <Heading size="lg" as="h1">
           {t("title")}

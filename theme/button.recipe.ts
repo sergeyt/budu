@@ -3,12 +3,13 @@ import { defineRecipe } from "@chakra-ui/react";
 export const buttonRecipe = defineRecipe({
   variants: {
     variant: {
+      // White labels need at least 4.5:1 contrast along the whole gradient.
       //
       // --- Primary CTA gradient ---
       //
       gradient: {
         backgroundImage:
-          "linear-gradient(135deg, var(--chakra-colors-blue-500) 0%, var(--chakra-colors-green-400) 100%)",
+          "linear-gradient(135deg, var(--chakra-colors-blue-600) 0%, var(--chakra-colors-green-700) 100%)",
         color: "white",
         _hover: {
           opacity: 0.95,
@@ -27,7 +28,7 @@ export const buttonRecipe = defineRecipe({
       //
       danger: {
         backgroundImage:
-          "linear-gradient(135deg, var(--chakra-colors-red-500) 0%, var(--chakra-colors-pink-500) 100%)",
+          "linear-gradient(135deg, var(--chakra-colors-red-600) 0%, var(--chakra-colors-pink-600) 100%)",
         color: "white",
         _hover: {
           opacity: 0.92,
@@ -65,7 +66,7 @@ export const buttonRecipe = defineRecipe({
       //
       success: {
         backgroundImage:
-          "linear-gradient(135deg, var(--chakra-colors-green-500) 0%, var(--chakra-colors-teal-400) 100%)",
+          "linear-gradient(135deg, var(--chakra-colors-green-700) 0%, var(--chakra-colors-teal-700) 100%)",
         color: "white",
         _hover: {
           opacity: 0.93,

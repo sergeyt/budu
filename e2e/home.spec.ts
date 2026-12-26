@@ -35,6 +35,11 @@ test("testuser can register and unregister on the home event card", async ({
   await page.getByTestId("registration-cta").click();
   await expect(page.getByTestId("registration-status")).toBeVisible();
 
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByTestId("registration-cta").click();
+  await expect(page.getByTestId("registration-status")).toBeVisible();
+
+  page.once("dialog", (dialog) => dialog.accept());
   await page.getByTestId("registration-cta").click();
   await expect(page.getByTestId("registration-status")).toHaveCount(0);
 });

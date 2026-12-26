@@ -16,6 +16,7 @@ import {
 import { formatEventDate } from "@/lib/format";
 import { api } from "@/lib/api";
 import type { EventStatus, Registration, WorldEvent } from "@/types/model";
+import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
 import { useEventRegistration } from "@/lib/hooks/useEventRegistration";
 import RegistrationCta from "@/components/RegistrationCta";
 import ParticipantLists, {
@@ -78,6 +79,16 @@ export default function EventDetailDrawer({
       setCancelReason("");
     }
   }, [event]);
+
+  const confirmDiscard = useUnsavedChanges(
+    open &&
+      !!event &&
+      ((editing &&
+        (title !== event.title ||
+          description !== (event.description ?? "") ||
+          capacity !== (event.capacity?.toString() ?? ""))) ||
+        (cancelOpen && cancelReason !== "")),
+  );
 
   const worldEvent: WorldEvent | null = useMemo(() => {
     if (!event) {
@@ -180,7 +191,7 @@ export default function EventDetailDrawer({
     <Drawer.Root
       open={open}
       onOpenChange={(e) => {
-        if (!e.open) {
+        if (!e.open && confirmDiscard()) {
           onClose();
         }
       }}

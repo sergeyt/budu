@@ -78,7 +78,7 @@ export default async function Home({
 
   return (
     <NarrowShell>
-      <Box w="full" as="main" display="grid" gap={4} bg="bg.page">
+      <Box w="full" as="main" id="main" display="grid" gap={4} bg="bg.page">
         <HomePromo />
         {user?.id && (
           <Box px={4}>

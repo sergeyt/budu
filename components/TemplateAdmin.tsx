@@ -20,6 +20,7 @@ import {
   toast,
 } from "@/ui/index";
 import type { Locale } from "@/i18n/routing";
+import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
 import { formatDuration, parseDuration } from "@/lib/duration";
 import { dateToLocalTime, weekdayLabels } from "@/lib/templates";
 import {
@@ -80,25 +81,32 @@ function isValidAnnounce(raw: string): boolean {
 
 const isValidCount = (raw: string) => /^\d*$/.test(raw.trim());
 
-/** Message key of the first problem, or null when the draft can be saved. */
+/** The first problem, or null when the draft can be saved. */
 function draftError(d: Draft) {
+  const problem = <K extends string>(field: keyof Draft, message: K) => ({
+    field,
+    message,
+  });
   if (!d.title.trim()) {
-    return "title_required";
+    return problem("title", "title_required");
   }
   if (d.daysOfWeek.length === 0) {
-    return "days_required";
+    return problem("daysOfWeek", "days_required");
   }
   if (!d.localTime) {
-    return "time_required";
+    return problem("localTime", "time_required");
   }
   if (!isValidDuration(d.duration)) {
-    return "duration_hint";
+    return problem("duration", "duration_hint");
   }
-  if (!isValidCount(d.capacity) || !isValidCount(d.reserveCapacity)) {
-    return "number_invalid";
+  if (!isValidCount(d.capacity)) {
+    return problem("capacity", "number_invalid");
+  }
+  if (!isValidCount(d.reserveCapacity)) {
+    return problem("reserveCapacity", "number_invalid");
   }
   if (!isValidAnnounce(d.announce)) {
-    return "announce_hint";
+    return problem("announce", "announce_hint");
   }
   return null;
 }
@@ -186,7 +194,12 @@ function TemplateForm({
   onCancel: () => void;
 }) {
   const t = useTranslations("templates");
+  const [saved] = useState(initial);
   const [draft, setDraft] = useState(initial);
+  const formRef = useRef<HTMLDivElement>(null);
+  const confirmDiscard = useUnsavedChanges(
+    JSON.stringify(draft) !== JSON.stringify(saved),
+  );
   const [error, setError] = useState<ReturnType<typeof draftError>>(null);
   const [pending, startTransition] = useTransition();
 
@@ -194,6 +207,9 @@ function TemplateForm({
     const problem = draftError(draft);
     setError(problem);
     if (problem) {
+      formRef.current
+        ?.querySelector<HTMLElement>(`[name="${problem.field}"]`)
+        ?.focus();
       return;
     }
     startTransition(async () => {
@@ -206,7 +222,7 @@ function TemplateForm({
   };
 
   return (
-    <Card.Root>
+    <Card.Root ref={formRef}>
       <Card.Header pb={2}>
         <Heading size="sm">{heading}</Heading>
         {hint && (
@@ -222,10 +238,18 @@ function TemplateForm({
         <HStack justify="end" w="full" gap={2} wrap="wrap">
           {error && (
             <Text role="alert" fontSize="sm" color="red.500" flex={1}>
-              {t(error)}
+              {t(error.message)}
             </Text>
           )}
-          <Button variant="ghost" onClick={onCancel} disabled={pending}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              if (confirmDiscard()) {
+                onCancel();
+              }
+            }}
+            disabled={pending}
+          >
             {t("cancel")}
           </Button>
           <Button onClick={submit} loading={pending} disabled={pending}>
@@ -284,7 +308,14 @@ function TemplateMarkdownPanel({
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const confirmDiscard = useUnsavedChanges(
+    open && markdown !== templatesToMarkdown(templates),
+  );
+
   const openEditor = () => {
+    if (!confirmDiscard()) {
+      return;
+    }
     setMarkdown(templatesToMarkdown(templates));
     setOpen(true);
   };
@@ -363,7 +394,7 @@ function TemplateMarkdownPanel({
     });
 
   const onFile = (file: File | undefined) => {
-    if (!file) {
+    if (!file || !confirmDiscard()) {
       return;
     }
     const reader = new FileReader();
@@ -428,7 +459,11 @@ function TemplateMarkdownPanel({
           <HStack justify="end" gap={2}>
             <Button
               variant="ghost"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                if (confirmDiscard()) {
+                  setOpen(false);
+                }
+              }}
               disabled={pending}
             >
               {t("cancel")}
@@ -458,6 +493,7 @@ function DraftForm({
     <VStack align="stretch" gap={3}>
       <LabeledField label={t("title")}>
         <Input
+          name="title"
           value={draft.title}
           onChange={(e) => set("title", e.target.value)}
           placeholder={t("title_placeholder")}
@@ -473,6 +509,7 @@ function DraftForm({
         <LabeledField label={t("time")}>
           <Input
             type="time"
+            name="localTime"
             value={draft.localTime}
             onChange={(e) => set("localTime", e.target.value)}
           />
@@ -483,6 +520,7 @@ function DraftForm({
           invalid={!isValidDuration(draft.duration)}
         >
           <Input
+            name="duration"
             value={draft.duration}
             onChange={(e) => set("duration", e.target.value)}
           />
@@ -495,6 +533,7 @@ function DraftForm({
             type="number"
             inputMode="numeric"
             min={0}
+            name="capacity"
             value={draft.capacity}
             placeholder="∞"
             onChange={(e) => set("capacity", e.target.value)}
@@ -505,6 +544,7 @@ function DraftForm({
             type="number"
             inputMode="numeric"
             min={0}
+            name="reserveCapacity"
             value={draft.reserveCapacity}
             placeholder="∞"
             onChange={(e) => set("reserveCapacity", e.target.value)}
@@ -518,6 +558,7 @@ function DraftForm({
         invalid={!isValidAnnounce(draft.announce)}
       >
         <Input
+          name="announce"
           value={draft.announce}
           onChange={(e) => set("announce", e.target.value)}
         />
@@ -553,6 +594,7 @@ function DaysField({
         {EVERY_DAY.map((day) => (
           <Button
             key={day}
+            name="daysOfWeek"
             size="sm"
             variant={value.includes(day) ? "solid" : "outline"}
             aria-pressed={value.includes(day)}
@@ -768,10 +810,14 @@ function TemplateChannels({ templateId }: { templateId: string }) {
       }
     });
 
-  const removeChannel = (channelId: string) =>
+  const removeChannel = (channel: TemplateChannel) =>
     startTransition(async () => {
+      const name = channel.label ?? channel.target;
+      if (!confirm(t("confirm_channel_remove", { channel: name }))) {
+        return;
+      }
       try {
-        await api.templates.channels.remove(templateId, channelId);
+        await api.templates.channels.remove(templateId, channel.id);
         load();
       } catch (e) {
         toast.error({
@@ -803,7 +849,7 @@ function TemplateChannels({ templateId }: { templateId: string }) {
               size="xs"
               variant="ghost"
               colorPalette="red"
-              onClick={() => removeChannel(ch.id)}
+              onClick={() => removeChannel(ch)}
               disabled={pending}
             >
               {t("channel_remove")}

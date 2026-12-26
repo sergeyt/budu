@@ -31,6 +31,7 @@
     "@auth/prisma-adapter": "^2.11.3",
     "@budu/api-client": "workspace:*",
     "@chakra-ui/react": "^3.38.0",
+    "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
