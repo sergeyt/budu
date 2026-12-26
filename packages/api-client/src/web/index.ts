@@ -36,7 +36,6 @@ export function createWebMeApi(client: ApiClient) {
 export function createWebPlacesApi(client: ApiClient) {
   return {
     list: () => client.fetch<WebPlace[]>("/api/places"),
-    get: (id: string) => client.fetch<WebPlace>(`/api/places/${id}`),
     create: (body: CreatePlaceBody) =>
       client.fetch<WebPlace>("/api/places", { method: "POST", body }),
     update: (id: string, body: UpdatePlaceBody) =>

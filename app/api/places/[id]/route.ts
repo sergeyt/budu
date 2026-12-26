@@ -6,22 +6,6 @@ import { isValidIanaZone } from "@/lib/templates";
 
 type Params = { id?: string };
 
-export const GET = errorMiddleware<Params>(async (_req, ctx) => {
-  await requireUser();
-  const { id: placeId } = await ctx.params;
-  if (!placeId) {
-    throw errors.missingParam("placeId");
-  }
-  const place = await prisma.place.findUnique({
-    where: { id: placeId },
-    include: { admins: { include: { user: true } }, events: true },
-  });
-  if (!place) {
-    throw errors.placeNotFound();
-  }
-  return place;
-});
-
 export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
   const { id: placeId } = await ctx.params;
   if (!placeId) {
