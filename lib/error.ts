@@ -184,6 +184,12 @@ export const errors = {
       code: "TEMPLATE_NOT_FOUND",
     }),
 
+  // ===== Admin invites =====
+  adminInviteInvalid: () =>
+    new NotFoundError("Invite is invalid, used or expired", {
+      code: "ADMIN_INVITE_INVALID",
+    }),
+
   // ===== Users =====
   userNotFound: () =>
     new NotFoundError("User not found", { code: "USER_NOT_FOUND" }),

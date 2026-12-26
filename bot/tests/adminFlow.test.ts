@@ -48,8 +48,12 @@ function setup() {
     requests.push({ method: init?.method ?? "GET", path, body });
     const reply = path.endsWith("/admin-places")
       ? [PLACE]
+      : path.endsWith("/admin-invite")
+      ? { token: "tok-en_1" }
       : path.startsWith("/places/p1/admin")
       ? { place: PLACE, isSuperAdmin: false, events: [EVENT], templates: [] }
+      : path === "/admin-invites/accept"
+      ? { placeName: "Club", alreadyAdmin: false }
       : path.endsWith("/participants")
       ? []
       : path === "/events/ev_1"
@@ -71,7 +75,7 @@ function setup() {
       entities: [{
         type: "bot_command" as const,
         offset: 0,
-        length: text.length,
+        length: text.split(" ")[0].length,
       }],
     }),
   });
@@ -164,6 +168,25 @@ Deno.test("/admin: a command instead of a reason keeps the event", async () => {
     await t.say("/cancel");
     await t.say("some text");
     assertEquals(t.changes(), []);
+  } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/admin: an invite link carries its token back to the server", async () => {
+  const t = setup();
+  try {
+    await t.tap("adm:invite:p1");
+    const payload = t.lastText().match(/t\.me\/b_bot\?start=(\S+)/)?.[1];
+    assertEquals(payload, "adm_tok-en_1");
+    await t.say(`/start ${payload}`);
+    const accepted = t.requests.find((r) => r.path === "/admin-invites/accept");
+    assertEquals(accepted?.body, {
+      token: "tok-en_1",
+      telegramUserId: 7,
+      firstName: "A",
+    });
+    assertStringIncludes(t.lastText(), "now an admin of “Club”");
   } finally {
     t.restore();
   }

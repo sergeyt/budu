@@ -15,6 +15,8 @@ import {
 } from "@/app/api/internal/bot/events/[id]/admin/route";
 import { GET as adminPlace } from "@/app/api/internal/bot/places/[id]/admin/route";
 import { POST as linkCode } from "@/app/api/internal/bot/places/[id]/link-code/route";
+import { POST as acceptInvite } from "@/app/api/internal/bot/admin-invites/accept/route";
+import { POST as createInvite } from "@/app/api/internal/bot/places/[id]/admin-invite/route";
 import { PATCH as changeTemplate } from "@/app/api/internal/bot/templates/[id]/route";
 import { PATCH as savePreferences } from "@/app/api/me/preferences/route";
 import { materializeUpcoming } from "@/lib/bot/materialize";
@@ -155,6 +157,76 @@ describe("bot admin actions", () => {
       call(linkCode, placeId, "POST", { telegramUserId });
     expect((await as(OWNER)).status).toBe(403);
     expect((await as(SUPER)).body.code).toEqual(expect.any(String));
+  });
+});
+
+describe("admin invites", () => {
+  const NEWCOMER = 7_300_000_010;
+  const invite = async (telegramUserId = OWNER) =>
+    (await call(createInvite, placeId, "POST", { telegramUserId })).body
+      .token as string;
+  const accept = (token: string, telegramUserId: number) =>
+    call(acceptInvite, "", "POST", { token, telegramUserId });
+  const canManage = async (telegramUserId: number) =>
+    (
+      await call(adminPlace, placeId, "GET", {
+        telegramUserId: String(telegramUserId),
+      })
+    ).status === 200;
+
+  it("makes a new Telegram user an admin of that place only", async () => {
+    const res = await accept(await invite(), NEWCOMER);
+    expect(res.body).toMatchObject({ alreadyAdmin: false });
+    expect(await canManage(NEWCOMER)).toBe(true);
+    expect(
+      await prisma.placeAdmin.count({
+        where: { user: { telegramUserId: BigInt(NEWCOMER) } },
+      }),
+    ).toBe(1);
+  });
+
+  it("works for one person, even when two open it at once", async () => {
+    const token = await invite();
+    const results = await Promise.all([
+      accept(token, NEWCOMER),
+      accept(token, NEWCOMER + 1),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 404]);
+    expect((await accept(token, NEWCOMER + 2)).status).toBe(404);
+  });
+
+  it("answers a repeated tap with the current status", async () => {
+    const token = await invite();
+    const twice = await Promise.all([
+      accept(token, NEWCOMER),
+      accept(token, NEWCOMER),
+    ]);
+    expect(twice.map((r) => r.status)).toEqual([200, 200]);
+    expect((await accept(token, NEWCOMER)).body.alreadyAdmin).toBe(true);
+  });
+
+  it("is not used up when an existing admin opens it", async () => {
+    const token = await invite(SUPER);
+    expect((await accept(token, OWNER)).body.alreadyAdmin).toBe(true);
+    expect((await accept(token, NEWCOMER)).body.alreadyAdmin).toBe(false);
+  });
+
+  it("refuses expired and made-up links", async () => {
+    const token = await invite();
+    await prisma.placeAdminInvite.updateMany({
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    expect((await accept(token, NEWCOMER)).status).toBe(404);
+    expect((await accept("made-up", NEWCOMER)).status).toBe(404);
+    expect(await canManage(NEWCOMER)).toBe(false);
+  });
+
+  it("cannot be created by another venue's admin", async () => {
+    const res = await call(createInvite, placeId, "POST", {
+      telegramUserId: OTHER_ADMIN,
+    });
+    expect(res.status).toBe(403);
+    expect(await prisma.placeAdminInvite.count()).toBe(0);
   });
 });
 

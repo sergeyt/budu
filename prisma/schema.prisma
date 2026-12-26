@@ -73,23 +73,24 @@ model Session {
 }
 
 model Place {
-  id          String                     @id @default(cuid())
-  name        String                     @unique
-  location    String?
-  description String?
-  infoUrl     String?
+  id           String                     @id @default(cuid())
+  name         String                     @unique
+  location     String?
+  description  String?
+  infoUrl      String?
   // IANA timezone for the place's physical location (e.g. "Europe/Moscow",
   // "Asia/Tbilisi"). Event templates inherit this when materializing into
   // concrete UTC `Event.startAt` instants. Stored on Place (not template)
   // because a place has one location and thus one canonical zone.
-  timezone    String                     @default("Europe/Moscow")
-  createdAt   DateTime                   @default(now())
-  updatedAt   DateTime                   @default(now()) @updatedAt
-  events      Event[]
-  templates   EventTemplate[]
-  admins      PlaceAdmin[]
+  timezone     String                     @default("Europe/Moscow")
+  createdAt    DateTime                   @default(now())
+  updatedAt    DateTime                   @default(now()) @updatedAt
+  events       Event[]
+  templates    EventTemplate[]
+  admins       PlaceAdmin[]
+  adminInvites PlaceAdminInvite[]
   // default channels under for all events for this place
-  channels    PlaceNotificationChannel[]
+  channels     PlaceNotificationChannel[]
 }
 
 model PlaceAdmin {
@@ -102,6 +103,17 @@ model PlaceAdmin {
   place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
 
   @@unique([userId, placeId])
+}
+
+/// Single-use link that makes whoever opens it in the bot a place admin.
+model PlaceAdminInvite {
+  // SHA-256 of the token in the link; the token itself is never stored.
+  tokenHash String    @id
+  placeId   String
+  place     Place     @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 }
 
 enum EventStatus {

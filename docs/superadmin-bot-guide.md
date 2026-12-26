@@ -116,6 +116,7 @@ reached (instead of `/announce_next`).
 | Post next event | `/announce_next` |
 | Template wizard | DM `/new_template` |
 | Cancel event, change places, pause template, chat link code | DM `/admin` |
+| Add a place admin | DM `/admin` → place → **Invite an admin** (one use, 24 h) |
 
 ---
 

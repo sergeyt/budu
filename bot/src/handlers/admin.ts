@@ -1,4 +1,4 @@
-import { type Bot, InlineKeyboard } from "grammy";
+import { type Bot, type Context, InlineKeyboard } from "grammy";
 import { type Conversation, createConversation } from "@grammyjs/conversations";
 import { escapeHtml, formatEventWhen } from "@budu/api-client/announcement";
 import { api, ApiError, type EventRow } from "@/api/client.ts";
@@ -7,6 +7,9 @@ import type { BotContext } from "@/context.ts";
 import { localeFrom, tr } from "@/i18n.ts";
 import { readText } from "@/services/conversation.ts";
 import { formatDays } from "@/services/days.ts";
+
+/** `t.me/<bot>?start=adm_<token>` opens an admin invite. */
+const INVITE_PREFIX = "adm_";
 
 /**
  * `/admin` — a menu for managing places from a private chat.
@@ -37,6 +40,8 @@ async function placeView(
   const keyboard = new InlineKeyboard()
     .text(tr(ctx, "admin.events"), `adm:events:${placeId}`)
     .text(tr(ctx, "admin.templates"), `adm:tpls:${placeId}`)
+    .row()
+    .text(tr(ctx, "admin.invite"), `adm:invite:${placeId}`)
     .row();
   if (isSuperAdmin) {
     keyboard.text(tr(ctx, "admin.link_chat"), `adm:link:${placeId}`).row();
@@ -194,6 +199,19 @@ async function handleMenuTap(ctx: BotContext): Promise<void> {
         await api.admin.setTemplateEnabled(id, from.id, action === "on");
         await show(ctx, await templatesView(ctx, from.id, placeId));
         break;
+      case "invite": {
+        const { token } = await api.admin.createInvite(id, from.id);
+        const { place } = await api.admin.getPlace(id, from.id);
+        await ctx.reply(
+          tr(ctx, "admin.invite_link", {
+            place: place.name,
+            link:
+              `https://t.me/${ctx.me.username}?start=${INVITE_PREFIX}${token}`,
+          }),
+          { link_preview_options: { is_disabled: true } },
+        );
+        break;
+      }
       case "link": {
         const { code } = await api.admin.mintLinkCode(id, from.id);
         await ctx.reply(tr(ctx, "admin.link_code", { code }), {
@@ -312,6 +330,42 @@ async function cancelConversation(
       "admin.cancel_done",
       () => api.admin.cancelEvent(eventId, from.id, answer.value),
     );
+  }
+}
+
+/** Token from an `adm_<token>` start payload. */
+export function parseInvitePayload(payload: string | null): string | null {
+  return payload?.startsWith(INVITE_PREFIX)
+    ? payload.slice(INVITE_PREFIX.length) || null
+    : null;
+}
+
+export async function handleAdminInvite(
+  ctx: Context,
+  token: string,
+): Promise<void> {
+  const from = ctx.from;
+  if (!from) {
+    return;
+  }
+  try {
+    const { placeName, alreadyAdmin } = await api.admin.acceptInvite(
+      token,
+      from.id,
+      { username: from.username, firstName: from.first_name },
+    );
+    await ctx.reply(
+      tr(ctx, alreadyAdmin ? "admin.invite_already" : "admin.invite_accepted", {
+        place: placeName,
+      }),
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "ADMIN_INVITE_INVALID") {
+      await ctx.reply(tr(ctx, "admin.invite_invalid"));
+      return;
+    }
+    console.error("[admin] accepting an invite failed", err);
+    await ctx.reply(tr(ctx, "admin.invite_failed"));
   }
 }
 

@@ -142,6 +142,25 @@ export function createBotAdminApi(client: ApiClient) {
       return { ...dto, events: dto.events.map(parseEvent) };
     },
 
+    /** Token for a single-use `start=adm_<token>` link. */
+    createInvite(placeId: string, telegramUserId: number) {
+      return client.fetch<{ token: string }>(
+        `${PREFIX}/places/${placeId}/admin-invite`,
+        { method: "POST", body: { telegramUserId } },
+      );
+    },
+
+    acceptInvite(
+      token: string,
+      telegramUserId: number,
+      attrs: { username?: string; firstName?: string },
+    ) {
+      return client.fetch<{ placeName: string; alreadyAdmin: boolean }>(
+        `${PREFIX}/admin-invites/accept`,
+        { method: "POST", body: { token, telegramUserId, ...attrs } },
+      );
+    },
+
     /** Code for `/link`; super-admins only. */
     mintLinkCode(placeId: string, telegramUserId: number) {
       return client.fetch<{ code: string }>(

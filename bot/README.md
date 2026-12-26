@@ -10,7 +10,8 @@ with a shared `BOT_INTERNAL_TOKEN`.
 - `/start`, `/help`, `/login`, `/start login`, `/start ev_<eventId>` deep links
 - `/link` / `/unlink`, `/templates`, `/announce_next`
 - `/new_template` — DM wizard for place admins (grammy-conversations)
-- `/admin` — DM menu: cancel events, change places, turn templates on/off;
+- `/admin` — DM menu: cancel events, change places, turn templates on/off,
+  invite another admin with a single-use link;
   super-admins also get chat link codes
 - Scheduled cron: materialize templates + post due announcements
 - Inline registration keyboard with HMAC-signed `callback_data`

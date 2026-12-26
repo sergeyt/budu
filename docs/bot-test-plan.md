@@ -334,6 +334,8 @@ In an unlinked chat:
 | Event → cancel, send a reason | Event cancelled; announcement marked |
 | Send `/cancel` instead of a reason | Event is kept |
 | Tap a template | Turns off (⏸) or on (✅) |
+| Invite an admin, open the link from another account | That account manages the place via `/admin` |
+| Open the same link from a third account | “Used or expired” |
 
 ### 3.3 `/templates` in linked chat
 
