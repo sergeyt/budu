@@ -47,6 +47,12 @@ return 404 from outside. A 2 vCPU / 4 GB server is the intended size.
    OAuth app, set the redirect URI to
    `https://<DOMAIN>/api/auth/callback/yandex`.
 
+## Everyday commands
+
+[`dev.sh`](../dev.sh) in the repo root wraps Compose: `./dev.sh` builds and
+starts, `./dev.sh restart` also re-reads `deploy/.env`, and there are `stop`,
+`status` and `logs [service]`.
+
 ## Update
 
 Take a backup first, because a new version may migrate the database.
