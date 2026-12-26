@@ -72,6 +72,9 @@ async function runAction(
         if (out.reason === "WINDOW_CLOSED") {
           return { toast: tr(ctx, "registration.window_closed") };
         }
+        if (out.reason === "EVENT_CANCELLED") {
+          return { toast: tr(ctx, "registration.event_cancelled") };
+        }
         return {
           toast: out.reason === "FULL"
             ? tr(ctx, "registration.full")

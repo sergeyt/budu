@@ -10,6 +10,7 @@ const Ref = z.object({
   messageId: z.number().int().positive(),
   lastRenderedAt: z.string().min(1),
   lastSignature: z.string(),
+  replyMarkup: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const GET = botRoute<Params>(async (_req, ctx) => {

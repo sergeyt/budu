@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./web": "./src/web/index.ts",
-    "./bot": "./src/bot/index.ts"
+    "./bot": "./src/bot/index.ts",
+    "./announcement": "./src/announcement.ts"
   }
 }

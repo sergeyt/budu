@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Deploy budu-bot from this Mac to the Hetzner VPS (git pull + docker compose).
+# Deploy the production stack from this Mac to the Hetzner VPS (git pull + docker compose).
 #
 # Usage:
-#   ./scripts/deploy-bot.sh
-#   ./scripts/deploy-bot.sh --no-push   # skip local git push
-#   ./scripts/deploy-bot.sh --logs      # follow logs after rebuild
+#   ./scripts/deploy.sh
+#   ./scripts/deploy.sh --no-push   # skip local git push
+#   ./scripts/deploy.sh --logs      # follow logs after rebuild
 #
 # Pushes the current branch, SSHs to the VM (same host as `ssh-tbots`),
-# then runs scripts/redeploy-bot.sh (git pull --ff-only + compose rebuild).
+# then runs scripts/redeploy.sh (git pull --ff-only + compose rebuild).
 # Remote dir: ~/budu. Override:
-#   DEPLOY_HOST=root@1.2.3.4 DEPLOY_DIR=/root/budu SSHPASS=... ./scripts/deploy-bot.sh
+#   DEPLOY_HOST=root@1.2.3.4 DEPLOY_DIR=/root/budu SSHPASS=... ./scripts/deploy.sh
 
 set -euo pipefail
 
@@ -74,9 +74,9 @@ if [[ "$PUSH" -eq 1 ]]; then
 fi
 
 echo "==> $HOST:$REMOTE_DIR  git pull + docker compose"
-"${SSH[@]}" "$HOST" "cd $(printf '%q' "$REMOTE_DIR") && ./scripts/redeploy-bot.sh"
+"${SSH[@]}" "$HOST" "cd $(printf '%q' "$REMOTE_DIR") && ./scripts/redeploy.sh"
 
 if [[ "$FOLLOW_LOGS" -eq 1 ]]; then
   echo "==> following logs (Ctrl-C to detach; container keeps running)"
-  "${SSH[@]}" -t "$HOST" "cd $(printf '%q' "$REMOTE_DIR") && docker compose logs -f budu-bot"
+  "${SSH[@]}" -t "$HOST" "cd $(printf '%q' "$REMOTE_DIR") && docker compose -f deploy/compose.yml logs -f budu-bot"
 fi

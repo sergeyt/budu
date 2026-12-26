@@ -3,8 +3,23 @@ import type { Context } from "grammy";
 import { api, ApiError } from "@/api/client.ts";
 import { tr } from "@/i18n.ts";
 
+/** Event to return to, from a `login_<eventId>` start payload. */
+export function parseLoginPayload(
+  payload: string | null,
+): { eventId?: string } | null {
+  if (payload === "login") {
+    return {};
+  }
+  return payload?.startsWith("login_")
+    ? { eventId: payload.slice("login_".length) || undefined }
+    : null;
+}
+
 /** Mint a web magic-login URL and send it as a DM button. */
-export async function handleLogin(ctx: Context): Promise<void> {
+export async function handleLogin(
+  ctx: Context,
+  eventId?: string,
+): Promise<void> {
   if (ctx.chat?.type !== "private") {
     await ctx.reply(tr(ctx, "login.dm_only"));
     return;
@@ -19,6 +34,7 @@ export async function handleLogin(ctx: Context): Promise<void> {
     const { url } = await api.users.mintWebLogin(from.id, {
       username: from.username,
       firstName: from.first_name,
+      eventId,
     });
     const keyboard = new InlineKeyboard().url(tr(ctx, "login.button"), url);
     await ctx.reply(tr(ctx, "login.body"), {

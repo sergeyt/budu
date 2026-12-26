@@ -9,9 +9,41 @@ type SendMessageOptions = {
   disableWebPagePreview?: boolean;
   replyToMessageId?: number;
   inlineKeyboard?: Array<
-    Array<{ text: string; url?: string; callback_data?: string }>
+    Array<{
+      text: string;
+      url?: string;
+      callback_data?: string;
+      web_app?: { url: string };
+    }>
   >;
 };
+
+type ApiResponse<T> =
+  | { ok: true; result: T }
+  | {
+      ok: false;
+      error_code?: number;
+      description?: string;
+      parameters?: { retry_after?: number };
+    };
+
+/** Keeps Telegram's own field names so callers can treat it like GrammyError. */
+export class TelegramApiError extends Error {
+  readonly error_code?: number;
+  readonly description?: string;
+  readonly parameters?: { retry_after?: number };
+
+  constructor(
+    method: string,
+    res: Extract<ApiResponse<unknown>, { ok: false }>,
+  ) {
+    super(`Telegram API error on ${method}: ${JSON.stringify(res)}`);
+    this.name = "TelegramApiError";
+    this.error_code = res.error_code;
+    this.description = res.description;
+    this.parameters = res.parameters;
+  }
+}
 
 function getBotToken() {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -33,9 +65,9 @@ async function request<T>(method: string, body: unknown): Promise<T> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  const json = (await res.json()) as { ok: boolean; result: T };
+  const json = (await res.json()) as ApiResponse<T>;
   if (!json.ok) {
-    throw new Error(`Telegram API error on ${method}: ${JSON.stringify(json)}`);
+    throw new TelegramApiError(method, json);
   }
   return json.result;
 }
@@ -74,5 +106,21 @@ export async function sendTelegramMessage(opts: SendMessageOptions) {
     reply_markup: inlineKeyboard
       ? { inline_keyboard: inlineKeyboard }
       : undefined,
+  });
+}
+
+export async function editTelegramMessage(opts: {
+  chatId: string;
+  messageId: number;
+  html: string;
+  replyMarkup?: Record<string, unknown>;
+}) {
+  return request("editMessageText", {
+    chat_id: opts.chatId,
+    message_id: opts.messageId,
+    text: opts.html,
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+    reply_markup: opts.replyMarkup,
   });
 }

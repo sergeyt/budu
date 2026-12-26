@@ -50,7 +50,7 @@ Env vars: [`.env.example`](./.env.example).
 | `pnpm dev` | Next dev server |
 | `pnpm build` / `pnpm start` | Production build / serve |
 | `pnpm test` / `pnpm test:watch` | Vitest unit tests (DB-free) |
-| `pnpm test:integration:local` | Postgres 17 in Docker + integration tests |
+| `pnpm test:integration:local` | Postgres 18 in Docker + integration tests |
 | `pnpm test:e2e:local` | Compose up + Playwright + report + down |
 | `pnpm test:e2e:headed` | Same, with a visible browser |
 | `pnpm lint` / `pnpm fmt` | Biome check / format |
@@ -66,7 +66,7 @@ Bot: `cd bot && deno task dev` · `deno task test` · `deno task check`
 | [docs/telegram.md](./docs/telegram.md) | Bot, announcements, Mini App, link flow |
 | [docs/testing.md](./docs/testing.md) | Unit vs integration tests |
 | [bot/README.md](./bot/README.md) | Bot env, internal API routes |
-| [bot/DEPLOY.md](./bot/DEPLOY.md) | Bot on a VPS (Docker Compose) |
+| [deploy/README.md](./deploy/README.md) | Production on a VPS (Docker Compose) |
 | [AGENTS.md](./AGENTS.md) | Conventions for AI agents |
 | [TODO.md](./TODO.md) | Milestones and backlog |
 
@@ -93,16 +93,8 @@ and `PlaceAdmin` membership.
 
 ## Deploy
 
-Typical setup:
-
-| Piece | Where |
-| --- | --- |
-| Next.js (API + UI) | Vercel |
-| Postgres | Managed (e.g. Neon) |
-| Telegram bot | VPS + Docker Compose — [`bot/DEPLOY.md`](./bot/DEPLOY.md) |
-
-On each web deploy: `pnpm db:deploy && pnpm build`. Set variables from
-`.env.example` (optional `SENTRY_DSN`).
+Web app, Postgres 18 and Telegram bot run together on one VPS with Docker
+Compose — [`deploy/README.md`](./deploy/README.md).
 
 ## License
 

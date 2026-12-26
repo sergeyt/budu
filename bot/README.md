@@ -92,18 +92,12 @@ Business logic lives in `lib/bot/*` on the Next side (Prisma + advisory locks).
 
 ## Production
 
-Recommended: Docker Compose on a VPS — see [`DEPLOY.md`](./DEPLOY.md). Polling
-by default (no public URL). Secrets (`TELEGRAM_BOT_TOKEN`, `BOT_INTERNAL_TOKEN`,
-`TELEGRAM_LINK_SECRET`, `API_BASE_URL`, `WEB_APP_BASE_URL`) must match the Next
-app on Vercel.
+The bot runs in the same Docker Compose stack as the web app and Postgres — see
+[`../deploy/README.md`](../deploy/README.md). It uses polling, calls the app
+over the Docker network and takes its settings from `deploy/.env`.
 
-```bash
-# from repo root, after bot/.env is configured
-docker compose up -d --build
-```
-
-Optional webhook: set `BOT_PUBLIC_URL` to the public HTTPS origin and expose
-`PORT` (reverse proxy).
+That stack does not publish the bot's port. Webhook mode (`BOT_PUBLIC_URL`)
+would also need a route to `PORT` through Caddy.
 
 ## Tests
 

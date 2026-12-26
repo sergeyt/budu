@@ -1,0 +1,103 @@
+# Production stack on one VPS: Caddy (HTTPS), Next.js, Postgres and the bot.
+# Settings live in deploy/.env — see deploy/README.md.
+#
+#   docker compose -f deploy/compose.yml up -d --build
+
+name: budu
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    logging: *logging
+
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_TELEGRAM_BOT_USERNAME: ${NEXT_PUBLIC_TELEGRAM_BOT_USERNAME:-}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://budu:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}@db:5432/budu?schema=public
+      AUTH_URL: https://${DOMAIN}
+      AUTH_TRUST_HOST: "true"
+      WEB_APP_BASE_URL: https://${DOMAIN}
+      # Password login is for local and test environments only.
+      AUTH_PASSWORD_LOGIN: ""
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:3000/api/ping').then(async (r)=>{const j=await r.json(); process.exit(j.ok?0:1)}).catch(()=>process.exit(1))\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+      start_interval: 3s
+    logging: *logging
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: budu
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: budu
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/<major>/.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # TCP, so the temporary server used during first-run init does not count.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U budu -d budu"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  budu-bot:
+    build:
+      context: ..
+      dockerfile: bot/Dockerfile
+    restart: unless-stopped
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN in deploy/.env}
+      BOT_INTERNAL_TOKEN: ${BOT_INTERNAL_TOKEN:?set BOT_INTERNAL_TOKEN in deploy/.env}
+      TELEGRAM_LINK_SECRET: ${TELEGRAM_LINK_SECRET:?set TELEGRAM_LINK_SECRET in deploy/.env}
+      API_BASE_URL: http://web:3000
+      WEB_APP_BASE_URL: https://${DOMAIN}
+      MINI_APP_SHORT_NAME: ${MINI_APP_SHORT_NAME:-}
+      SENTRY_DSN: ${BOT_SENTRY_DSN:-}
+    depends_on:
+      web:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

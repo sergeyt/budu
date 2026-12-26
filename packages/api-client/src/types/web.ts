@@ -105,8 +105,7 @@ export type UnregisterResponse = {
 };
 
 export type SuperAdminAction =
-  | { type: "reuse_event" }
-  | { type: "telegram_link" };
+  { type: "reuse_event" } | { type: "telegram_link" };
 
 export type TelegramLinkResponse = {
   code: string;

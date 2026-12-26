@@ -1,4 +1,4 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
@@ -10,11 +10,10 @@ import createNextIntlPlugin from "next-intl/plugin";
 //     report-only deployment first because Chakra/Emotion inject inline
 //     styles, OAuth flows redirect to provider domains, and Sentry tunnels
 //     through `/monitoring`. Layer it on after a measurement window.
-//   - X-Frame-Options keeps us from being framed (clickjacking). Equivalent
-//     `frame-ancestors 'none'` will move into CSP if/when we add one.
+//   - Framing (clickjacking) is set per path below: denied everywhere except
+//     the Mini App, which Telegram Web shows in an iframe.
 const securityHeaders: { key: string; value: string }[] = [
   { key: "Strict-Transport-Security", value: "max-age=31536000" },
-  { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
@@ -40,6 +39,19 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: securityHeaders,
+      },
+      {
+        source: "/((?!tg(?:/|$)).*)",
+        headers: [{ key: "X-Frame-Options", value: "DENY" }],
+      },
+      {
+        source: "/tg/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self' https://web.telegram.org",
+          },
+        ],
       },
     ];
   },

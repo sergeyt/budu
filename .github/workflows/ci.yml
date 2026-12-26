@@ -86,11 +86,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    # Pin the major version to match Neon prod. Bump in lockstep with the
+    # Pin the major version to match deploy/compose.yml. Bump in lockstep with the
     # actual production major after a planned migration. Minor drift is fine.
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_USER: budu
           POSTGRES_PASSWORD: budu

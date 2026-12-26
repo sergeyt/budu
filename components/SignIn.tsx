@@ -14,11 +14,13 @@ const passwordLoginEnabled = process.env.NEXT_PUBLIC_PASSWORD_LOGIN === "1";
 
 type Props = {
   loginError?: string;
+  /** Event to return to; the bot passes it back in its sign-in link. */
+  eventId?: string | null;
 };
 
-export default function SignIn({ loginError }: Props) {
+export default function SignIn({ loginError, eventId }: Props) {
   const t = useTranslations("sign_in");
-  const href = `https://t.me/${botUsername}?start=login`;
+  const href = `https://t.me/${botUsername}?start=${eventId ? `login_${eventId}` : "login"}`;
   const errorMessage =
     loginError === "invalid_credentials"
       ? t("password_error")
@@ -55,6 +57,9 @@ export default function SignIn({ loginError }: Props) {
           action="/api/auth/password-login"
           style={{ width: "100%", maxWidth: "20rem" }}
         >
+          {eventId ? (
+            <input type="hidden" name="event" value={eventId} />
+          ) : null}
           <Stack gap={3}>
             <Input
               name="username"

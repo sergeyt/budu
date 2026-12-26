@@ -1,9 +1,11 @@
+import { after } from "next/server";
 import {
   cancelRegistration,
   registerUserForEvent,
 } from "@/lib/bot/registrations";
 import { botRoute } from "@/lib/bot-api-route";
 import { errors } from "@/lib/error";
+import { notifyPromoted } from "@/lib/notifications/promotion";
 import { z } from "zod";
 
 type Params = { id?: string };
@@ -33,5 +35,10 @@ export const DELETE = botRoute<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("register", parsed.error.flatten());
   }
-  return await cancelRegistration(eventId, parsed.data.userId);
+  const outcome = await cancelRegistration(eventId, parsed.data.userId);
+  const { promotedUserId } = outcome;
+  if (promotedUserId) {
+    after(() => notifyPromoted({ req, eventId, userId: promotedUserId }));
+  }
+  return outcome;
 });

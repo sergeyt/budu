@@ -1,4 +1,4 @@
-# Next.js web app (e2e / local compose). Build context: repo root.
+# Next.js web app (production and e2e compose). Build context: repo root.
 FROM node:24-bookworm-slim AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -22,8 +22,10 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/packages ./packages
 COPY . .
 ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
-ENV NEXT_PUBLIC_PASSWORD_LOGIN=1
-ENV AUTH_PASSWORD_LOGIN=1
+# NEXT_PUBLIC_* values are inlined into the build. Password login stays off
+# unless a test stack asks for it.
+ARG NEXT_PUBLIC_PASSWORD_LOGIN
+ARG NEXT_PUBLIC_TELEGRAM_BOT_USERNAME
 RUN pnpm exec prisma generate && pnpm build
 
 FROM base AS runner

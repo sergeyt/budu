@@ -109,6 +109,8 @@
     "save_failed": "Не удалось сохранить",
     "discard": "Отмена",
     "field_title": "Название",
+    "capacity": "Количество мест",
+    "capacity_unlimited": "Места (пусто = без ограничений)",
     "description": "Описание",
     "cancel_event": "Отменить событие",
     "cancel_reason_title": "Почему событие отменяется?",
@@ -118,8 +120,20 @@
     "cancel_failed": "Не удалось отменить",
     "cancelled_banner": "Событие отменено"
   },
+  "mini_app": {
+    "open_in_telegram": "Откройте эту страницу из Telegram.",
+    "load_failed": "Не удалось загрузить событие. Проверьте интернет и откройте его снова.",
+    "unconfirmed": "Не удалось подтвердить изменение. Проверьте свой статус ниже и попробуйте ещё раз.",
+    "session_expired": "Сессия истекла. Закройте это окно и откройте его снова из чата.",
+    "not_found": "Событие не найдено.",
+    "cancelled": "Событие отменено.",
+    "window_closed": "Сейчас запись закрыта.",
+    "full": "Все места, включая лист ожидания, заняты.",
+    "confirm_cancel": "Отменить запись?",
+    "places": "Занято мест: {taken} из {capacity}"
+  },
   "notifications": {
-    "event": "📍 {place}, *{event}* 🗓 {when}:",
+    "event": "📍 {place}, {event} 🗓 {when}:",
     "participants_header": "Участники:",
     "participants_header_limit": "Участники (видны первые {limit} участников):",
     "more_participants": "… и ещё {count} участников",
@@ -128,7 +142,9 @@
     "waitlisted": "⏳ {actor} добавлен в лист ожидания",
     "unregistered": "❎ {actor} отписался от мероприятия",
     "promoted": "⬆️ {actor} переведён из листа ожидания в подтверждённые участники",
-    "cancelled_header": "❌ Отменено: 📍 {place}, *{event}* 🗓 {when}",
+    "promoted_dm": "🎉 Освободилось место, и вы в списке участников!\n📍 {place}, {event}\n🗓 {when}\n\nНе сможете прийти? Отмените запись, чтобы место досталось следующему.",
+    "promoted_dm_button": "Открыть событие",
+    "cancelled_header": "❌ Отменено: 📍 {place}, {event} 🗓 {when}",
     "cancelled_reason": "Причина: {reason}"
   }
 }

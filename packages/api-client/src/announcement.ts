@@ -1,0 +1,208 @@
+/**
+ * Announcement rendering and syncing, shared by the bot (posts and edits) and
+ * the web app (edits after a web sign-up) so both produce the same message.
+ */
+import type { AnnouncementRef, EventRow, ParticipantRow } from "./types/bot";
+
+const PARTICIPANT_LIST_LIMIT = 12;
+const MAX_EDITS_PER_SYNC = 5;
+const MAX_RETRY_AFTER_SEC = 30;
+
+function byStatus(participants: ParticipantRow[]) {
+  return {
+    confirmed: participants.filter((p) => p.status === "CONFIRMED"),
+    reserved: participants.filter((p) => p.status === "RESERVED"),
+  };
+}
+
+export function announcementSignature(
+  event: EventRow,
+  participants: ParticipantRow[],
+): string {
+  const { confirmed, reserved } = byStatus(participants);
+  const ids = (rows: ParticipantRow[]) =>
+    rows
+      .slice(0, PARTICIPANT_LIST_LIMIT)
+      .map((p) => p.userId)
+      .join(",");
+  return [
+    event.status,
+    event.title,
+    event.startAt.toISOString(),
+    event.capacity ?? "∞",
+    event.reserveCapacity ?? "∞",
+    `c${confirmed.length}:${ids(confirmed)}`,
+    `r${reserved.length}:${ids(reserved)}`,
+  ].join("|");
+}
+
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export function formatEventWhen(startAt: Date, timeZone: string): string {
+  return startAt.toLocaleString("ru-RU", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  });
+}
+
+export function renderParticipantList(
+  participants: ParticipantRow[],
+  opts: { limit?: number } = {},
+): string {
+  const limit = opts.limit ?? PARTICIPANT_LIST_LIMIT;
+  const { confirmed, reserved } = byStatus(participants);
+
+  const lines: string[] = [];
+  lines.push(`✅ <b>Идут (${confirmed.length})</b>`);
+  if (confirmed.length === 0) {
+    lines.push("  <i>пока никого</i>");
+  } else {
+    for (const p of confirmed.slice(0, limit)) {
+      lines.push(`  • ${escapeHtml(p.displayName)}`);
+    }
+    if (confirmed.length > limit) {
+      lines.push(`  … и ещё ${confirmed.length - limit}`);
+    }
+  }
+
+  if (reserved.length > 0) {
+    lines.push("");
+    lines.push(`⏳ <b>Резерв (${reserved.length})</b>`);
+    for (const p of reserved.slice(0, limit)) {
+      lines.push(`  • ${escapeHtml(p.displayName)}`);
+    }
+    if (reserved.length > limit) {
+      lines.push(`  … и ещё ${reserved.length - limit}`);
+    }
+  }
+
+  return lines.join("\n");
+}
+
+export function renderAnnouncement(
+  event: EventRow,
+  participants: ParticipantRow[],
+): string {
+  const { confirmed, reserved } = byStatus(participants);
+
+  const lines: string[] = [];
+  if (event.status === "CANCELLED") {
+    lines.push("❌ <b>Событие отменено</b>");
+  }
+  lines.push(
+    `🏓 <b>${escapeHtml(event.title)}</b> — ${escapeHtml(event.placeName)}`,
+  );
+  lines.push(`🗓 ${formatEventWhen(event.startAt, event.placeTimezone)}`);
+  if (event.capacity != null) {
+    lines.push(
+      `👥 Мест: ${confirmed.length}/${event.capacity}${
+        event.reserveCapacity
+          ? ` · резерв ${reserved.length}/${event.reserveCapacity}`
+          : ""
+      }`,
+    );
+  }
+
+  lines.push("");
+  lines.push(renderParticipantList(participants));
+  return lines.join("\n");
+}
+
+export type ReplyMarkup = Record<string, unknown>;
+
+export type SyncDeps = {
+  listRefs: () => Promise<AnnouncementRef[]>;
+  load: () => Promise<{
+    event: EventRow;
+    participants: ParticipantRow[];
+  } | null>;
+  /** Buttons for this message; null when unknown, which skips the edit. */
+  keyboard: (ref: AnnouncementRef) => Promise<ReplyMarkup | null>;
+  edit: (
+    ref: AnnouncementRef,
+    text: string,
+    replyMarkup: ReplyMarkup | undefined,
+  ) => Promise<unknown>;
+  save: (ref: AnnouncementRef) => Promise<unknown>;
+  onError: (ref: AnnouncementRef, err: unknown) => void;
+  sleep?: (ms: number) => Promise<unknown>;
+};
+
+/** Fields shared by grammY's GrammyError and the web app's TelegramApiError. */
+type TelegramErrorLike = {
+  error_code?: number;
+  description?: string;
+  parameters?: { retry_after?: number };
+};
+
+/**
+ * Bring every posted message up to date. The bot and the web app may edit the
+ * same message at once, so after each edit we re-read the event and edit again
+ * if it moved on; otherwise a slow, older edit could be the one that sticks.
+ */
+export async function syncAnnouncements(deps: SyncDeps): Promise<void> {
+  const refs = await deps.listRefs();
+  await Promise.all(
+    refs.map(async (ref) => {
+      try {
+        await syncOne(deps, ref);
+      } catch (err) {
+        deps.onError(ref, err);
+      }
+    }),
+  );
+}
+
+async function syncOne(deps: SyncDeps, ref: AnnouncementRef): Promise<void> {
+  const sleep =
+    deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  let shown = ref.lastSignature;
+
+  for (let i = 0; i < MAX_EDITS_PER_SYNC; i++) {
+    const state = await deps.load();
+    if (!state) {
+      return;
+    }
+    const next = announcementSignature(state.event, state.participants);
+    if (next === shown) {
+      return;
+    }
+    const cancelled = state.event.status === "CANCELLED";
+    const replyMarkup = cancelled ? null : await deps.keyboard(ref);
+    if (!cancelled && !replyMarkup) {
+      return;
+    }
+
+    try {
+      await deps.edit(
+        ref,
+        renderAnnouncement(state.event, state.participants),
+        replyMarkup ?? undefined,
+      );
+    } catch (err) {
+      const tg = err as TelegramErrorLike;
+      const wait = tg.parameters?.retry_after;
+      if (tg.error_code === 429 && wait && wait <= MAX_RETRY_AFTER_SEC) {
+        await sleep(wait * 1000);
+        continue;
+      }
+      if (!tg.description?.includes("message is not modified")) {
+        throw err;
+      }
+    }
+
+    shown = next;
+    await deps.save({
+      ...ref,
+      lastRenderedAt: new Date().toISOString(),
+      lastSignature: next,
+      ...(replyMarkup && { replyMarkup }),
+    });
+  }
+}

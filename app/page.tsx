@@ -1,6 +1,8 @@
 import { Box } from "@chakra-ui/react";
+import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { parseEventId } from "@/lib/signInReturn";
 import PlacePicker from "@/components/PlacePicker";
 import RegisterPanel from "@/components/RegisterPanel";
 import SignIn from "@/components/SignIn";
@@ -11,6 +13,8 @@ import type { User, WorldEvent } from "@/types/model";
 type SearchParams = {
   place?: string;
   loginError?: string;
+  /** Event to return to after sign-in. */
+  event?: string;
 };
 
 export default async function Home({
@@ -20,8 +24,18 @@ export default async function Home({
 }) {
   const session = await auth();
   const user = session?.user;
-  const places = await prisma.place.findMany({ orderBy: { name: "asc" } });
   const params = await searchParams;
+  const returnEventId = parseEventId(params.event);
+  if (user?.id && returnEventId) {
+    const event = await prisma.event.findUnique({
+      where: { id: returnEventId },
+      select: { placeId: true },
+    });
+    if (event) {
+      redirect(`/places/${event.placeId}/calendar?event=${returnEventId}`);
+    }
+  }
+  const places = await prisma.place.findMany({ orderBy: { name: "asc" } });
   const placeId = params.place ?? places[0]?.id;
   const place = placeId
     ? await prisma.place.findUnique({ where: { id: placeId } })
@@ -42,7 +56,7 @@ export default async function Home({
     if (!user?.id) {
       return (
         <Box p={4}>
-          <SignIn loginError={params.loginError} />
+          <SignIn loginError={params.loginError} eventId={returnEventId} />
         </Box>
       );
     }

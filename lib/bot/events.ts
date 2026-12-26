@@ -6,7 +6,7 @@ import type {
   EventDto,
   ParticipantDto,
 } from "@/lib/bot/types";
-import { displayNameForUser } from "@/lib/bot/participants";
+import { displayNameForUser, displayNameSelect } from "@/lib/bot/participants";
 
 function toEventDto(row: {
   id: string;
@@ -16,6 +16,7 @@ function toEventDto(row: {
   durationMinutes: number | null;
   capacity: number | null;
   reserveCapacity: number | null;
+  status: EventDto["status"];
   placeId: string;
   place: { name: string; timezone: string };
 }): EventDto {
@@ -27,6 +28,7 @@ function toEventDto(row: {
     durationMinutes: row.durationMinutes,
     capacity: row.capacity,
     reserveCapacity: row.reserveCapacity,
+    status: row.status,
     placeId: row.placeId,
     placeName: row.place.name,
     placeTimezone: row.place.timezone,
@@ -49,7 +51,7 @@ export async function findNextEventForPlace(
   placeId: string,
 ): Promise<EventDto | null> {
   const event = await prisma.event.findFirst({
-    where: { placeId, startAt: { gt: new Date() } },
+    where: { placeId, status: "SCHEDULED", startAt: { gt: new Date() } },
     orderBy: { startAt: "asc" },
     include: eventInclude,
   });
@@ -64,6 +66,7 @@ type DueRow = {
   durationMinutes: number | null;
   capacity: number | null;
   reserveCapacity: number | null;
+  status: EventDto["status"];
   placeId: string;
   placeName: string;
   placeTimezone: string;
@@ -78,14 +81,15 @@ export async function listEventsDueForAnnouncement(
   const rows = await prisma.$queryRaw<DueRow[]>(Prisma.sql`
     SELECT
       e.id, e.title, e.description, e."startAt", e."durationMinutes",
-      e.capacity, e."reserveCapacity", e."placeId",
+      e.capacity, e."reserveCapacity", e.status, e."placeId",
       p.name AS "placeName", p.timezone AS "placeTimezone",
       COALESCE(t."announceOffsetMinutes", 1440) AS "announceOffsetMinutes",
       e.announcements
     FROM "Event" e
     JOIN "Place" p ON p.id = e."placeId"
     LEFT JOIN "EventTemplate" t ON t.id = e."templateId"
-    WHERE e."startAt" > ${nowIso}::timestamp
+    WHERE e.status = 'SCHEDULED'
+      AND e."startAt" > ${nowIso}::timestamp
       AND e."startAt" - (COALESCE(t."announceOffsetMinutes", 1440) * INTERVAL '1 minute')
           <= ${nowIso}::timestamp
     ORDER BY e."startAt" ASC
@@ -99,6 +103,7 @@ export async function listEventsDueForAnnouncement(
     durationMinutes: row.durationMinutes,
     capacity: row.capacity,
     reserveCapacity: row.reserveCapacity,
+    status: row.status,
     placeId: row.placeId,
     placeName: row.placeName,
     placeTimezone: row.placeTimezone,
@@ -112,7 +117,7 @@ export async function listParticipants(
 ): Promise<ParticipantDto[]> {
   const rows = await prisma.registration.findMany({
     where: { eventId },
-    include: { user: true },
+    include: { user: { select: displayNameSelect } },
     orderBy: [{ status: "asc" }, { createdAt: "asc" }],
   });
   return rows.map((r) => ({

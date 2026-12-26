@@ -19,6 +19,11 @@ const Schema = z.object({
   ),
   /** Public URL for Mini App links (defaults to API_BASE_URL). */
   WEB_APP_BASE_URL: z.string().url().optional(),
+  /**
+   * Short name of the Mini App registered with @BotFather (/newapp), whose URL
+   * is `{WEB_APP_BASE_URL}/tg`. Lets the List button open it from groups.
+   */
+  MINI_APP_SHORT_NAME: z.string().regex(/^\w*$/).optional(),
   /** Optional Sentry DSN for error reporting. */
   SENTRY_DSN: z.string().url().optional(),
 });
@@ -29,7 +34,11 @@ let cached: Config | undefined;
 
 export function loadConfig(): Config {
   if (cached) return cached;
-  const parsed = Schema.safeParse(Deno.env.toObject());
+  // `NAME=` in an env file means unset, not an empty value.
+  const env = Object.fromEntries(
+    Object.entries(Deno.env.toObject()).filter(([, value]) => value !== ""),
+  );
+  const parsed = Schema.safeParse(env);
   if (!parsed.success) {
     const tree = z.treeifyError(parsed.error);
     console.error("Invalid environment:", JSON.stringify(tree, null, 2));

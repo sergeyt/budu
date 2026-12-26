@@ -1,0 +1,10 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	# The bot reaches the internal API over the Docker network, and it handles
+	# Telegram updates itself, so neither path is public.
+	@private path /api/internal/* /api/webhook/*
+	respond @private 404
+
+	reverse_proxy web:3000
+}

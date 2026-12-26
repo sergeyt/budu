@@ -1,10 +1,13 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser, isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
 import { UpdateEvent } from "@/lib/validation";
 import { toDateTime } from "@/lib/util";
 import { errorMiddleware, errors } from "@/lib/error";
 import { getEventDetailForPlace } from "@/lib/calendar";
+import { updateEvent } from "@/lib/bot/registrations";
+import { notifyPromoted } from "@/lib/notifications/promotion";
+import { refreshAnnouncements } from "@/lib/notifications/announcements";
 
 type Params = { id?: string };
 
@@ -69,9 +72,12 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
     data.startAt = startDate.toJSDate();
   }
 
-  const event = await prisma.event.update({
-    where: { id: eventId },
-    data,
+  const { event, promotedUserIds } = await updateEvent(eventId, data);
+  after(async () => {
+    for (const promotedId of promotedUserIds) {
+      await notifyPromoted({ req, eventId, userId: promotedId });
+    }
+    await refreshAnnouncements(eventId);
   });
   return NextResponse.json(event);
 });
