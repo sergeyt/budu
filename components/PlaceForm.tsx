@@ -1,0 +1,127 @@
+"use client";
+
+import { type FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Field, HStack, NativeSelect, VStack } from "@chakra-ui/react";
+import { ApiError } from "@budu/api-client";
+import { api } from "@/lib/api";
+import { Button, Heading, Input, Textarea, toast } from "@/ui/index";
+
+type Props = {
+  /** Omit to create a new place. */
+  place?: {
+    id: string;
+    name: string;
+    timezone: string;
+    location: string | null;
+    description: string | null;
+  };
+  timezones: string[];
+  timezoneLocked?: boolean;
+};
+
+export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
+  const t = useTranslations("place_form");
+  const router = useRouter();
+  const [name, setName] = useState(place?.name ?? "");
+  const [timezone, setTimezone] = useState(place?.timezone ?? "");
+  const [location, setLocation] = useState(place?.location ?? "");
+  const [description, setDescription] = useState(place?.description ?? "");
+  const [saving, setSaving] = useState(false);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    const body = {
+      name,
+      timezone,
+      location: location.trim() || null,
+      description: description.trim() || null,
+    };
+    try {
+      if (place) {
+        await api.places.update(place.id, body);
+      } else {
+        await api.places.create(body);
+      }
+      toast.success({ title: t("saved") });
+      router.push("/admin");
+      router.refresh();
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : undefined;
+      toast.error({
+        title:
+          code === "PLACE_NAME_TAKEN"
+            ? t("name_taken")
+            : code === "TIMEZONE_LOCKED"
+              ? t("timezone_locked")
+              : t("save_failed"),
+      });
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save}>
+      <VStack align="stretch" gap={4} p={4} maxW="lg" mx="auto">
+        <Heading size="lg">{place ? t("edit") : t("add")}</Heading>
+        <Field.Root required>
+          <Field.Label>{t("name")}</Field.Label>
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </Field.Root>
+        <Field.Root required disabled={timezoneLocked}>
+          <Field.Label>{t("timezone")}</Field.Label>
+          <NativeSelect.Root>
+            <NativeSelect.Field
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+            >
+              <option value="">{t("timezone_choose")}</option>
+              {timezones.map((zone) => (
+                <option key={zone} value={zone}>
+                  {zone}
+                </option>
+              ))}
+            </NativeSelect.Field>
+            <NativeSelect.Indicator />
+          </NativeSelect.Root>
+          <Field.HelperText>
+            {timezoneLocked ? t("timezone_locked") : t("timezone_hint")}
+          </Field.HelperText>
+        </Field.Root>
+        <Field.Root>
+          <Field.Label>{t("location")}</Field.Label>
+          <Input
+            type="url"
+            pattern="https?://.+"
+            title={t("location_hint")}
+            placeholder="https://maps.app.goo.gl/…"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+          />
+        </Field.Root>
+        <Field.Root>
+          <Field.Label>{t("description")}</Field.Label>
+          <Textarea
+            rows={4}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Field.Root>
+        <HStack>
+          <Button type="submit" variant="success" loading={saving}>
+            {t("save")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => router.push("/admin")}
+          >
+            {t("back")}
+          </Button>
+        </HStack>
+      </VStack>
+    </form>
+  );
+}

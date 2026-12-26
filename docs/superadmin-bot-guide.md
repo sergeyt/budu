@@ -48,22 +48,9 @@ web user automatically.
 
 ## 3. Create a place
 
-There is no create-place UI yet. SUPERADMIN only: `POST /api/places`.
-
-In the browser console on the site (session cookies apply):
-
-```js
-await fetch("/api/places", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ name: "Test Club", location: "Moscow" }),
-}).then((r) => r.json());
-```
-
-Optional fields: `description`, `infoUrl`. Timezone defaults to
-`Europe/Moscow`.
-
-Note the returned `id`.
+Open `/admin` → **Добавить место** (SUPERADMIN only). Name and timezone are
+required; the map link and description are optional. The timezone can't be
+changed while the place has upcoming events.
 
 ---
 
@@ -117,7 +104,7 @@ reached (instead of `/announce_next`).
 
 | Goal | Where |
 | --- | --- |
-| Create place | `POST /api/places` |
+| Create or edit place | `/admin` → **Добавить место** / **Изменить место** |
 | Link Telegram **user** | `/?place=<id>` → **Link Telegram Account** → DM `/link_account` |
 | Templates | `/admin/places/<id>/templates` |
 | Link **chat** code | `/?place=<id>` → **Link Telegram Chat** |

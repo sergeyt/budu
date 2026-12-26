@@ -124,6 +124,24 @@
     "cancelled_banner": "This event is cancelled"
   },
 
+  "place_form": {
+    "add": "Add place",
+    "edit": "Edit place",
+    "name": "Name",
+    "timezone": "Timezone",
+    "timezone_choose": "Choose a timezone",
+    "timezone_hint": "Event times use this timezone.",
+    "timezone_locked": "To change the timezone, first cancel this place's upcoming events.",
+    "location": "Map link",
+    "location_hint": "A link starting with http:// or https://",
+    "description": "Description",
+    "save": "Save",
+    "back": "Cancel",
+    "saved": "Place saved",
+    "save_failed": "Could not save the place",
+    "name_taken": "A place with this name already exists"
+  },
+
   "mini_app": {
     "open_in_telegram": "Open this page from Telegram.",
     "load_failed": "Couldn't load the event. Check your connection and open it again.",
