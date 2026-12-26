@@ -59,6 +59,7 @@ export default function AdminCalendarClient({
   );
 
   const selected = useSelectedEvent(loadEvent);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   return (
     <Box w="full" px={{ base: 2, md: 4 }} py={3}>
@@ -80,6 +81,7 @@ export default function AdminCalendarClient({
         timezone={timezone}
         events={events}
         onRangeChange={loadRange}
+        refreshKey={refreshKey}
         onEventClick={selected.open}
       />
       <EventDetailDrawer
@@ -88,7 +90,10 @@ export default function AdminCalendarClient({
         event={selected.event}
         loading={selected.loading}
         isAdmin
-        onUpdated={selected.reload}
+        onUpdated={() => {
+          selected.reload();
+          setRefreshKey((key) => key + 1);
+        }}
       />
     </Box>
   );

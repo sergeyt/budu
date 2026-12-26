@@ -152,3 +152,32 @@ test("a template error moves focus to its field, and closing asks first", async 
   await page.getByRole("button", { name: "Отмена" }).click();
   await expect(title).toHaveCount(0);
 });
+
+test("the calendar shows an event's new title and cancellation at once", async ({
+  page,
+  seed,
+}) => {
+  await loginAs(page, "testadmin");
+  await page.goto(`/admin/places/${seed.place.id}/calendar`);
+  const drawer = page.getByTestId("event-drawer");
+  const events = page.locator(".sx__event");
+  await events.filter({ hasText: seed.event.title }).first().click();
+
+  await drawer.getByRole("button", { name: "Изменить" }).click();
+  await drawer.getByLabel("Название").fill("Renamed Session");
+  await drawer.getByRole("button", { name: "Сохранить" }).click();
+  const renamed = events.filter({ hasText: "Renamed Session" }).first();
+  await expect(renamed).toBeVisible();
+  await expect(events.filter({ hasText: seed.event.title })).toHaveCount(0);
+
+  const color = () =>
+    renamed.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const scheduled = await color();
+  await drawer.getByRole("button", { name: "Отменить событие" }).click();
+  await drawer
+    .getByPlaceholder("Причина (увидят игроки)")
+    .fill("e2e cancel reason");
+  await drawer.getByRole("button", { name: "Подтвердить отмену" }).click();
+  await expect(drawer).toBeHidden();
+  await expect.poll(color).not.toBe(scheduled);
+});
