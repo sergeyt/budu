@@ -123,7 +123,7 @@
   },
 
   "notifications": {
-    "event": "📍 {place}, *{event}* 🗓 {when}:",
+    "event": "📍 {place}, {event} 🗓 {when}:",
     "participants_header": "Participants:",
     "participants_header_limit": "Participants (showing up to {limit}):",
     "more_participants": "… and {count} more",
@@ -132,7 +132,7 @@
     "waitlisted": "⏳ {actor} joined the waitlist",
     "unregistered": "❎ {actor} unregistered",
     "promoted": "⬆️ {actor} was promoted from waitlist to confirmed",
-    "cancelled_header": "❌ Cancelled: 📍 {place}, *{event}* 🗓 {when}",
+    "cancelled_header": "❌ Cancelled: 📍 {place}, {event} 🗓 {when}",
     "cancelled_reason": "Reason: {reason}"
   }
 }

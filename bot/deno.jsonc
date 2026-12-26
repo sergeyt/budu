@@ -22,6 +22,7 @@
     "@budu/api-client": "../packages/api-client/src/index.ts",
     "@budu/api-client/web": "../packages/api-client/src/web/index.ts",
     "@budu/api-client/bot": "../packages/api-client/src/bot/index.ts",
+    "@budu/api-client/announcement": "../packages/api-client/src/announcement.ts",
     "@/": "./src/"
   },
   "fmt": {

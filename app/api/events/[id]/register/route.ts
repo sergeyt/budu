@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/api-auth";
 import { displayNameForUser, displayNameSelect } from "@/lib/bot/participants";
@@ -6,6 +6,7 @@ import {
   cancelRegistration,
   registerUserForEvent,
 } from "@/lib/bot/registrations";
+import { refreshAnnouncements } from "@/lib/notifications/announcements";
 import { notifyEventChange } from "@/lib/notifications/notify";
 import { errorMiddleware, errors } from "@/lib/error";
 import { log } from "@/lib/log";
@@ -43,9 +44,10 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
     throw errors.alreadyRegistered();
   }
 
-  // Fire-and-forget so a slow or failing notification channel never blocks
-  // (or fails) the user-visible registration response.
-  void (async () => {
+  // Runs after the response so a slow or failing notification channel never
+  // blocks (or fails) the user-visible registration.
+  after(async () => {
+    await refreshAnnouncements(eventId);
     try {
       await notifyEventChange({
         req,
@@ -56,7 +58,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
     } catch (err) {
       log.error("notifyEventChange failed", err, { eventId, type: "register" });
     }
-  })();
+  });
 
   const regs = await fetchParticipants(eventId);
   return NextResponse.json(
@@ -78,7 +80,8 @@ export const DELETE = errorMiddleware<Params>(async (req, ctx) => {
   );
 
   if (unregistered) {
-    void (async () => {
+    after(async () => {
+      await refreshAnnouncements(eventId);
       try {
         await notifyEventChange({
           req,
@@ -100,7 +103,7 @@ export const DELETE = errorMiddleware<Params>(async (req, ctx) => {
           type: "unregister",
         });
       }
-    })();
+    });
   }
 
   const regs = await fetchParticipants(eventId);

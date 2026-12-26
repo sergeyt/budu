@@ -16,6 +16,7 @@ function toEventDto(row: {
   durationMinutes: number | null;
   capacity: number | null;
   reserveCapacity: number | null;
+  status: EventDto["status"];
   placeId: string;
   place: { name: string; timezone: string };
 }): EventDto {
@@ -27,6 +28,7 @@ function toEventDto(row: {
     durationMinutes: row.durationMinutes,
     capacity: row.capacity,
     reserveCapacity: row.reserveCapacity,
+    status: row.status,
     placeId: row.placeId,
     placeName: row.place.name,
     placeTimezone: row.place.timezone,
@@ -64,6 +66,7 @@ type DueRow = {
   durationMinutes: number | null;
   capacity: number | null;
   reserveCapacity: number | null;
+  status: EventDto["status"];
   placeId: string;
   placeName: string;
   placeTimezone: string;
@@ -78,7 +81,7 @@ export async function listEventsDueForAnnouncement(
   const rows = await prisma.$queryRaw<DueRow[]>(Prisma.sql`
     SELECT
       e.id, e.title, e.description, e."startAt", e."durationMinutes",
-      e.capacity, e."reserveCapacity", e."placeId",
+      e.capacity, e."reserveCapacity", e.status, e."placeId",
       p.name AS "placeName", p.timezone AS "placeTimezone",
       COALESCE(t."announceOffsetMinutes", 1440) AS "announceOffsetMinutes",
       e.announcements
@@ -100,6 +103,7 @@ export async function listEventsDueForAnnouncement(
     durationMinutes: row.durationMinutes,
     capacity: row.capacity,
     reserveCapacity: row.reserveCapacity,
+    status: row.status,
     placeId: row.placeId,
     placeName: row.placeName,
     placeTimezone: row.placeTimezone,

@@ -82,9 +82,13 @@ Set `WEB_APP_BASE_URL` in the bot if the public URL differs from
 
 ## Web registration notifications
 
-After a web register/unregister, [`lib/notifications/notify.ts`](../lib/notifications/notify.ts)
-pushes updates to configured channels (Telegram, MAX, …). Sends are
-fire-and-forget — they never fail the user's HTTP request.
+After a web register/unregister, event edit, or cancellation,
+[`lib/notifications/announcements.ts`](../lib/notifications/announcements.ts)
+edits the message the bot already posted. Rendering is shared with the bot
+([`packages/api-client/src/announcement.ts`](../packages/api-client/src/announcement.ts)),
+and the bot stores each message's buttons in `Event.announcements` so the web
+app can keep them. Other channels (MAX) get a new message per sign-up change.
+Work runs after the response and never fails the user's request.
 
 Legacy [`app/api/webhook/telegram`](../app/api/webhook/telegram/route.ts) may
 still exist for link/unlink during migration; the Deno bot is the primary

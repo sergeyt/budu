@@ -3,7 +3,7 @@ import { ChannelType } from "@/types/model";
 import { getEffectiveChannelsForEvent } from "./effectiveChannels";
 // TODO unify interface of sending message to given chat
 import { sendMessage as sendMaxMessage } from "./transports/max";
-import { sendTelegramMessage } from "./transports/telegram";
+import { formatEventWhen } from "@budu/api-client/announcement";
 import { getTranslations } from "@/lib/locale";
 import { log } from "@/lib/log";
 
@@ -16,6 +16,10 @@ function displayName(u?: User) {
   return (u?.name || u?.email || "Anonymous").trim();
 }
 
+/**
+ * Post a sign-up change to channels that cannot edit a live announcement.
+ * Telegram is handled by `refreshAnnouncements`.
+ */
 export async function notifyEventChange(opts: {
   req: Request;
   eventId: string;
@@ -31,7 +35,9 @@ export async function notifyEventChange(opts: {
     return;
   }
 
-  const channels = await getEffectiveChannelsForEvent(event.id);
+  const channels = (await getEffectiveChannelsForEvent(event.id)).filter(
+    (c) => c.type === ChannelType.MAX,
+  );
   if (!channels.length) {
     log.info("notifyEventChange: no connected channels", {
       eventId: event.id,
@@ -72,12 +78,12 @@ export async function notifyEventChange(opts: {
   });
 
   // Header lines
-  const when = new Date(event.startAt).toLocaleString();
+  const when = formatEventWhen(event.startAt, event.place.timezone);
   const place = event.place.name;
   const actor = opts.actor ?? "Someone";
 
   const lines: string[] = [];
-  lines.push(t("header", { place, event: event.title, when }));
+  lines.push(t("event", { place, event: event.title, when }));
 
   const translationMap = {
     REGISTERED: "registered",
@@ -109,17 +115,6 @@ export async function notifyEventChange(opts: {
   const text = lines.join("\n");
 
   for (const channel of channels) {
-    switch (channel.type) {
-      case ChannelType.TELEGRAM:
-        await sendTelegramMessage({
-          chatId: channel.target,
-          parseMode: "MarkdownV2",
-          text,
-        });
-        break;
-      case ChannelType.MAX:
-        await sendMaxMessage(channel.target, text);
-        break;
-    }
+    await sendMaxMessage(channel.target, text);
   }
 }

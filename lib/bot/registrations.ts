@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lockEventForRegistration } from "@/lib/locks";
 import {
@@ -40,7 +41,7 @@ export async function upsertAnnouncement(
     const next = [...current.filter((a) => a.chatId !== ref.chatId), ref];
     await tx.event.update({
       where: { id: eventId },
-      data: { announcements: next },
+      data: { announcements: next as Prisma.InputJsonValue },
     });
   });
 }

@@ -57,8 +57,9 @@ async function handleEventDeepLink(
     chatId: ctx.chat?.id ?? from.id,
     botUsername: bot.botInfo.username,
   });
-  const open = canRegisterNow(event.startAt);
-  const hint = open
+  const hint = event.status === "CANCELLED"
+    ? tr(ctx, "registration.event_cancelled")
+    : canRegisterNow(event.startAt)
     ? tr(ctx, "start.register_open")
     : tr(ctx, "start.register_closed");
 

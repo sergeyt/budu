@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser, isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
 import { CancelEvent } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
+import { log } from "@/lib/log";
+import { refreshAnnouncements } from "@/lib/notifications/announcements";
 import { notifyEventCancelled } from "@/lib/notifications/cancel";
 
 type Params = { id?: string };
@@ -43,12 +45,17 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
     },
   });
 
-  void notifyEventCancelled({
-    req,
-    eventId: event.id,
-    reason: parsed.data.reason,
-  }).catch(() => {
-    // fire-and-forget
+  after(async () => {
+    await refreshAnnouncements(event.id);
+    try {
+      await notifyEventCancelled({
+        req,
+        eventId: event.id,
+        reason: parsed.data.reason,
+      });
+    } catch (err) {
+      log.error("notifyEventCancelled failed", err, { eventId: event.id });
+    }
   });
 
   return NextResponse.json(event);

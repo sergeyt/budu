@@ -24,6 +24,7 @@ export type EventDto = {
   durationMinutes: number | null;
   capacity: number | null;
   reserveCapacity: number | null;
+  status: "SCHEDULED" | "CANCELLED";
   placeId: string;
   placeName: string;
   placeTimezone: string;
@@ -46,6 +47,7 @@ export type AnnouncementRefDto = {
   messageId: number;
   lastRenderedAt: string;
   lastSignature: string;
+  replyMarkup?: Record<string, unknown>;
 };
 
 export type TelegramChannelDto = {

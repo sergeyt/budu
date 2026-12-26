@@ -119,7 +119,7 @@
     "cancelled_banner": "Событие отменено"
   },
   "notifications": {
-    "event": "📍 {place}, *{event}* 🗓 {when}:",
+    "event": "📍 {place}, {event} 🗓 {when}:",
     "participants_header": "Участники:",
     "participants_header_limit": "Участники (видны первые {limit} участников):",
     "more_participants": "… и ещё {count} участников",
@@ -128,7 +128,7 @@
     "waitlisted": "⏳ {actor} добавлен в лист ожидания",
     "unregistered": "❎ {actor} отписался от мероприятия",
     "promoted": "⬆️ {actor} переведён из листа ожидания в подтверждённые участники",
-    "cancelled_header": "❌ Отменено: 📍 {place}, *{event}* 🗓 {when}",
+    "cancelled_header": "❌ Отменено: 📍 {place}, {event} 🗓 {when}",
     "cancelled_reason": "Причина: {reason}"
   }
 }

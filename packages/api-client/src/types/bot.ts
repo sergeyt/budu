@@ -24,6 +24,7 @@ export type EventRow = {
   durationMinutes: number | null;
   capacity: number | null;
   reserveCapacity: number | null;
+  status: "SCHEDULED" | "CANCELLED";
   placeId: string;
   placeName: string;
   placeTimezone: string;
@@ -46,6 +47,8 @@ export type AnnouncementRef = {
   messageId: number;
   lastRenderedAt: string;
   lastSignature: string;
+  /** Buttons as posted, so the web app can edit the text and keep them. */
+  replyMarkup?: Record<string, unknown>;
 };
 
 export type TelegramChannel = {
