@@ -79,7 +79,7 @@ export default function AdminCalendarClient({
   return (
     <Box as="main" w="full" px={{ base: 2, md: 4 }} py={3}>
       <HStack justify="space-between" mb={2} flexWrap="wrap" gap={2}>
-        <Heading size="lg">
+        <Heading size="lg" as="h1">
           {placeName} — {t("admin_title")}
         </Heading>
         <HStack gap={3}>

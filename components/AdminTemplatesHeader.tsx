@@ -22,7 +22,9 @@ export default function AdminTemplatesHeader({
       <VStack align="stretch" gap={4}>
         <HStack justify="space-between" align="center">
           <VStack align="start" gap={0}>
-            <Heading size="lg">{placeName}</Heading>
+            <Heading size="lg" as="h1">
+              {placeName}
+            </Heading>
             <Text muted fontSize="xs">
               {timezone} · {t("template_count", { count: templateCount })}
             </Text>

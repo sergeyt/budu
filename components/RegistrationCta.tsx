@@ -82,15 +82,8 @@ export default function RegistrationCta({
   if (signedOut) {
     return (
       <VStack align="stretch" gap={2} w="full">
-        <Button
-          w="full"
-          cta
-          data-testid="sign-in-to-register"
-          onClick={() => {
-            window.location.href = signInHref ?? "/";
-          }}
-        >
-          {t("sign_in_to_register")}
+        <Button w="full" cta asChild data-testid="sign-in-to-register">
+          <a href={signInHref ?? "/"}>{t("sign_in_to_register")}</a>
         </Button>
       </VStack>
     );

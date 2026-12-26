@@ -65,7 +65,9 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
   return (
     <form onSubmit={save}>
       <VStack align="stretch" gap={4} p={4} maxW="lg" mx="auto">
-        <Heading size="lg">{place ? t("edit") : t("add")}</Heading>
+        <Heading size="lg" as="h1">
+          {place ? t("edit") : t("add")}
+        </Heading>
         <Field.Root required>
           <Field.Label>{t("name")}</Field.Label>
           <Input value={name} onChange={(e) => setName(e.target.value)} />

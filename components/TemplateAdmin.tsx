@@ -417,6 +417,7 @@ function TemplateMarkdownPanel({
       {open && (
         <VStack align="stretch" gap={2} pt={3}>
           <Textarea
+            aria-label={t("md_title")}
             value={markdown}
             onChange={(e) => setMarkdown(e.target.value)}
             fontFamily="mono"
@@ -813,12 +814,14 @@ function TemplateChannels({ templateId }: { templateId: string }) {
       <HStack gap={2}>
         <Input
           size="sm"
+          aria-label={t("channel_id")}
           placeholder={t("channel_id")}
           value={target}
           onChange={(e) => setTarget(e.target.value)}
         />
         <Input
           size="sm"
+          aria-label={t("channel_label")}
           placeholder={t("channel_label")}
           value={label}
           onChange={(e) => setLabel(e.target.value)}

@@ -25,7 +25,9 @@ export default function AdminHomeClient({
     <Box w="full" p={4}>
       <VStack align="stretch" gap={4}>
         <HStack justify="space-between">
-          <Heading size="lg">{ta("title")}</Heading>
+          <Heading size="lg" as="h1">
+            {ta("title")}
+          </Heading>
           <HStack>
             {isSuperAdmin && (
               <Link href="/admin/places/new" data-testid="admin-add-place">

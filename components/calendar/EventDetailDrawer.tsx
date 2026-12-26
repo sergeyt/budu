@@ -227,11 +227,13 @@ export default function EventDetailDrawer({
                     <Input
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
+                      aria-label={t("field_title")}
                       placeholder={t("field_title")}
                     />
                     <Textarea
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
+                      aria-label={t("description")}
                       placeholder={t("description")}
                       rows={4}
                     />
@@ -297,6 +299,7 @@ export default function EventDetailDrawer({
                     <Textarea
                       value={cancelReason}
                       onChange={(e) => setCancelReason(e.target.value)}
+                      aria-label={t("cancel_reason_title")}
                       placeholder={t("cancel_reason_placeholder")}
                       rows={3}
                     />

@@ -144,15 +144,18 @@ function PlaceInfo({ t, place }: { t: TranslateFn; place: Place }) {
               <span>
                 <Tooltip content={place.location}>
                   <IconButton
+                    asChild
                     aria-label={t("open_map")}
                     size="sm"
                     variant="ghost"
-                    cursor="pointer"
-                    onClick={() => {
-                      window.open(place.location as string, "_blank");
-                    }}
                   >
-                    <LocationIcon />
+                    <a
+                      href={place.location}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <LocationIcon />
+                    </a>
                   </IconButton>
                 </Tooltip>
               </span>
