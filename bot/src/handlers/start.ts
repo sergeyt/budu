@@ -1,7 +1,7 @@
 import type { Bot, Context } from "grammy";
 import type { BotContext } from "@/context.ts";
 import { api } from "@/api/client.ts";
-import { handleLogin } from "@/handlers/login.ts";
+import { handleLogin, parseLoginPayload } from "@/handlers/login.ts";
 import { buildAnnouncement } from "@/services/announce.ts";
 import { canRegisterNow } from "@/services/registrationWindow.ts";
 import { tr } from "@/i18n.ts";
@@ -74,8 +74,9 @@ async function handleEventDeepLink(
 export function handleStart(bot: Bot<BotContext>) {
   return async (ctx: Context): Promise<void> => {
     const payload = parseStartPayload(ctx.message?.text);
-    if (payload === "login") {
-      await handleLogin(ctx);
+    const login = parseLoginPayload(payload);
+    if (login) {
+      await handleLogin(ctx, login.eventId);
       return;
     }
 

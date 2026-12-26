@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { errorMiddleware, errors } from "@/lib/error";
 import { PasswordLogin } from "@/lib/validation";
 import { verifyPassword } from "@/lib/password";
+import { signInReturnUrl } from "@/lib/signInReturn";
 
 const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -22,10 +23,11 @@ function originFrom(req: Request): string {
   return process.env.AUTH_URL?.replace(/\/+$/, "") ?? new URL(req.url).origin;
 }
 
-function failureRedirect(origin: string): NextResponse {
-  const url = new URL("/", origin);
-  url.searchParams.set("loginError", "invalid_credentials");
-  return NextResponse.redirect(url, 303);
+function failureRedirect(origin: string, event: unknown): NextResponse {
+  return NextResponse.redirect(
+    signInReturnUrl(origin, { event, loginError: "invalid_credentials" }),
+    303,
+  );
 }
 
 async function readBody(req: Request): Promise<unknown> {
@@ -45,6 +47,7 @@ async function readBody(req: Request): Promise<unknown> {
     return {
       username: form.get("username"),
       password: form.get("password"),
+      event: form.get("event"),
     };
   }
   throw errors.invalidPayload("password login");
@@ -60,7 +63,9 @@ export const POST = errorMiddleware(async (req) => {
     throw errors.notFound();
   }
 
-  const parsed = PasswordLogin.safeParse(await readBody(req));
+  const body = await readBody(req);
+  const event = (body as { event?: unknown } | null)?.event;
+  const parsed = PasswordLogin.safeParse(body);
   if (!parsed.success) {
     throw errors.invalidPayload("password login", parsed.error.flatten());
   }
@@ -72,7 +77,7 @@ export const POST = errorMiddleware(async (req) => {
   });
   const ok = await verifyPassword(parsed.data.password, user?.passwordHash);
   if (!user || !ok) {
-    return failureRedirect(origin);
+    return failureRedirect(origin, event);
   }
 
   const sessionToken = crypto.randomUUID();
@@ -85,7 +90,10 @@ export const POST = errorMiddleware(async (req) => {
     },
   });
 
-  const response = NextResponse.redirect(new URL("/", origin), 303);
+  const response = NextResponse.redirect(
+    signInReturnUrl(origin, { event }),
+    303,
+  );
   response.cookies.set({
     name: sessionCookieName(),
     value: sessionToken,

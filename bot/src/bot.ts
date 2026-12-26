@@ -35,7 +35,7 @@ export function createBot(): Bot<BotContext> {
 
   bot.command("start", handleStart(bot));
   bot.command("help", handleHelp);
-  bot.command("login", handleLogin);
+  bot.command("login", (ctx) => handleLogin(ctx));
   bot.command("link", handleLink);
   bot.command("unlink", handleUnlink);
   bot.command("link_account", handleLinkAccount);

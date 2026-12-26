@@ -46,6 +46,7 @@ database access goes through the Next internal API — see
 | Flow | Entry |
 | --- | --- |
 | Web sign-in (magic link) | Site → `t.me/<bot>?start=login` → bot DM URL → `/api/auth/telegram-login` |
+| Web sign-in from an event | Site → `t.me/<bot>?start=login_<eventId>` → same link, returns to the event |
 | Link Telegram to an existing OAuth web account | `POST /api/me/telegram-link` → DM `/link_account <code>` (for when OAuth providers are re-enabled) |
 | Register from announcement | Tap ✅ / ⏳ under the live message |
 | Register from DM | `t.me/<bot>?start=ev_<eventId>` |
