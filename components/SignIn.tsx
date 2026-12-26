@@ -4,7 +4,7 @@ import { Stack, Link as ChakraLink } from "@chakra-ui/react";
 import { useTranslations } from "next-intl";
 import { Button, Input, Text } from "../ui";
 
-const DEFAULT_BOT_USERNAME = "budu_tt_bot";
+const DEFAULT_BOT_USERNAME = "budu_fyi_bot";
 
 const botUsername = (
   process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || DEFAULT_BOT_USERNAME
