@@ -33,6 +33,7 @@ function parseEventDeepLink(payload: string | null): string | null {
 }
 
 async function handleEventDeepLink(
+  bot: Bot<BotContext>,
   ctx: Context,
   eventId: string,
 ): Promise<boolean> {
@@ -52,7 +53,10 @@ async function handleEventDeepLink(
     return true;
   }
 
-  const payload = await buildAnnouncement(event);
+  const payload = await buildAnnouncement(event, {
+    chatId: ctx.chat?.id ?? from.id,
+    botUsername: bot.botInfo.username,
+  });
   const open = canRegisterNow(event.startAt);
   const hint = open
     ? tr(ctx, "start.register_open")
@@ -75,7 +79,7 @@ export function handleStart(bot: Bot<BotContext>) {
     }
 
     const eventId = parseEventDeepLink(payload);
-    if (eventId && await handleEventDeepLink(ctx, eventId)) {
+    if (eventId && await handleEventDeepLink(bot, ctx, eventId)) {
       return;
     }
 

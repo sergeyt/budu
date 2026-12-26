@@ -1,8 +1,8 @@
 import type { Bot } from "grammy";
 import type { BotContext } from "@/context.ts";
-import type { InlineKeyboardMarkup } from "grammy/types";
+import type { InlineKeyboardButton, InlineKeyboardMarkup } from "grammy/types";
 import { encodeCallbackData } from "@/services/callbackData.ts";
-import { webAppBaseUrl } from "@/config.ts";
+import { loadConfig, webAppBaseUrl } from "@/config.ts";
 import { type Locale, t } from "@/i18n.ts";
 import {
   type AnnouncementRef,
@@ -116,16 +116,46 @@ function renderText(event: EventRow, participants: ParticipantRow[]): string {
   return lines.join("\n");
 }
 
-async function buildKeyboard(
+export type KeyboardTarget = { chatId: number | string; botUsername: string };
+
+/**
+ * Telegram accepts `web_app` buttons only in private chats (positive ids) and
+ * rejects the whole message elsewhere. Groups and channels get a Mini App
+ * link when one is configured, otherwise a button that sends the list by DM.
+ */
+async function buildListButton(
   eventId: string,
+  { chatId, botUsername }: KeyboardTarget,
+  locale: Locale,
+): Promise<InlineKeyboardButton> {
+  const text = t(locale, "keyboard.list");
+  if (Number(chatId) > 0) {
+    return {
+      text,
+      web_app: { url: `${webAppBaseUrl()}/tg/events/${eventId}` },
+    };
+  }
+  const app = loadConfig().MINI_APP_SHORT_NAME;
+  if (app) {
+    return {
+      text,
+      url: `https://t.me/${botUsername}/${app}?startapp=${eventId}`,
+    };
+  }
+  return { text, callback_data: await encodeCallbackData("list", eventId) };
+}
+
+export async function buildKeyboard(
+  eventId: string,
+  target: KeyboardTarget,
   locale: Locale = "ru",
 ): Promise<InlineKeyboardMarkup> {
-  const [reg, wai, can] = await Promise.all([
+  const [reg, wai, can, list] = await Promise.all([
     encodeCallbackData("reg", eventId),
     encodeCallbackData("wai", eventId),
     encodeCallbackData("can", eventId),
+    buildListButton(eventId, target, locale),
   ]);
-  const listUrl = `${webAppBaseUrl()}/tg/events/${eventId}`;
   return {
     inline_keyboard: [
       [
@@ -134,7 +164,7 @@ async function buildKeyboard(
       ],
       [
         { text: t(locale, "keyboard.cancel"), callback_data: can },
-        { text: t(locale, "keyboard.list"), web_app: { url: listUrl } },
+        list,
       ],
     ],
   };
@@ -148,11 +178,12 @@ export type AnnouncePayload = {
 
 export async function buildAnnouncement(
   event: EventRow,
+  target: KeyboardTarget,
 ): Promise<AnnouncePayload> {
   const participants = await api.events.listParticipants(event.id);
   return {
     text: renderText(event, participants),
-    reply_markup: await buildKeyboard(event.id),
+    reply_markup: await buildKeyboard(event.id, target),
     signature: signature(event, participants),
   };
 }
@@ -162,7 +193,10 @@ export async function postAnnouncement(
   event: EventRow,
   chatId: number | string,
 ): Promise<AnnouncementRef> {
-  const payload = await buildAnnouncement(event);
+  const payload = await buildAnnouncement(event, {
+    chatId,
+    botUsername: bot.botInfo.username,
+  });
   const sent = await bot.api.sendMessage(chatId, payload.text, {
     parse_mode: "HTML",
     reply_markup: payload.reply_markup,
@@ -214,26 +248,31 @@ export async function refreshAnnouncements(
     return;
   }
 
-  const payload = await buildAnnouncement(event);
+  const participants = await api.events.listParticipants(event.id);
+  const text = renderText(event, participants);
+  const nextSignature = signature(event, participants);
   const now = Date.now();
 
   await Promise.all(refs.map(async (ref) => {
-    if (ref.lastSignature === payload.signature) {
+    if (ref.lastSignature === nextSignature) {
       return;
     }
     if (now - Date.parse(ref.lastRenderedAt) < EDIT_DEBOUNCE_MS) {
       return;
     }
     try {
-      await bot.api.editMessageText(ref.chatId, ref.messageId, payload.text, {
+      await bot.api.editMessageText(ref.chatId, ref.messageId, text, {
         parse_mode: "HTML",
-        reply_markup: payload.reply_markup,
+        reply_markup: await buildKeyboard(eventId, {
+          chatId: ref.chatId,
+          botUsername: bot.botInfo.username,
+        }),
         link_preview_options: { is_disabled: true },
       });
       await api.announcements.upsert(eventId, {
         ...ref,
         lastRenderedAt: new Date().toISOString(),
-        lastSignature: payload.signature,
+        lastSignature: nextSignature,
       });
     } catch (err) {
       console.error("[announce] edit failed", {

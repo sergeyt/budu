@@ -72,6 +72,11 @@ The bot must be a channel admin with **Post Messages** and **Edit Messages**.
 - API: `GET /api/tg/events/[id]` with header `X-Telegram-Init-Data`
 - Validation: [`lib/telegramInitData.ts`](../lib/telegramInitData.ts)
 
+Telegram allows direct Mini App buttons only in private chats. To open the
+list from groups and channels, create an app with @BotFather (`/newapp`) whose
+URL is `<public URL>/tg`, then set its short name as `MINI_APP_SHORT_NAME` in
+the bot. Without it, **📋 List** in a group sends the list by DM.
+
 Set `WEB_APP_BASE_URL` in the bot if the public URL differs from
 `API_BASE_URL` (production).
 
