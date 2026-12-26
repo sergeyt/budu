@@ -96,12 +96,19 @@ export const authConfig: NextAuthConfig = {
   ].filter(isDefined),
   pages: { signIn: "/" },
   callbacks: {
+    // `session.user` arrives as the whole database row. Its BigInt Telegram id
+    // breaks JSON, and the browser must not see the rest, so pick the fields.
     async session({ session, user }) {
-      if (session.user && user) {
-        session.user.id = user.id;
-        session.user.role = user.role ?? UserRole.USER;
-      }
-      return session;
+      return {
+        expires: session.expires,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          image: user.image,
+          role: user.role ?? UserRole.USER,
+        },
+      };
     },
   },
 };
