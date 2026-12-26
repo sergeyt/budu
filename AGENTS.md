@@ -182,7 +182,7 @@ Separate Deno project; excluded from root `tsconfig.json` and Biome.
 - Entry: `bot/src/main.ts` — long-polling when `BOT_PUBLIC_URL` unset; webhook
   auto-registered on startup when set.
 - Config: `bot/src/config.ts` — reads `bot/.env` (+ parent `.env` in dev).
-- Deploy: `bot/Dockerfile`, root `docker-compose.yml`, [`bot/DEPLOY.md`](bot/DEPLOY.md).
+- Deploy: `bot/Dockerfile`, `deploy/compose.yml`, [`deploy/README.md`](deploy/README.md).
 - HTTP client: `bot/src/api/*` → `/api/internal/bot/*`.
 - Handlers: `bot/src/handlers/*`; Telegram-facing logic in
   `bot/src/services/*`.
@@ -212,7 +212,7 @@ Run what your change touches:
 | Schema | `pnpm exec prisma validate`, then `pnpm db:migrate` (dev DB) |
 
 Unit tests (`pnpm test`) need no database. Integration tests spin up Postgres
-17 via Docker (`scripts/test-integration.sh`). E2E also needs Docker, plus
+18 via Docker (`scripts/test-integration.sh`). E2E also needs Docker, plus
 `pnpm exec playwright install chromium` once.
 
 Only add tests when they cover real behavior the user cares about — not

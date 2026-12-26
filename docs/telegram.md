@@ -101,11 +101,8 @@ Telegram entry point.
 
 ## Production
 
-- **Next app** — Vercel (or any Node host); needs `BOT_INTERNAL_TOKEN`,
-  `TELEGRAM_BOT_TOKEN`, `SENTRY_DSN` (optional).
-- **Bot** — long-running process on a VPS (Docker Compose). Polling by
-  default; set `BOT_PUBLIC_URL` only for webhook mode. Details:
-  [`bot/DEPLOY.md`](../bot/DEPLOY.md).
+The Next app, Postgres and the bot run together with Docker Compose. The bot
+polls Telegram. Details: [`deploy/README.md`](../deploy/README.md).
 
 Both apps need the same `BOT_INTERNAL_TOKEN` and `TELEGRAM_LINK_SECRET`.
 

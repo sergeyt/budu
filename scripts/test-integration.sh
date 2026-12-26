@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot runner for integration tests against a disposable Postgres 17.
+# One-shot runner for integration tests against a disposable Postgres 18.
 #
 # Usage:
 #   scripts/test-integration.sh                # run all integration tests
@@ -13,7 +13,7 @@ set -euo pipefail
 
 CONTAINER=${PG_CONTAINER:-budu-pg-test}
 PORT=${PG_PORT:-54329}
-IMAGE=${PG_IMAGE:-postgres:17}
+IMAGE=${PG_IMAGE:-postgres:18}
 KEEP=${KEEP:-0}
 
 if ! command -v docker >/dev/null 2>&1; then

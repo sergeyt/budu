@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Re-deploy budu-bot on a VPS (Docker Compose).
+# Re-deploy the production stack on the VPS (deploy/compose.yml).
 # Run on the VM from anywhere; requires git + docker compose.
 #
 # Usage:
-#   ./scripts/redeploy-bot.sh
-#   ./scripts/redeploy-bot.sh --no-pull   # rebuild/restart without git pull
+#   ./scripts/redeploy.sh
+#   ./scripts/redeploy.sh --no-pull   # rebuild/restart without git pull
 
 set -euo pipefail
 
@@ -26,8 +26,10 @@ for arg in "$@"; do
   esac
 done
 
-if [[ ! -f bot/.env ]]; then
-  echo "Missing bot/.env — copy bot/.env.example and fill production secrets." >&2
+COMPOSE=(docker compose -f deploy/compose.yml)
+
+if [[ ! -f deploy/.env ]]; then
+  echo "Missing deploy/.env — copy deploy/.env.example and fill it in." >&2
   exit 1
 fi
 
@@ -36,13 +38,13 @@ if [[ "$PULL" -eq 1 ]]; then
   git pull --ff-only
 fi
 
-echo "==> docker compose up -d --build"
-docker compose up -d --build
+echo "==> ${COMPOSE[*]} up -d --build"
+"${COMPOSE[@]}" up -d --build
 
 echo "==> status"
-docker compose ps
+"${COMPOSE[@]}" ps
 echo
 echo "==> recent logs"
-docker compose logs --tail=50 budu-bot
+"${COMPOSE[@]}" logs --tail=50 budu-bot
 echo
-echo "Done. Follow logs with: docker compose logs -f budu-bot"
+echo "Done. Follow logs with: ${COMPOSE[*]} logs -f budu-bot"

@@ -1,5 +1,5 @@
 # budu Telegram bot — Deno only (calls Next.js /api/internal/bot/*).
-# Build context: repo root (see docker-compose.yml).
+# Build context: repo root (see deploy/compose.yml).
 FROM denoland/deno:debian
 
 WORKDIR /app
@@ -13,5 +13,5 @@ RUN deno cache --allow-import --unstable-sloppy-imports src/main.ts
 
 EXPOSE 8080
 
-# Secrets via env_file / environment (see docker-compose.yml).
+# Secrets via environment (see deploy/compose.yml).
 CMD ["deno", "run", "--allow-env", "--allow-net", "--allow-read", "--allow-import", "--unstable-sloppy-imports", "src/main.ts"]

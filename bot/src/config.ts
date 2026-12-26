@@ -34,7 +34,11 @@ let cached: Config | undefined;
 
 export function loadConfig(): Config {
   if (cached) return cached;
-  const parsed = Schema.safeParse(Deno.env.toObject());
+  // `NAME=` in an env file means unset, not an empty value.
+  const env = Object.fromEntries(
+    Object.entries(Deno.env.toObject()).filter(([, value]) => value !== ""),
+  );
+  const parsed = Schema.safeParse(env);
   if (!parsed.success) {
     const tree = z.treeifyError(parsed.error);
     console.error("Invalid environment:", JSON.stringify(tree, null, 2));

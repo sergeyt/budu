@@ -95,7 +95,7 @@ export_e2e_env() {
 cmd_up() {
   need_docker
   export E2E_PG_PORT
-  echo "Starting e2e stack (Postgres 17 + Next.js)..."
+  echo "Starting e2e stack (Postgres 18 + Next.js)..."
   "${COMPOSE[@]}" up --build -d --wait
   echo "Web  http://127.0.0.1:3100"
   echo "DB   postgresql://budu:budu@localhost:${E2E_PG_PORT}/budu_test"

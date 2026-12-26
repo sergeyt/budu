@@ -1,0 +1,96 @@
+# Production on one VPS
+
+Caddy, Next.js, Postgres 18 and the Telegram bot run with
+[`compose.yml`](./compose.yml). Only Caddy publishes ports (80, 443). The bot
+calls the app over the Docker network; `/api/internal/*` and `/api/webhook/*`
+return 404 from outside. A 2 vCPU / 4 GB server is the intended size.
+
+## First deploy
+
+1. In Cloudflare DNS for `budu.fyi`, add an `A` record for `@` with the server's
+   IPv4 address and set it to **DNS only** (grey cloud), so Caddy can get its
+   own certificate. Add an `AAAA` record only if the server answers on that
+   IPv6 address. If you enable the Cloudflare proxy later, set the SSL/TLS mode
+   to **Full (strict)**.
+2. Allow inbound TCP 22, 80, 443 and UDP 443.
+3. Install Docker and add swap, which `next build` may need on 4 GB:
+
+   ```bash
+   sudo apt update && sudo apt install -y git docker.io docker-compose-v2
+   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+   sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   ```
+
+4. Clone the repository. `scripts/deploy.sh` expects `/root/budu`; check
+   out the branch you want to run.
+
+   ```bash
+   git clone https://github.com/sergeyt/budu.git /root/budu
+   cd /root/budu
+   ```
+
+5. Configure and start. Stop any other copy of the bot that uses the same
+   token, or the two will conflict.
+
+   ```bash
+   cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
+   # edit deploy/.env
+   docker compose -f deploy/compose.yml up -d --build
+   docker compose -f deploy/compose.yml ps
+   curl https://<DOMAIN>/api/ping   # {"ok":true,...}
+   ```
+
+   The web container applies database migrations each time it starts.
+
+6. In BotFather, set the Mini App URL to `https://<DOMAIN>/tg`. In the Yandex
+   OAuth app, set the redirect URI to
+   `https://<DOMAIN>/api/auth/callback/yandex`.
+
+## Update
+
+Take a backup first, because a new version may migrate the database.
+
+```bash
+deploy/backup.sh
+git pull --ff-only
+docker compose -f deploy/compose.yml up -d --build
+```
+
+`scripts/redeploy.sh` (and so `scripts/deploy.sh`) does the pull and
+rebuild, but not the backup.
+
+Rolling back the code does not roll back a migration. If the old version cannot
+use the new schema, restore the backup taken before the update.
+
+## Backups
+
+Set `BACKUP_DIR` to a directory on the attached volume, for example
+`/mnt/HC_Volume_<id>/budu`, and create it. Set `BACKUP_REMOTE` to an
+[rclone](https://rclone.org) destination outside this server (install `rclone`
+and run `rclone config` once). The script never deletes remote copies.
+
+```bash
+deploy/backup.sh
+```
+
+Nightly, with `crontab -e` as a user that can run Docker:
+
+```cron
+30 2 * * * /root/budu/deploy/backup.sh >> /var/log/budu-backup.log 2>&1
+```
+
+Restore replaces all current data:
+
+```bash
+deploy/restore.sh /mnt/HC_Volume_<id>/budu/budu-<time>.dump
+```
+
+Rehearse a restore once before real players sign up. Keep a copy of
+`deploy/.env` somewhere safe; it is not part of the backup.
+
+## Changing Postgres major version
+
+A new major image cannot read the old data directory. Take a backup, run
+`docker compose -f deploy/compose.yml down`, remove the `budu_pgdata` volume,
+change the image tag, start `db`, then restore.

@@ -3,7 +3,7 @@
 Short production checklist for the main developer: create a place, manage
 event templates, link Telegram, announce, and smoke-test registration.
 
-Full E2E matrix: [`bot-test-plan.md`](bot-test-plan.md). Deploy: [`bot/DEPLOY.md`](../bot/DEPLOY.md).
+Full E2E matrix: [`bot-test-plan.md`](bot-test-plan.md). Deploy: [`deploy/README.md`](../deploy/README.md).
 
 ---
 

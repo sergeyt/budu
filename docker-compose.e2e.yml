@@ -1,4 +1,4 @@
-# Postgres 17 + Next.js web app for Playwright e2e.
+# Postgres 18 + Next.js web app for Playwright e2e.
 #
 #   docker compose --env-file /dev/null -f docker-compose.e2e.yml up --build -d --wait
 #   pnpm test:e2e:local
@@ -7,13 +7,13 @@
 # (55432 avoids Postgres.app on 5432 and integration tests on 54329)
 # Pass --env-file /dev/null so a developer .env is not loaded (wrong AUTH_URL,
 # and compose will fail if that file is not valid dotenv).
-# Bot deploy compose is the other file: docker-compose.yml
+# Production uses deploy/compose.yml.
 
 name: budu-e2e
 
 services:
   db:
-    image: postgres:17
+    image: postgres:18
     environment:
       POSTGRES_USER: budu
       POSTGRES_PASSWORD: budu
@@ -30,6 +30,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_PASSWORD_LOGIN: "1"
     ports:
       - "3100:3000"
     environment:
