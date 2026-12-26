@@ -6,7 +6,7 @@
 #   ./scripts/deploy.sh --no-push   # skip local git push
 #   ./scripts/deploy.sh --logs      # follow logs after rebuild
 #
-# Pushes the current branch, SSHs to the VM (same host as `ssh-tbots`),
+# Pushes the current branch, SSHs to the VM (same host as `ssh-budu`),
 # then runs scripts/redeploy.sh (git pull --ff-only + compose rebuild).
 # Remote dir: ~/budu. Override:
 #   DEPLOY_HOST=root@1.2.3.4 DEPLOY_DIR=/root/budu SSHPASS=... ./scripts/deploy.sh
@@ -32,14 +32,14 @@ for arg in "$@"; do
   esac
 done
 
-fill_sshpass_from_tbots_alias() {
+fill_sshpass_from_budu_alias() {
   [[ -n "${SSHPASS:-}" ]] && return 0
   local zshrc="${HOME}/.zshrc"
   [[ -f "$zshrc" ]] || return 0
   local line rest
-  line="$(grep -E "^alias ssh-tbots=" "$zshrc" | tail -n1 || true)"
+  line="$(grep -E "^alias ssh-budu=" "$zshrc" | tail -n1 || true)"
   [[ -n "$line" ]] || return 0
-  rest="${line#*ssh-tbots=}"
+  rest="${line#*ssh-budu=}"
   rest="${rest#\'}"
   rest="${rest%\'}"
   rest="${rest#\"}"
@@ -52,7 +52,7 @@ fill_sshpass_from_tbots_alias() {
   fi
 }
 
-fill_sshpass_from_tbots_alias
+fill_sshpass_from_budu_alias
 
 HOST="${DEPLOY_HOST:-root@37.27.240.1}"
 REMOTE_DIR="${DEPLOY_DIR:-/root/budu}"
