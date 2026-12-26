@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Box, HStack } from "@chakra-ui/react";
 import { Heading, Text } from "@/ui/index";
+import SettingsLink from "@/components/SettingsLink";
 import PlaceCalendar, {
   type CalendarEventItem,
 } from "@/components/calendar/PlaceCalendar";
@@ -39,10 +40,7 @@ export default function PublicCalendarClient({
           `/api/places/${encodeURIComponent(placeId)}/calendar/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
         );
         if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as {
-            error?: string;
-          };
-          throw new Error(body.error ?? res.statusText);
+          throw new Error(res.statusText);
         }
         const data = (await res.json()) as {
           place: PlaceInfo;
@@ -51,8 +49,8 @@ export default function PublicCalendarClient({
         setPlace(data.place);
         setEvents(data.events);
         setRangeError(null);
-      } catch (e) {
-        setRangeError(e instanceof Error ? e.message : t("load_failed"));
+      } catch {
+        setRangeError(t("load_failed"));
       }
     },
     [placeId, t],
@@ -98,9 +96,12 @@ export default function PublicCalendarClient({
         <Heading size="lg" as="h1" data-testid="place-calendar-name">
           {place.name}
         </Heading>
-        <Text fontSize="sm" muted>
-          {place.timezone}
-        </Text>
+        <HStack>
+          <Text fontSize="sm" muted>
+            {place.timezone}
+          </Text>
+          <SettingsLink />
+        </HStack>
       </HStack>
       {rangeError && (
         <Text color="red.500" mb={2}>

@@ -61,7 +61,7 @@ export default function PlacePicker({ places, currentId }: Props) {
           </Select.Label>
           <Select.Control w="full">
             <Select.Trigger>
-              <Select.ValueText placeholder="Select place" />
+              <Select.ValueText placeholder={t("select")} />
             </Select.Trigger>
             <Select.IndicatorGroup>
               <Select.Indicator />
@@ -74,10 +74,10 @@ export default function PlacePicker({ places, currentId }: Props) {
           >
             <Drawer.Backdrop />
             <Tooltip
-              content={selectedPlace ? "Quick info" : "Select a place first"}
+              content={selectedPlace ? t("quick_info_title") : t("select")}
             >
               <IconButton
-                aria-label="Quick info about selected place"
+                aria-label={t("quick_info_title")}
                 size="sm"
                 variant="ghost"
                 onClick={() => setShowInfo(!showInfo)}
@@ -141,7 +141,7 @@ function PlaceInfo({ t, place }: { t: TranslateFn; place: Place }) {
               <span>
                 <Tooltip content={place.location}>
                   <IconButton
-                    aria-label="Place location"
+                    aria-label={t("open_map")}
                     size="sm"
                     variant="ghost"
                     cursor="pointer"
@@ -157,7 +157,7 @@ function PlaceInfo({ t, place }: { t: TranslateFn; place: Place }) {
           )}
         </Box>
       ) : (
-        <Text muted>Select a place to see details.</Text>
+        <Text muted>{t("select")}</Text>
       )}
     </>
   );

@@ -40,8 +40,12 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-export function formatEventWhen(startAt: Date, timeZone: string): string {
-  return startAt.toLocaleString("ru-RU", {
+export function formatEventWhen(
+  startAt: Date,
+  timeZone: string,
+  locale = "ru",
+): string {
+  return startAt.toLocaleString(locale, {
     weekday: "short",
     day: "numeric",
     month: "short",

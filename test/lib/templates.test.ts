@@ -47,7 +47,7 @@ describe("nextOccurrencesUtc", () => {
 
   it("returns occurrences strictly after fromUtc", () => {
     const out = nextOccurrencesUtc({
-      dayOfWeek: 3, // Wed
+      daysOfWeek: [3], // Wed
       localTime: localTimeToDate("19:00"),
       timezone: "Europe/Moscow", // UTC+3, no DST
       fromUtc: monday,
@@ -59,7 +59,7 @@ describe("nextOccurrencesUtc", () => {
 
   it("yields N weekly occurrences across a longer window", () => {
     const out = nextOccurrencesUtc({
-      dayOfWeek: 3,
+      daysOfWeek: [3],
       localTime: localTimeToDate("19:00"),
       timezone: "Europe/Moscow",
       fromUtc: monday,
@@ -77,7 +77,7 @@ describe("nextOccurrencesUtc", () => {
     // 19:00 Moscow → already past, next instance is +7 days.
     const wedAfter = new Date("2026-06-17T17:00:00.000Z");
     const out = nextOccurrencesUtc({
-      dayOfWeek: 3,
+      daysOfWeek: [3],
       localTime: localTimeToDate("19:00"),
       timezone: "Europe/Moscow",
       fromUtc: wedAfter,
@@ -94,7 +94,7 @@ describe("nextOccurrencesUtc", () => {
     //   05 Apr (CEST)                  → 10:00 local = 08:00 UTC
     //   12 Apr (CEST)                  → 10:00 local = 08:00 UTC
     const out = nextOccurrencesUtc({
-      dayOfWeek: 7,
+      daysOfWeek: [7],
       localTime: localTimeToDate("10:00"),
       timezone: "Europe/Berlin",
       fromUtc: new Date("2026-03-20T00:00:00.000Z"),
@@ -114,7 +114,7 @@ describe("nextOccurrencesUtc", () => {
     // window also reaches the next Wed (24 Jun).
     const wedMorning = new Date("2026-06-17T09:00:00.000Z");
     const out = nextOccurrencesUtc({
-      dayOfWeek: 3,
+      daysOfWeek: [3],
       localTime: localTimeToDate("19:00"),
       timezone: "Europe/Moscow",
       fromUtc: wedMorning,
@@ -128,12 +128,43 @@ describe("nextOccurrencesUtc", () => {
 
   it("is empty when daysAhead is too small to reach the next occurrence", () => {
     const out = nextOccurrencesUtc({
-      dayOfWeek: 7, // Sun
+      daysOfWeek: [7], // Sun
       localTime: localTimeToDate("10:00"),
       timezone: "Europe/Moscow",
       fromUtc: monday, // Mon
       daysAhead: 3, // only Mon-Wed
     });
     expect(out).toEqual([]);
+  });
+
+  it("covers several weekdays in order", () => {
+    const out = nextOccurrencesUtc({
+      daysOfWeek: [1, 3, 5],
+      localTime: localTimeToDate("19:00"),
+      timezone: "Europe/Moscow",
+      fromUtc: monday,
+      daysAhead: 7,
+    });
+    expect(out.map((d) => d.toISOString())).toEqual([
+      "2026-06-15T16:00:00.000Z",
+      "2026-06-17T16:00:00.000Z",
+      "2026-06-19T16:00:00.000Z",
+    ]);
+  });
+
+  it("keeps a daily event on its local time after a skipped DST hour", () => {
+    // Berlin has no 02:30 on Sun 29 Mar 2026; Monday is 02:30 again.
+    const out = nextOccurrencesUtc({
+      daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
+      localTime: localTimeToDate("02:30"),
+      timezone: "Europe/Berlin",
+      fromUtc: new Date("2026-03-28T00:00:00.000Z"),
+      daysAhead: 3,
+    });
+    expect(out.map((d) => d.toISOString())).toEqual([
+      "2026-03-28T01:30:00.000Z",
+      "2026-03-29T01:30:00.000Z",
+      "2026-03-30T00:30:00.000Z",
+    ]);
   });
 });

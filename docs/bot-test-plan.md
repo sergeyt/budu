@@ -312,7 +312,7 @@ In an unlinked chat:
 ### 3.2 Bot wizard (DM only)
 
 1. DM bot as **place admin**: `/new_template`.
-2. Walk through: pick place → title → day (1–7) → time `HH:MM` → capacity (or
+2. Walk through: pick place → title → days (buttons, then Done) → time `HH:MM` → capacity (or
    `-`).
 3. **Expect:** confirmation with title + place.
 
@@ -320,8 +320,20 @@ In an unlinked chat:
 |------|--------|
 | Run in group chat | “DM only” message |
 | Non-admin user | “no places” |
-| Invalid day/time/capacity | Validation error, wizard stops |
+| Done with no day chosen | Alert, wizard keeps asking |
+| Invalid time/capacity | Validation error, wizard stops |
 | Send `/cancel` mid-wizard | “Cancelled.” |
+
+### 3.2a `/admin` menu (DM only)
+
+| Case | Expect |
+|------|--------|
+| Place admin | Own places only; no “Link a chat” button |
+| SUPERADMIN | All places; “Link a chat” sends a `/link` command |
+| Event → change number of places | Waitlist moves up; announcement updates |
+| Event → cancel, send a reason | Event cancelled; announcement marked |
+| Send `/cancel` instead of a reason | Event is kept |
+| Tap a template | Turns off (⏸) or on (✅) |
 
 ### 3.3 `/templates` in linked chat
 

@@ -50,7 +50,7 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
       ...(d.title !== undefined && { title: d.title }),
       ...(d.description !== undefined && { description: d.description }),
       ...(d.infoUrl !== undefined && { infoUrl: d.infoUrl }),
-      ...(d.dayOfWeek !== undefined && { dayOfWeek: d.dayOfWeek }),
+      ...(d.daysOfWeek !== undefined && { daysOfWeek: d.daysOfWeek }),
       ...(d.localTime !== undefined && {
         localTime: localTimeToDate(d.localTime),
       }),

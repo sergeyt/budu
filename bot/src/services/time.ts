@@ -25,40 +25,14 @@ export function localTimeToDate(s: string): Date {
   return new Date(Date.UTC(1970, 0, 1, h, min, sec));
 }
 
-export type WeekdayName =
-  | "Mon"
-  | "Tue"
-  | "Wed"
-  | "Thu"
-  | "Fri"
-  | "Sat"
-  | "Sun";
-
-const WEEKDAY_NAMES: WeekdayName[] = [
-  "Mon",
-  "Tue",
-  "Wed",
-  "Thu",
-  "Fri",
-  "Sat",
-  "Sun",
-];
-
-export function weekdayName(isoDayOfWeek: number): WeekdayName {
-  if (!Number.isInteger(isoDayOfWeek) || isoDayOfWeek < 1 || isoDayOfWeek > 7) {
-    throw new Error(`invalid dayOfWeek: ${isoDayOfWeek}`);
-  }
-  return WEEKDAY_NAMES[isoDayOfWeek - 1];
-}
-
 export function nextOccurrencesUtc(input: {
-  dayOfWeek: number;
+  daysOfWeek: number[];
   localTime: Date; // 1970-01-01T<hh>:<mm>:<ss>Z
   timezone: string;
   fromUtc: Date;
   daysAhead: number;
 }): Date[] {
-  const { dayOfWeek, localTime, timezone, fromUtc, daysAhead } = input;
+  const { daysOfWeek, localTime, timezone, fromUtc, daysAhead } = input;
   const h = localTime.getUTCHours();
   const m = localTime.getUTCMinutes();
   const s = localTime.getUTCSeconds();
@@ -66,15 +40,14 @@ export function nextOccurrencesUtc(input: {
   const from = DateTime.fromJSDate(fromUtc, { zone: "utc" }).setZone(timezone);
   const end = from.plus({ days: daysAhead });
 
-  let cursor = from.set({ hour: h, minute: m, second: s, millisecond: 0 });
-  const wdiff = (dayOfWeek - cursor.weekday + 7) % 7;
-  cursor = cursor.plus({ days: wdiff });
-  if (cursor <= from) cursor = cursor.plus({ weeks: 1 });
-
+  // Set the clock on each day separately, so a day where DST skips that time
+  // doesn't shift the ones after it. Luxon's `weekday` is ISO 1–7.
   const out: Date[] = [];
-  while (cursor < end) {
-    out.push(cursor.toUTC().toJSDate());
-    cursor = cursor.plus({ weeks: 1 });
+  for (let day = from.startOf("day"); day < end; day = day.plus({ days: 1 })) {
+    const at = day.set({ hour: h, minute: m, second: s });
+    if (daysOfWeek.includes(day.weekday) && at > from && at < end) {
+      out.push(at.toUTC().toJSDate());
+    }
   }
   return out;
 }

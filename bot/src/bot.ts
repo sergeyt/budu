@@ -9,6 +9,7 @@ import { handleAnnounceNext } from "@/handlers/announce.ts";
 import { handleCallbackQuery } from "@/handlers/registration.ts";
 import { handleTemplates } from "@/handlers/templates.ts";
 import { handleCalendar } from "@/handlers/calendar.ts";
+import { registerAdminMenu } from "@/handlers/admin.ts";
 import { registerTemplateWizard } from "@/handlers/templateWizard.ts";
 import { commandDescriptions, type Locale } from "@/i18n.ts";
 
@@ -17,6 +18,7 @@ export function createBot(): Bot<BotContext> {
 
   bot.use(session({ initial: () => ({}) }));
   registerTemplateWizard(bot);
+  registerAdminMenu(bot);
 
   bot.catch((err) => {
     console.error("[bot] unhandled error in handler", {
@@ -67,6 +69,7 @@ export async function publishCommands(bot: Bot<BotContext>): Promise<void> {
       { command: "templates", description: c.templates },
       { command: "calendar", description: c.calendar },
       { command: "new_template", description: c.new_template },
+      { command: "admin", description: c.admin },
     ], { language_code: locale });
   }
   const c = commandDescriptions("ru");
@@ -81,5 +84,6 @@ export async function publishCommands(bot: Bot<BotContext>): Promise<void> {
     { command: "templates", description: c.templates },
     { command: "calendar", description: c.calendar },
     { command: "new_template", description: c.new_template },
+    { command: "admin", description: c.admin },
   ]);
 }

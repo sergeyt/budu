@@ -1,11 +1,14 @@
 import type { ApiClient } from "../client";
+import { parseEvent } from "../types/bot";
 import type {
+  AdminPlace,
   AnnouncementRef,
   BotPlace,
   BotUser,
   CancelOutcome,
   CreateTemplateBody,
   MaterializeResult,
+  EventRow,
   RegisterOutcome,
   TelegramChannel,
   TemplateRow,
@@ -125,6 +128,55 @@ export function createBotAdminApi(client: ApiClient) {
         `${PREFIX}/places/${placeId}/templates`,
         { method: "POST", body: { telegramUserId, ...body } },
       );
+    },
+
+    async getPlace(
+      placeId: string,
+      telegramUserId: number,
+    ): Promise<AdminPlace> {
+      const dto = await client.fetch<
+        Omit<AdminPlace, "events"> & {
+          events: Array<Omit<EventRow, "startAt"> & { startAt: string }>;
+        }
+      >(`${PREFIX}/places/${placeId}/admin?telegramUserId=${telegramUserId}`);
+      return { ...dto, events: dto.events.map(parseEvent) };
+    },
+
+    /** Code for `/link`; super-admins only. */
+    mintLinkCode(placeId: string, telegramUserId: number) {
+      return client.fetch<{ code: string }>(
+        `${PREFIX}/places/${placeId}/link-code`,
+        { method: "POST", body: { telegramUserId } },
+      );
+    },
+
+    setCapacity(
+      eventId: string,
+      telegramUserId: number,
+      capacity: number | null,
+    ) {
+      return client.fetch<{ ok: true }>(`${PREFIX}/events/${eventId}/admin`, {
+        method: "PATCH",
+        body: { telegramUserId, capacity },
+      });
+    },
+
+    cancelEvent(eventId: string, telegramUserId: number, reason: string) {
+      return client.fetch<{ ok: true }>(`${PREFIX}/events/${eventId}/admin`, {
+        method: "DELETE",
+        body: { telegramUserId, reason },
+      });
+    },
+
+    setTemplateEnabled(
+      templateId: string,
+      telegramUserId: number,
+      enabled: boolean,
+    ) {
+      return client.fetch<{ ok: true }>(`${PREFIX}/templates/${templateId}`, {
+        method: "PATCH",
+        body: { telegramUserId, enabled },
+      });
     },
   };
 }

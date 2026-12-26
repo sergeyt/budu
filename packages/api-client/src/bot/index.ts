@@ -38,6 +38,7 @@ export {
 } from "./rest";
 
 export type {
+  AdminPlace,
   AnnounceableEvent,
   AnnouncementRef,
   BotPlace,

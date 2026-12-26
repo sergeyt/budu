@@ -61,8 +61,8 @@ changed while the place has upcoming events.
 
 1. Open `/admin` → click your place, **or** go to
    `/admin/places/<placeId>/templates`
-2. Create a weekly template: title, day, time (`HH:MM`), capacity, announce
-   offset (default `1440` = 24h before start)
+2. Create a template: title, one or more days (or every day), time, capacity,
+   and how far ahead to announce (`1d 12h`, `90m`; default `1d`)
 3. Leave it **enabled**
 
 Cron (~1 min) materializes upcoming `Event` rows from enabled templates.
@@ -115,6 +115,7 @@ reached (instead of `/announce_next`).
 | List templates | `/templates` in linked chat |
 | Post next event | `/announce_next` |
 | Template wizard | DM `/new_template` |
+| Cancel event, change places, pause template, chat link code | DM `/admin` |
 
 ---
 

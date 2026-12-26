@@ -63,13 +63,20 @@ export type TemplateDto = {
   title: string;
   description: string | null;
   infoUrl: string | null;
-  dayOfWeek: number;
+  daysOfWeek: number[];
   localTime: string;
   durationMinutes: number | null;
   capacity: number | null;
   reserveCapacity: number | null;
   announceOffsetMinutes: number;
   enabled: boolean;
+};
+
+export type AdminPlaceDto = {
+  place: PlaceDto;
+  isSuperAdmin: boolean;
+  events: EventDto[];
+  templates: TemplateDto[];
 };
 
 export type RegisterOutcomeDto =

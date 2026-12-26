@@ -64,13 +64,20 @@ export type TemplateRow = {
   title: string;
   description: string | null;
   infoUrl: string | null;
-  dayOfWeek: number;
+  daysOfWeek: number[];
   localTime: string;
   durationMinutes: number | null;
   capacity: number | null;
   reserveCapacity: number | null;
   announceOffsetMinutes: number;
   enabled: boolean;
+};
+
+export type AdminPlace = {
+  place: BotPlace;
+  isSuperAdmin: boolean;
+  events: EventRow[];
+  templates: TemplateRow[];
 };
 
 export type RegisterOutcome =
@@ -94,7 +101,7 @@ export type MaterializeResult = {
 
 export type CreateTemplateBody = {
   title: string;
-  dayOfWeek: number;
+  daysOfWeek: number[];
   localTime: string;
   durationMinutes?: number | null;
   capacity?: number | null;

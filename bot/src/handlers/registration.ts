@@ -6,7 +6,7 @@ import {
   buildFullListMessage,
   scheduleAnnouncementRefresh,
 } from "@/services/announce.ts";
-import { tr } from "@/i18n.ts";
+import { localeFrom, tr } from "@/i18n.ts";
 
 export function handleCallbackQuery(bot: Bot<BotContext>) {
   return async (ctx: Context): Promise<void> => {
@@ -24,7 +24,10 @@ export function handleCallbackQuery(bot: Bot<BotContext>) {
     }
 
     if (decoded.action === "list") {
-      const text = await buildFullListMessage(decoded.eventId);
+      const text = await buildFullListMessage(
+        decoded.eventId,
+        localeFrom(ctx),
+      );
       try {
         await bot.api.sendMessage(cb.from.id, text, {
           parse_mode: "HTML",

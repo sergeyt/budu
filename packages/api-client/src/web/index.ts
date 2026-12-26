@@ -15,6 +15,7 @@ import type {
   UpdateEventBody,
   UpdateEventTemplateBody,
   UpdatePlaceBody,
+  UpdatePreferencesBody,
   UpsertTemplateChannelBody,
   WebEvent,
   WebEventDetail,
@@ -29,6 +30,11 @@ export function createWebMeApi(client: ApiClient) {
     telegramLink: () =>
       client.fetch<TelegramLinkResponse>("/api/me/telegram-link", {
         method: "POST",
+      }),
+    updatePreferences: (body: UpdatePreferencesBody) =>
+      client.fetch<{ ok: true }>("/api/me/preferences", {
+        method: "PATCH",
+        body,
       }),
   };
 }
@@ -156,6 +162,7 @@ export type {
   UpdateEventBody,
   UpdateEventTemplateBody,
   UpdatePlaceBody,
+  UpdatePreferencesBody,
   UpsertTemplateChannelBody,
   WebEvent,
   WebEventDetail,

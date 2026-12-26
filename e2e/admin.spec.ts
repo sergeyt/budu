@@ -31,11 +31,34 @@ test("testadmin sees their place and can create a template", async ({
 
   await page.getByTestId("admin-templates-link").click();
   await expect(
-    page.getByRole("heading", { name: "New template" }),
+    page.getByRole("heading", { name: "Новый шаблон" }),
   ).toBeVisible();
-  await page.getByPlaceholder("Лесенка (еженедельно)").fill("E2E Weekly");
-  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByLabel("Название").fill("E2E Weekly");
+  await page.getByRole("button", { name: "Каждый день" }).click();
+  await page.getByRole("button", { name: "Вс", exact: true }).click();
+  await page.getByLabel("Анонс до начала").fill("1d 30m");
+  await page.getByRole("button", { name: "Создать" }).click();
   await expect(page.getByText("E2E Weekly")).toBeVisible();
+  await expect(page.getByText("анонс за 1д 30м")).toBeVisible();
+
+  const saved = () =>
+    prisma.eventTemplate.findFirstOrThrow({
+      where: { title: "E2E Weekly" },
+      select: { daysOfWeek: true, announceOffsetMinutes: true },
+    });
+  expect(await saved()).toEqual({
+    daysOfWeek: [1, 2, 3, 4, 5, 6],
+    announceOffsetMinutes: 1470,
+  });
+
+  await page.getByRole("button", { name: "Изменить" }).click();
+  await page.getByLabel("Анонс до начала").fill("скоро");
+  await page.getByRole("button", { name: "Сохранить" }).click();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await page.getByLabel("Анонс до начала").fill("2д");
+  await page.getByRole("button", { name: "Сохранить" }).click();
+  await expect(page.getByText("анонс за 2д")).toBeVisible();
+  expect((await saved()).announceOffsetMinutes).toBe(2880);
 });
 
 test("testadmin can cancel an event from the calendar drawer", async ({

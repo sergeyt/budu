@@ -9,7 +9,7 @@ export function toTemplateDto(row: {
   title: string;
   description: string | null;
   infoUrl: string | null;
-  dayOfWeek: number;
+  daysOfWeek: number[];
   localTime: Date;
   durationMinutes: number | null;
   capacity: number | null;
@@ -26,7 +26,7 @@ export function toTemplateDto(row: {
     title: row.title,
     description: row.description,
     infoUrl: row.infoUrl,
-    dayOfWeek: row.dayOfWeek,
+    daysOfWeek: row.daysOfWeek,
     localTime: `${dateToLocalTime(row.localTime)}:00`,
     durationMinutes: row.durationMinutes,
     capacity: row.capacity,
@@ -67,6 +67,17 @@ export async function listTemplatesForChat(
   return rows.map(toTemplateDto);
 }
 
+export async function listTemplatesForPlace(
+  placeId: string,
+): Promise<TemplateDto[]> {
+  const rows = await prisma.eventTemplate.findMany({
+    where: { placeId },
+    include: templateInclude,
+    orderBy: [{ daysOfWeek: "asc" }, { localTime: "asc" }],
+  });
+  return rows.map(toTemplateDto);
+}
+
 export async function createTemplateForTelegramAdmin(input: {
   telegramUserId: number;
   placeId: string;
@@ -74,7 +85,7 @@ export async function createTemplateForTelegramAdmin(input: {
     title: string;
     description?: string | null;
     infoUrl?: string | null;
-    dayOfWeek: number;
+    daysOfWeek: number[];
     localTime: string;
     durationMinutes?: number | null;
     capacity?: number | null;
@@ -101,7 +112,7 @@ export async function createTemplateForTelegramAdmin(input: {
       title: data.title,
       description: data.description ?? null,
       infoUrl: data.infoUrl ?? null,
-      dayOfWeek: data.dayOfWeek,
+      daysOfWeek: data.daysOfWeek,
       localTime: localTimeToDate(data.localTime),
       durationMinutes: data.durationMinutes ?? null,
       capacity: data.capacity ?? null,

@@ -59,6 +59,7 @@ test("a Telegram player stays signed in, even before any place exists", async ({
     expires: expect.any(String),
     user: {
       id: seed.testuser.id,
+      locale: null,
       name: seed.testuser.name,
       email: seed.testuser.email,
       image: null,

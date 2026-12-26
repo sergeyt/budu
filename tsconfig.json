@@ -23,6 +23,7 @@
       "@/app/*": ["./app/*"],
       "@/ui/*": ["./ui/*"],
       "@/components/*": ["./components/*"],
+      "@/i18n/*": ["./i18n/*"],
       "@/lib/*": ["./lib/*"],
       "@/messages/*": ["./messages/*"],
       "@/prisma/*": ["./prisma/*"],

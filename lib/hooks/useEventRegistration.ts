@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
+import { ApiError } from "@budu/api-client";
 import { api } from "@/lib/api";
 import { canRegisterNow, countBy } from "@/lib/util";
 import {
@@ -26,11 +28,23 @@ export type EventRegistrationState = {
   unregister: () => void;
 };
 
+const ERROR_KEYS: Record<string, string> = {
+  EVENT_NOT_FOUND: "event_not_found",
+  EVENT_CANCELLED: "event_cancelled",
+  REGISTRATION_WINDOW_CLOSED: "too_early",
+  EVENT_AND_RESERVE_FULL: "full",
+};
+
 export function useEventRegistration(
   event: Opt<WorldEvent>,
   userId: string | undefined,
   opts?: { onRegsChange?: (regs: Registration[]) => void },
 ): EventRegistrationState {
+  const t = useTranslations("errors");
+  const showError = (e: unknown, fallback: string) => {
+    const key = e instanceof ApiError && e.code && ERROR_KEYS[e.code];
+    toast.error({ title: t(key || fallback) });
+  };
   const [isPending, startTransition] = useTransition();
   const [regs, setRegsState] = useState<Registration[]>(event?.regs ?? []);
   const [boundEventId, setBoundEventId] = useState(event?.id);
@@ -76,9 +90,7 @@ export function useEventRegistration(
         const { regs: next } = await api.events.register(event.id);
         setRegs(next);
       } catch (e) {
-        toast.error({
-          title: e instanceof Error ? e.message : "Could not register",
-        });
+        showError(e, "register_failed");
       }
     });
   };
@@ -92,9 +104,7 @@ export function useEventRegistration(
         const { regs: next } = await api.events.unregister(event.id);
         setRegs(next);
       } catch (e) {
-        toast.error({
-          title: e instanceof Error ? e.message : "Could not unregister",
-        });
+        showError(e, "unregister_failed");
       }
     });
   };

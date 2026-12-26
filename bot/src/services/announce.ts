@@ -178,10 +178,13 @@ export async function refreshAnnouncements(
 }
 
 /** Full participant list for the "Список" button (no truncation). */
-export async function buildFullListMessage(eventId: string): Promise<string> {
+export async function buildFullListMessage(
+  eventId: string,
+  locale: Locale,
+): Promise<string> {
   const event = await api.events.findById(eventId);
   if (!event) {
-    return "Событие не найдено.";
+    return t(locale, "registration.event_not_found");
   }
   const participants = await api.events.listParticipants(eventId);
   const lines = [

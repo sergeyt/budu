@@ -1,4 +1,4 @@
-import type { Bot } from "grammy";
+import { type Bot, InlineKeyboard } from "grammy";
 import {
   type Conversation,
   conversations,
@@ -6,17 +6,84 @@ import {
 } from "@grammyjs/conversations";
 import { api, type BotPlace } from "@/api/client.ts";
 import type { BotContext } from "@/context.ts";
-import { tr } from "@/i18n.ts";
+import { type Locale, localeFrom, t, tr } from "@/i18n.ts";
+import { readText } from "@/services/conversation.ts";
+import {
+  EVERY_DAY,
+  formatDays,
+  toggleDays,
+  weekdayLabels,
+} from "@/services/days.ts";
 
-async function readText(
-  conversation: Conversation<BotContext>,
-): Promise<string | null> {
-  const next = await conversation.waitFor("message:text");
-  if (next.message?.text?.startsWith("/")) {
-    await next.reply("Cancelled.");
-    return null;
+function daysKeyboard(selected: number[], locale: Locale): InlineKeyboard {
+  const labels = weekdayLabels(locale);
+  const mark = (on: boolean, text: string) => (on ? `✅ ${text}` : text);
+  const keyboard = new InlineKeyboard();
+  for (const day of EVERY_DAY) {
+    keyboard.text(
+      mark(selected.includes(day), labels[day - 1]),
+      `day:${day}`,
+    );
+    if (day === 4) {
+      keyboard.row();
+    }
   }
-  return next.message?.text?.trim() ?? null;
+  return keyboard
+    .row()
+    .text(
+      mark(selected.length === EVERY_DAY.length, t(locale, "days.every")),
+      "day:all",
+    )
+    .text(t(locale, "wizard.days_done"), "day:done");
+}
+
+/** Let the user tap weekdays on and off; null when cancelled. */
+async function readDays(
+  conversation: Conversation<BotContext>,
+  ctx: BotContext,
+): Promise<number[] | null> {
+  const locale = localeFrom(ctx);
+  let selected: number[] = [];
+  await ctx.reply(t(locale, "wizard.days_prompt"), {
+    reply_markup: daysKeyboard(selected, locale),
+  });
+
+  while (true) {
+    const next = await conversation.waitUntil((c) =>
+      c.message?.text !== undefined ||
+      !!c.callbackQuery?.data?.startsWith("day:")
+    );
+    const text = next.message?.text;
+    if (text !== undefined) {
+      if (text.startsWith("/")) {
+        await next.reply(t(locale, "wizard.cancelled"));
+        return null;
+      }
+      await next.reply(t(locale, "wizard.days_use_buttons"));
+      continue;
+    }
+
+    const tapped = next.callbackQuery?.data?.slice("day:".length) ?? "";
+    if (tapped === "done") {
+      if (selected.length === 0) {
+        await next.answerCallbackQuery({
+          text: t(locale, "wizard.days_required"),
+          show_alert: true,
+        });
+        continue;
+      }
+      await next.answerCallbackQuery();
+      await next.editMessageText(
+        t(locale, "wizard.days_chosen", { days: formatDays(selected, locale) }),
+      );
+      return selected;
+    }
+    selected = toggleDays(selected, tapped);
+    await next.answerCallbackQuery();
+    await next.editMessageReplyMarkup({
+      reply_markup: daysKeyboard(selected, locale),
+    });
+  }
 }
 
 async function newTemplateConversation(
@@ -71,14 +138,8 @@ async function newTemplateConversation(
     return;
   }
 
-  await ctx.reply(tr(ctx, "wizard.day_prompt"));
-  const dayRaw = await readText(conversation);
-  if (dayRaw === null) {
-    return;
-  }
-  const dayOfWeek = Number(dayRaw);
-  if (!Number.isInteger(dayOfWeek) || dayOfWeek < 1 || dayOfWeek > 7) {
-    await ctx.reply(tr(ctx, "wizard.day_invalid"));
+  const daysOfWeek = await readDays(conversation, ctx);
+  if (daysOfWeek === null) {
     return;
   }
 
@@ -110,7 +171,7 @@ async function newTemplateConversation(
   const created = await conversation.external(() =>
     api.admin.createTemplate(place.id, from.id, {
       title,
-      dayOfWeek,
+      daysOfWeek,
       localTime,
       capacity,
       durationMinutes: 60,

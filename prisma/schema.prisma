@@ -34,6 +34,8 @@ model User {
   // Telegram and OAuth users leave both null.
   username          String?        @unique
   passwordHash      String?
+  // Interface language ("ru" | "en"); null until the user picks one.
+  locale            String?
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @default(now()) @updatedAt
   accounts          Account[]
@@ -148,7 +150,7 @@ model Event {
 /// announcement to the configured channels at `startAt -
 /// announceOffsetMinutes`.
 ///
-/// Time is decomposed into (dayOfWeek, localTime, place.timezone). The
+/// Time is decomposed into (daysOfWeek, localTime, place.timezone). The
 /// materializer converts that to a UTC `Event.startAt`; the timezone
 /// lives on Place rather than here so all templates at one venue share
 /// it and admins can't typo it per-template.
@@ -159,8 +161,9 @@ model EventTemplate {
   title                 String
   description           String?
   infoUrl               String?
-  // ISO weekday: 1 = Monday … 7 = Sunday (matches Luxon's `weekday`).
-  dayOfWeek             Int
+  // ISO weekdays: 1 = Monday … 7 = Sunday (matches Luxon's `weekday`),
+  // sorted and unique; all seven = every day.
+  daysOfWeek            Int[]
   // Local time of day in `place.timezone`. Postgres TIME(0) rejects
   // invalid values at insert; Prisma surfaces it as a Date whose date
   // portion is the epoch — extract HH:MM:SS at the materializer.

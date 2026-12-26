@@ -24,3 +24,24 @@ test("testuser can register from the public calendar drawer", async ({
   await page.getByTestId("registration-cta").click();
   await expect(page.getByTestId("registration-status")).toBeVisible();
 });
+
+test("the calendar shows events on opening and after moving between months", async ({
+  page,
+  seed,
+}) => {
+  await page.goto(`/places/${seed.place.id}/calendar`);
+  const event = page.locator(".sx__event", { hasText: seed.event.title });
+  await expect(event.first()).toBeVisible();
+
+  const [previous, next] = await page
+    .locator(".sx__forward-backward-navigation button")
+    .all();
+  const loaded = page.waitForResponse(
+    (r) => r.url().includes("/calendar/events?") && r.ok(),
+  );
+  await next.click();
+  await loaded;
+  await previous.click();
+  await event.first().click();
+  await expect(page.getByTestId("event-drawer")).toBeVisible();
+});

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Box, Drawer, CloseButton, HStack, VStack } from "@chakra-ui/react";
 import { Button, Heading, Input, Text, Textarea, toast } from "@/ui/index";
 import { formatEventDate } from "@/lib/format";
@@ -47,6 +47,7 @@ export default function EventDetailDrawer({
 }: Props) {
   const t = useTranslations("calendar");
   const tr = useTranslations("register");
+  const locale = useLocale();
   const { data: session } = useSession();
   const userId = session?.user?.id;
   const [participants, setParticipants] = useState<ParticipantRow[]>([]);
@@ -109,7 +110,11 @@ export default function EventDetailDrawer({
   });
 
   const when = event
-    ? formatEventDate(event.startAt, { t: tr, locale: "ru" })
+    ? formatEventDate(event.startAt, {
+        t: tr,
+        locale,
+        timezone: event.placeTimezone,
+      })
     : "";
 
   const signInHref = event ? `/?event=${encodeURIComponent(event.id)}` : "/";

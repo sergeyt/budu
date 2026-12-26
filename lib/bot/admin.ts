@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { UserRole } from "@/types/model";
+import { errors } from "@/lib/error";
 import type { PlaceDto } from "@/lib/bot/types";
 
 function toPlaceDto(p: {
@@ -70,4 +71,34 @@ export async function listAdminPlacesForTelegramUser(
     orderBy: { name: "asc" },
   });
   return rows.map(toPlaceDto);
+}
+
+export async function isTelegramSuperAdmin(
+  telegramUserId: number,
+): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { telegramUserId: BigInt(telegramUserId) },
+    select: { role: true },
+  });
+  return user?.role === UserRole.SUPERADMIN;
+}
+
+/** Refuses unless this Telegram user manages the event's own place. */
+export async function requireManageableEvent(
+  telegramUserId: number,
+  eventId: string,
+): Promise<void> {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { placeId: true, status: true },
+  });
+  if (!event) {
+    throw errors.eventNotFound();
+  }
+  if (!(await isTelegramUserPlaceAdmin(telegramUserId, event.placeId))) {
+    throw errors.forbidden();
+  }
+  if (event.status === "CANCELLED") {
+    throw errors.eventCancelled();
+  }
 }

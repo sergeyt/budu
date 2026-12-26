@@ -115,6 +115,7 @@ export function handleStart(bot: Bot<BotContext>) {
         tr(ctx, "start.cmd_templates"),
         tr(ctx, "start.cmd_calendar"),
         tr(ctx, "start.cmd_new_template"),
+        tr(ctx, "start.cmd_admin"),
         tr(ctx, "start.cmd_help"),
         "",
         tr(ctx, "start.deep_link_hint", { bot: bot.botInfo.username }),

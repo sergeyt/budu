@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Avatar,
   Box,
@@ -22,10 +22,6 @@ export type ParticipantRow = {
   user?: { name?: string | null; email?: string | null; image?: string | null };
 };
 
-function nameOf(p: ParticipantRow) {
-  return p.displayName ?? p.user?.name ?? "Anonymous";
-}
-
 function sortByCreatedAt(a: ParticipantRow, b: ParticipantRow) {
   const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
   const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
@@ -42,6 +38,9 @@ export default function ParticipantLists({
   maxH?: string;
 }) {
   const t = useTranslations("participants");
+  const locale = useLocale();
+  const nameOf = (p: ParticipantRow) =>
+    p.displayName ?? p.user?.name ?? t("anonymous");
   const { confirmed, reserved } = useMemo(() => {
     const list = [...participants] as ParticipantRow[];
     const confirmed = list
@@ -86,7 +85,7 @@ export default function ParticipantLists({
                 </Box>
                 {it.createdAt && (
                   <Text fontSize="xs" muted>
-                    {new Date(it.createdAt).toLocaleTimeString()}
+                    {new Date(it.createdAt).toLocaleTimeString(locale)}
                   </Text>
                 )}
               </HStack>

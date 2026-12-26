@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Badge, Box, HStack } from "@chakra-ui/react";
 import { Text, Heading, Card } from "@/ui/index";
 import {
@@ -26,6 +26,7 @@ export default function RegisterPanel({
   place: Place;
 }) {
   const t = useTranslations("register");
+  const locale = useLocale();
   const reg = useEventRegistration(event, user.id);
   const isSuperAdmin = user.role === UserRole.SUPERADMIN;
 
@@ -65,7 +66,11 @@ export default function RegisterPanel({
     </HStack>
   );
 
-  const at = formatEventDate(event.startAt, { t, locale: "ru" });
+  const at = formatEventDate(event.startAt, {
+    t,
+    locale,
+    timezone: place.timezone,
+  });
 
   return (
     <>

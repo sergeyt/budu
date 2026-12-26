@@ -1,21 +1,8 @@
 import type { Context } from "grammy";
 import { api } from "@/api/client.ts";
-import {
-  localTimeToDate,
-  nextOccurrencesUtc,
-  weekdayName,
-} from "@/services/time.ts";
+import { formatDays } from "@/services/days.ts";
+import { localTimeToDate, nextOccurrencesUtc } from "@/services/time.ts";
 import { localeFrom, tr } from "@/i18n.ts";
-
-const WEEKDAY_RU: Record<number, string> = {
-  1: "Пн",
-  2: "Вт",
-  3: "Ср",
-  4: "Чт",
-  5: "Пт",
-  6: "Сб",
-  7: "Вс",
-};
 
 function escapeHtml(s: string): string {
   return s
@@ -67,7 +54,7 @@ export async function handleTemplates(ctx: Context): Promise<void> {
     }
 
     const hhmm = t.localTime.slice(0, 5);
-    const head = `• ${WEEKDAY_RU[t.dayOfWeek] ?? weekdayName(t.dayOfWeek)} ` +
+    const head = `• ${formatDays(t.daysOfWeek, locale)} ` +
       `${hhmm} — <b>${escapeHtml(t.title)}</b>`;
     const caps: string[] = [];
     if (t.capacity != null) {
@@ -86,7 +73,7 @@ export async function handleTemplates(ctx: Context): Promise<void> {
     else lines.push(head);
 
     const occs = nextOccurrencesUtc({
-      dayOfWeek: t.dayOfWeek,
+      daysOfWeek: t.daysOfWeek,
       localTime: localTimeToDate(t.localTime),
       timezone: t.placeTimezone,
       fromUtc: now,

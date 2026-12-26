@@ -19,7 +19,9 @@
   "place_picker": {
     "label": "Where",
     "quick_info_title": "Quick Info",
-    "local_label": "Location"
+    "local_label": "Location",
+    "select": "Select a place",
+    "open_map": "Open map"
   },
   "register": {
     "no_upcoming_event": "No upcoming event for this place.",
@@ -85,14 +87,19 @@
     "participants_label": "Participants",
     "confirmed_label": "Confirmed",
     "reserved_label": "Waitlist",
-    "you": "you"
+    "you": "you",
+    "anonymous": "Anonymous"
   },
 
   "errors": {
     "too_early": "Registration will open 24 hours before the event starts and close at the start time.",
     "opens_at": "Registration opens at {when}.",
     "cap_reached": "The main capacity is full. You can join the waitlist.",
-    "full": "The event is fully booked, including the waitlist."
+    "full": "The event is fully booked, including the waitlist.",
+    "event_cancelled": "This event has been cancelled.",
+    "event_not_found": "Event not found.",
+    "register_failed": "Could not register. Please try again.",
+    "unregister_failed": "Could not cancel your registration. Please try again."
   },
 
   "calendar": {
@@ -140,6 +147,107 @@
     "saved": "Place saved",
     "save_failed": "Could not save the place",
     "name_taken": "A place with this name already exists"
+  },
+
+  "settings": {
+    "title": "Settings",
+    "home": "Home",
+    "language": "Language",
+    "language_hint": "For the website and private notifications. The bot replies in your Telegram language.",
+    "theme": "Theme",
+    "theme_light": "Light",
+    "theme_dark": "Dark",
+    "theme_system": "System",
+    "toggle_theme": "Toggle theme",
+    "save_failed": "Could not save settings"
+  },
+
+  "admin": {
+    "title": "Admin",
+    "empty": "You don't manage any places yet. Ask a super-admin to make you an admin of a place.",
+    "calendar_link": "{place} — calendar",
+    "back": "← Back",
+    "template_count": "{count, plural, one {# template} other {# templates}}"
+  },
+
+  "super_admin": {
+    "title": "Super-admin actions",
+    "not_authorized": "Not authorized. Please contact the application owner.",
+    "reuse_event": "Repeat the last event",
+    "reuse_done": "Event rescheduled",
+    "reuse_failed": "Could not repeat the event",
+    "link_chat": "Link Telegram chat",
+    "link_account": "Link Telegram account",
+    "link_failed": "Could not get a link code",
+    "chat_instructions": "Send this command in the Telegram group or channel that should receive announcements. The code expires in 15 minutes. The bot must be able to read commands there; in a channel, make it an admin that can post and edit messages.",
+    "account_instructions": "Send this command to the bot in a private chat.",
+    "copy": "Copy command",
+    "copied": "Command copied",
+    "copy_failed": "Could not copy",
+    "close": "Close"
+  },
+
+  "templates": {
+    "add": "+ Add template",
+    "new": "New template",
+    "edit_title": "Edit template",
+    "edit": "Edit",
+    "create": "Create",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "created": "Template created",
+    "saved": "Template saved",
+    "deleted": "Template deleted",
+    "save_failed": "Could not save the template",
+    "delete_failed": "Could not delete the template",
+    "confirm_delete": "Delete template “{title}”?",
+    "edit_hint": "Changes apply to new events. Events already in the calendar stay as they are.",
+    "enabled": "Template enabled",
+    "title": "Title",
+    "title_placeholder": "Weekly ladder",
+    "days": "Days of the week",
+    "every_day": "Every day",
+    "time": "Start time",
+    "duration": "Duration",
+    "duration_hint": "For example: 1h 30m",
+    "capacity": "Number of places",
+    "reserve": "Waitlist",
+    "announce": "Announce ahead",
+    "announce_hint": "For example: 1d 12h or 90m, up to 30 days. 0 = as soon as the event is created",
+    "title_required": "Enter a title",
+    "days_required": "Choose at least one day",
+    "time_required": "Enter a start time",
+    "number_invalid": "Places must be a whole number, 0 or more",
+    "summary_capacity": "places: {count}",
+    "summary_reserve": "waitlist: {count}",
+    "summary_announce": "announced {duration} ahead",
+    "summary_announce_now": "announced immediately",
+    "channels": "Telegram channels (replace the place's channels for this template)",
+    "channels_empty": "None set — the place's channels are used.",
+    "channels_failed": "Could not load channels",
+    "channel_id": "Chat ID",
+    "channel_label": "Label (optional)",
+    "channel_id_required": "Enter a chat ID",
+    "channel_saved": "Channel saved",
+    "channel_save_failed": "Could not save the channel",
+    "channel_remove_failed": "Could not remove the channel",
+    "channel_add": "Add",
+    "channel_remove": "Remove",
+    "md_title": "Markdown schedule",
+    "md_hint": "Download, edit as text, then upload or apply. Templates missing from the file are deleted.",
+    "md_download": "Download",
+    "md_upload": "Upload",
+    "md_edit": "Edit as Markdown",
+    "md_reload": "Discard edits",
+    "md_apply": "Apply",
+    "md_line": "Line {line}: {message}",
+    "md_more_errors": "More errors: {count}",
+    "md_confirm": "Apply schedule? Create: {created}, update: {updated}, delete: {deleted}.",
+    "md_applied": "Schedule applied",
+    "md_result": "Created: {created}, updated: {updated}, deleted: {deleted}",
+    "md_failed": "Could not apply the schedule",
+    "md_read_failed": "Could not read the file"
   },
 
   "mini_app": {

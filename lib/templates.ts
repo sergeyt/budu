@@ -1,4 +1,4 @@
-import { DateTime, IANAZone } from "luxon";
+import { DateTime, IANAZone, Info } from "luxon";
 
 /**
  * Validate an IANA timezone string against the host's tz database.
@@ -59,8 +59,15 @@ export function weekdayName(isoDayOfWeek: number): WeekdayName {
   return WEEKDAY_NAMES[isoDayOfWeek - 1];
 }
 
+/** Short weekday names for display, Monday first. */
+export function weekdayLabels(locale: string): string[] {
+  return Info.weekdays("short", { locale }).map(
+    (d) => d[0].toUpperCase() + d.slice(1),
+  );
+}
+
 /**
- * Compute upcoming weekly occurrences of (dayOfWeek, localTime) in the
+ * Compute upcoming occurrences of (daysOfWeek, localTime) in the
  * given IANA `timezone`, returned as UTC Dates. Luxon handles DST: the
  * local clock stays at the configured time, the UTC instant shifts.
  *
@@ -72,13 +79,13 @@ export function weekdayName(isoDayOfWeek: number): WeekdayName {
  * preview, so it's a pure function with no I/O.
  */
 export function nextOccurrencesUtc(input: {
-  dayOfWeek: number;
+  daysOfWeek: number[];
   localTime: Date; // 1970-01-01T<hh>:<mm>:<ss>Z
   timezone: string;
   fromUtc: Date;
   daysAhead: number;
 }): Date[] {
-  const { dayOfWeek, localTime, timezone, fromUtc, daysAhead } = input;
+  const { daysOfWeek, localTime, timezone, fromUtc, daysAhead } = input;
   const h = localTime.getUTCHours();
   const m = localTime.getUTCMinutes();
   const s = localTime.getUTCSeconds();
@@ -86,19 +93,14 @@ export function nextOccurrencesUtc(input: {
   const from = DateTime.fromJSDate(fromUtc, { zone: "utc" }).setZone(timezone);
   const end = from.plus({ days: daysAhead });
 
-  // Start at today (local) at the target time, then jump to the right
-  // weekday. Luxon's `weekday` is ISO 1–7 (1=Mon … 7=Sun).
-  let cursor = from.set({ hour: h, minute: m, second: s, millisecond: 0 });
-  const wdiff = (dayOfWeek - cursor.weekday + 7) % 7;
-  cursor = cursor.plus({ days: wdiff });
-  if (cursor <= from) {
-    cursor = cursor.plus({ weeks: 1 });
-  }
-
+  // Set the clock on each day separately, so a day where DST skips that time
+  // doesn't shift the ones after it. Luxon's `weekday` is ISO 1–7.
   const out: Date[] = [];
-  while (cursor < end) {
-    out.push(cursor.toUTC().toJSDate());
-    cursor = cursor.plus({ weeks: 1 });
+  for (let day = from.startOf("day"); day < end; day = day.plus({ days: 1 })) {
+    const at = day.set({ hour: h, minute: m, second: s });
+    if (daysOfWeek.includes(day.weekday) && at > from && at < end) {
+      out.push(at.toUTC().toJSDate());
+    }
   }
   return out;
 }

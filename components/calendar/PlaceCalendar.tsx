@@ -4,7 +4,9 @@ import "temporal-polyfill/global";
 import "@schedule-x/theme-default/dist/index.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocale } from "next-intl";
 import { Box } from "@chakra-ui/react";
+import { useColorMode } from "@/ui/index";
 import { ScheduleXCalendar, useNextCalendarApp } from "@schedule-x/react";
 import {
   createViewDay,
@@ -41,14 +43,15 @@ export default function PlaceCalendar({
   events,
   onRangeChange,
   onEventClick,
-  locale = "ru-RU",
 }: {
   timezone: string;
   events: CalendarEventItem[];
   onRangeChange?: (from: Date, to: Date) => void;
   onEventClick?: (eventId: string) => void;
-  locale?: string;
 }) {
+  // en-GB rather than en-US: 24-hour clock, week starts on Monday.
+  const locale = useLocale() === "en" ? "en-GB" : "ru-RU";
+  const { colorMode } = useColorMode();
   const onRangeChangeRef = useRef(onRangeChange);
   const onEventClickRef = useRef(onEventClick);
   onRangeChangeRef.current = onRangeChange;
@@ -69,6 +72,15 @@ export default function PlaceCalendar({
       }),
     [events, timezone],
   );
+
+  const reportRange = (range: {
+    start: Temporal.ZonedDateTime;
+    end: Temporal.ZonedDateTime;
+  }) =>
+    onRangeChangeRef.current?.(
+      new Date(range.start.epochMilliseconds),
+      new Date(range.end.epochMilliseconds),
+    );
 
   const calendar = useNextCalendarApp({
     views: [
@@ -114,11 +126,14 @@ export default function PlaceCalendar({
       onEventClick(calendarEvent) {
         onEventClickRef.current?.(String(calendarEvent.id));
       },
-      onRangeUpdate(range) {
-        const from = new Date(range.start.toString());
-        const to = new Date(range.end.toString());
-        onRangeChangeRef.current?.(from, to);
+      // `onRangeUpdate` skips the first range, so report that one here.
+      beforeRender($app) {
+        const range = $app.calendarState.range.value;
+        if (range) {
+          reportRange(range);
+        }
       },
+      onRangeUpdate: reportRange,
     },
   });
 
@@ -135,6 +150,12 @@ export default function PlaceCalendar({
     }
     calendar.events.set(mapped);
   }, [calendar, mapped]);
+
+  useEffect(() => {
+    if (calendar && colorMode) {
+      calendar.setTheme(colorMode);
+    }
+  }, [calendar, colorMode]);
 
   if (!ready || !calendar) {
     return (

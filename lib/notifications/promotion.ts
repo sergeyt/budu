@@ -1,5 +1,6 @@
 import { formatEventWhen } from "@budu/api-client/announcement";
 import { getTranslations } from "@/lib/locale";
+import { toLocale } from "@/i18n/routing";
 import { log } from "@/lib/log";
 import { prisma } from "@/lib/prisma";
 import {
@@ -25,7 +26,7 @@ export async function notifyPromoted(opts: {
     const [user, event] = await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
-        select: { telegramUserId: true },
+        select: { telegramUserId: true, locale: true },
       }),
       prisma.event.findUnique({
         where: { id: eventId },
@@ -36,14 +37,15 @@ export async function notifyPromoted(opts: {
       return;
     }
 
-    const t = await getTranslations(opts.req, "notifications");
+    const locale = toLocale(user.locale);
+    const t = await getTranslations(opts.req, "notifications", locale);
     const base = process.env.AUTH_URL?.replace(/\/+$/, "");
     await sendTelegramMessage({
       chatId: user.telegramUserId.toString(),
       text: t("promoted_dm", {
         event: event.title,
         place: event.place.name,
-        when: formatEventWhen(event.startAt, event.place.timezone),
+        when: formatEventWhen(event.startAt, event.place.timezone, locale),
       }),
       // Telegram rejects the whole message if a Mini App URL is not HTTPS.
       inlineKeyboard: base?.startsWith("https://")

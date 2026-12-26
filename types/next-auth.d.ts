@@ -6,16 +6,19 @@ declare module "next-auth" {
     user: {
       id: string;
       role: UserRole;
+      locale?: string | null;
     } & DefaultSession["user"];
   }
 
   interface User {
     role?: UserRole;
+    locale?: string | null;
   }
 }
 
 declare module "next-auth/adapters" {
   interface AdapterUser {
     role: UserRole;
+    locale?: string | null;
   }
 }

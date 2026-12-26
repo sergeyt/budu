@@ -3,7 +3,6 @@ import {
   dateToLocalTime,
   localTimeToDate,
   nextOccurrencesUtc,
-  weekdayName,
 } from "../src/services/time.ts";
 
 // Mirror of test/lib/templates.test.ts in the Next app. Keep in sync —
@@ -29,18 +28,10 @@ Deno.test("localTime rejects bad input", () => {
   }
 });
 
-Deno.test("weekdayName maps ISO 1–7 to Mon..Sun", () => {
-  assertEquals(weekdayName(1), "Mon");
-  assertEquals(weekdayName(3), "Wed");
-  assertEquals(weekdayName(7), "Sun");
-  assertThrows(() => weekdayName(0));
-  assertThrows(() => weekdayName(8));
-});
-
 Deno.test("nextOccurrencesUtc: Wednesday 19:00 Moscow from Monday morning", () => {
   const monday = new Date("2026-06-15T09:00:00.000Z");
   const out = nextOccurrencesUtc({
-    dayOfWeek: 3,
+    daysOfWeek: [3],
     localTime: localTimeToDate("19:00"),
     timezone: "Europe/Moscow",
     fromUtc: monday,
@@ -54,7 +45,7 @@ Deno.test("nextOccurrencesUtc: Wednesday 19:00 Moscow from Monday morning", () =
 
 Deno.test("nextOccurrencesUtc: weekly cadence across a 30-day window", () => {
   const out = nextOccurrencesUtc({
-    dayOfWeek: 3,
+    daysOfWeek: [3],
     localTime: localTimeToDate("19:00"),
     timezone: "Europe/Moscow",
     fromUtc: new Date("2026-06-15T09:00:00.000Z"),
@@ -71,7 +62,7 @@ Deno.test("nextOccurrencesUtc: weekly cadence across a 30-day window", () => {
 Deno.test("nextOccurrencesUtc: skips today when time has already passed", () => {
   const wedAfter = new Date("2026-06-17T17:00:00.000Z"); // 20:00 Moscow
   const out = nextOccurrencesUtc({
-    dayOfWeek: 3,
+    daysOfWeek: [3],
     localTime: localTimeToDate("19:00"),
     timezone: "Europe/Moscow",
     fromUtc: wedAfter,
@@ -90,7 +81,7 @@ Deno.test("nextOccurrencesUtc: DST keeps local clock, shifts UTC", () => {
   //   05 Apr (CEST)        → 08:00 UTC
   //   12 Apr (CEST)        → 08:00 UTC
   const out = nextOccurrencesUtc({
-    dayOfWeek: 7,
+    daysOfWeek: [7],
     localTime: localTimeToDate("10:00"),
     timezone: "Europe/Berlin",
     fromUtc: new Date("2026-03-20T00:00:00.000Z"),
@@ -107,11 +98,42 @@ Deno.test("nextOccurrencesUtc: DST keeps local clock, shifts UTC", () => {
 Deno.test("nextOccurrencesUtc: empty when window can't reach the next occurrence", () => {
   const monday = new Date("2026-06-15T09:00:00.000Z");
   const out = nextOccurrencesUtc({
-    dayOfWeek: 7, // Sun
+    daysOfWeek: [7], // Sun
     localTime: localTimeToDate("10:00"),
     timezone: "Europe/Moscow",
     fromUtc: monday,
     daysAhead: 3,
   });
   assertEquals(out, []);
+});
+
+Deno.test("nextOccurrencesUtc: covers several weekdays in order", () => {
+  const out = nextOccurrencesUtc({
+    daysOfWeek: [1, 3, 5],
+    localTime: localTimeToDate("19:00"),
+    timezone: "Europe/Moscow",
+    fromUtc: new Date("2026-06-15T09:00:00.000Z"),
+    daysAhead: 7,
+  });
+  assertEquals(out.map((d) => d.toISOString()), [
+    "2026-06-15T16:00:00.000Z",
+    "2026-06-17T16:00:00.000Z",
+    "2026-06-19T16:00:00.000Z",
+  ]);
+});
+
+Deno.test("nextOccurrencesUtc: daily event keeps its time after a skipped DST hour", () => {
+  // Berlin has no 02:30 on Sun 29 Mar 2026; Monday is 02:30 again.
+  const out = nextOccurrencesUtc({
+    daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
+    localTime: localTimeToDate("02:30"),
+    timezone: "Europe/Berlin",
+    fromUtc: new Date("2026-03-28T00:00:00.000Z"),
+    daysAhead: 3,
+  });
+  assertEquals(out.map((d) => d.toISOString()), [
+    "2026-03-28T01:30:00.000Z",
+    "2026-03-29T01:30:00.000Z",
+    "2026-03-30T00:30:00.000Z",
+  ]);
 });

@@ -1,16 +1,9 @@
 "use client";
 
-import { Duration } from "luxon";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { HStack, Switch, VStack } from "@chakra-ui/react";
+import { useLocale, useTranslations } from "next-intl";
+import { Field, HStack, Switch, VStack } from "@chakra-ui/react";
 import {
   api,
   type CreateEventTemplateBody,
@@ -25,7 +18,9 @@ import {
   Textarea,
   toast,
 } from "@/ui/index";
-import { dateToLocalTime, weekdayName } from "@/lib/templates";
+import type { Locale } from "@/i18n/routing";
+import { formatDuration, parseDuration } from "@/lib/duration";
+import { dateToLocalTime, weekdayLabels } from "@/lib/templates";
 import {
   parseTemplatesMarkdown,
   serializeTemplatesMarkdown,
@@ -34,55 +29,91 @@ import type { EventTemplate, Place } from "@/types/model";
 
 type Draft = {
   title: string;
-  dayOfWeek: number;
+  daysOfWeek: number[];
   localTime: string;
-  durationMinutes: string;
+  duration: string;
   capacity: string;
   reserveCapacity: string;
-  announceOffsetMinutes: string;
+  announce: string;
 };
 
-const EMPTY_DRAFT: Draft = {
-  title: "",
-  dayOfWeek: 3,
-  localTime: "19:00",
-  durationMinutes: "60",
-  capacity: "",
-  reserveCapacity: "",
-  announceOffsetMinutes: "1440",
-};
+const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+const MAX_ANNOUNCE_MINUTES = 30 * 24 * 60;
 
-const DAYS = [
-  { iso: 1, label: "Mon" },
-  { iso: 2, label: "Tue" },
-  { iso: 3, label: "Wed" },
-  { iso: 4, label: "Thu" },
-  { iso: 5, label: "Fri" },
-  { iso: 6, label: "Sat" },
-  { iso: 7, label: "Sun" },
-];
-
-function parseIntOrNull(s: string): number | null {
-  const trimmed = s.trim();
-  if (trimmed === "") {
-    return null;
-  }
-  const n = Number(trimmed);
-  if (!Number.isInteger(n) || n < 0) {
-    throw new Error("expected a non-negative integer");
-  }
-  return n;
+function emptyDraft(locale: Locale): Draft {
+  return {
+    title: "",
+    daysOfWeek: [3],
+    localTime: "19:00",
+    duration: formatDuration(60, locale),
+    capacity: "",
+    reserveCapacity: "",
+    announce: formatDuration(1440, locale),
+  };
 }
 
+function templateToDraft(t: EventTemplate, locale: Locale): Draft {
+  return {
+    title: t.title,
+    daysOfWeek: t.daysOfWeek,
+    localTime: dateToLocalTime(new Date(t.localTime)),
+    duration:
+      t.durationMinutes == null
+        ? ""
+        : formatDuration(t.durationMinutes, locale),
+    capacity: t.capacity?.toString() ?? "",
+    reserveCapacity: t.reserveCapacity?.toString() ?? "",
+    announce: formatDuration(t.announceOffsetMinutes, locale),
+  };
+}
+
+/** Empty is allowed: the event then has no set length. */
+function isValidDuration(raw: string): boolean {
+  return raw.trim() === "" || (parseDuration(raw) ?? 0) >= 1;
+}
+
+function isValidAnnounce(raw: string): boolean {
+  const minutes = parseDuration(raw);
+  return minutes !== null && minutes <= MAX_ANNOUNCE_MINUTES;
+}
+
+const isValidCount = (raw: string) => /^\d*$/.test(raw.trim());
+
+/** Message key of the first problem, or null when the draft can be saved. */
+function draftError(d: Draft) {
+  if (!d.title.trim()) {
+    return "title_required";
+  }
+  if (d.daysOfWeek.length === 0) {
+    return "days_required";
+  }
+  if (!d.localTime) {
+    return "time_required";
+  }
+  if (!isValidDuration(d.duration)) {
+    return "duration_hint";
+  }
+  if (!isValidCount(d.capacity) || !isValidCount(d.reserveCapacity)) {
+    return "number_invalid";
+  }
+  if (!isValidAnnounce(d.announce)) {
+    return "announce_hint";
+  }
+  return null;
+}
+
+const countOrNull = (raw: string) => (raw.trim() === "" ? null : Number(raw));
+
+/** Call only when `draftError` is null. */
 function draftToBody(d: Draft): CreateEventTemplateBody {
   return {
     title: d.title.trim(),
-    dayOfWeek: d.dayOfWeek,
-    localTime: d.localTime.trim(),
-    durationMinutes: parseIntOrNull(d.durationMinutes) ?? undefined,
-    capacity: parseIntOrNull(d.capacity),
-    reserveCapacity: parseIntOrNull(d.reserveCapacity),
-    announceOffsetMinutes: parseIntOrNull(d.announceOffsetMinutes) ?? undefined,
+    daysOfWeek: d.daysOfWeek,
+    localTime: d.localTime,
+    durationMinutes: d.duration.trim() ? parseDuration(d.duration) : null,
+    capacity: countOrNull(d.capacity),
+    reserveCapacity: countOrNull(d.reserveCapacity),
+    announceOffsetMinutes: parseDuration(d.announce) ?? undefined,
   };
 }
 
@@ -93,32 +124,12 @@ export function TemplateAdmin({
   place: Place;
   initialTemplates: EventTemplate[];
 }) {
+  const t = useTranslations("templates");
+  const locale = useLocale() as Locale;
   const router = useRouter();
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
-  const [pending, startTransition] = useTransition();
   const [showForm, setShowForm] = useState(initialTemplates.length === 0);
 
   const templates = initialTemplates;
-
-  const create = () =>
-    startTransition(async () => {
-      try {
-        const body = draftToBody(draft);
-        if (!body.title) {
-          toast.error({ title: "Title is required" });
-          return;
-        }
-        await api.templates.create(place.id, body);
-        setDraft(EMPTY_DRAFT);
-        setShowForm(false);
-        router.refresh();
-        toast.success({ title: "Template created" });
-      } catch (e) {
-        toast.error({
-          title: e instanceof Error ? e.message : "Create failed",
-        });
-      }
-    });
 
   return (
     <VStack align="stretch" gap={3}>
@@ -137,38 +148,96 @@ export function TemplateAdmin({
       ))}
 
       {showForm ? (
-        <Card.Root>
-          <Card.Header pb={2}>
-            <Heading size="sm">New template</Heading>
-          </Card.Header>
-          <Card.Body>
-            <DraftForm draft={draft} onChange={setDraft} />
-          </Card.Body>
-          <Card.Footer>
-            <HStack justify="end" w="full" gap={2}>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setDraft(EMPTY_DRAFT);
-                  setShowForm(false);
-                }}
-                disabled={pending}
-              >
-                Cancel
-              </Button>
-              <Button onClick={create} loading={pending} disabled={pending}>
-                Create
-              </Button>
-            </HStack>
-          </Card.Footer>
-        </Card.Root>
+        <TemplateForm
+          heading={t("new")}
+          submitLabel={t("create")}
+          initial={emptyDraft(locale)}
+          onSubmit={async (body) => {
+            await api.templates.create(place.id, body);
+            setShowForm(false);
+            router.refresh();
+            toast.success({ title: t("created") });
+          }}
+          onCancel={() => setShowForm(false)}
+        />
       ) : (
         <Button onClick={() => setShowForm(true)} variant="outline">
-          + Add template
+          {t("add")}
         </Button>
       )}
     </VStack>
   );
+}
+
+function TemplateForm({
+  heading,
+  hint,
+  submitLabel,
+  initial,
+  onSubmit,
+  onCancel,
+}: {
+  heading: string;
+  hint?: string;
+  submitLabel: string;
+  initial: Draft;
+  onSubmit: (body: CreateEventTemplateBody) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const t = useTranslations("templates");
+  const [draft, setDraft] = useState(initial);
+  const [error, setError] = useState<ReturnType<typeof draftError>>(null);
+  const [pending, startTransition] = useTransition();
+
+  const submit = () => {
+    const problem = draftError(draft);
+    setError(problem);
+    if (problem) {
+      return;
+    }
+    startTransition(async () => {
+      try {
+        await onSubmit(draftToBody(draft));
+      } catch (e) {
+        toast.error({ title: t("save_failed"), description: errorText(e) });
+      }
+    });
+  };
+
+  return (
+    <Card.Root>
+      <Card.Header pb={2}>
+        <Heading size="sm">{heading}</Heading>
+        {hint && (
+          <Text fontSize="xs" muted>
+            {hint}
+          </Text>
+        )}
+      </Card.Header>
+      <Card.Body>
+        <DraftForm draft={draft} onChange={setDraft} />
+      </Card.Body>
+      <Card.Footer>
+        <HStack justify="end" w="full" gap={2} wrap="wrap">
+          {error && (
+            <Text role="alert" fontSize="sm" color="red.500" flex={1}>
+              {t(error)}
+            </Text>
+          )}
+          <Button variant="ghost" onClick={onCancel} disabled={pending}>
+            {t("cancel")}
+          </Button>
+          <Button onClick={submit} loading={pending} disabled={pending}>
+            {submitLabel}
+          </Button>
+        </HStack>
+      </Card.Footer>
+    </Card.Root>
+  );
+}
+
+function errorText(e: unknown): string | undefined {
+  return e instanceof Error ? e.message : undefined;
 }
 
 function templatesToMarkdown(templates: EventTemplate[]): string {
@@ -178,7 +247,7 @@ function templatesToMarkdown(templates: EventTemplate[]): string {
       title: t.title,
       description: t.description,
       infoUrl: t.infoUrl,
-      dayOfWeek: t.dayOfWeek,
+      daysOfWeek: t.daysOfWeek,
       localTime: dateToLocalTime(new Date(t.localTime)),
       durationMinutes: t.durationMinutes,
       capacity: t.capacity,
@@ -208,6 +277,7 @@ function TemplateMarkdownPanel({
   templates: EventTemplate[];
   onApplied: () => void;
 }) {
+  const t = useTranslations("templates");
   const [open, setOpen] = useState(false);
   const [markdown, setMarkdown] = useState("");
   const [pending, startTransition] = useTransition();
@@ -236,11 +306,11 @@ function TemplateMarkdownPanel({
         const first = parsed.errors[0];
         toast.error({
           title: first.line
-            ? `Line ${first.line}: ${first.message}`
+            ? t("md_line", { line: first.line, message: first.message })
             : first.message,
           description:
             parsed.errors.length > 1
-              ? `+${parsed.errors.length - 1} more error(s)`
+              ? t("md_more_errors", { count: parsed.errors.length - 1 })
               : undefined,
         });
         return;
@@ -259,19 +329,13 @@ function TemplateMarkdownPanel({
         }
       }
       const willDelete = templates.filter((t) => !kept.has(t.id)).length;
-      const summary = [
-        willCreate ? `create ${willCreate}` : null,
-        willUpdate ? `update ${willUpdate}` : null,
-        willDelete ? `delete ${willDelete}` : null,
-      ]
-        .filter(Boolean)
-        .join(", ");
-
       if (
         !confirm(
-          summary
-            ? `Apply schedule? This will ${summary}.`
-            : "Apply schedule? No changes detected.",
+          t("md_confirm", {
+            created: willCreate,
+            updated: willUpdate,
+            deleted: willDelete,
+          }),
         )
       ) {
         return;
@@ -283,15 +347,17 @@ function TemplateMarkdownPanel({
           prune: true,
         });
         toast.success({
-          title: "Schedule applied",
-          description: `created ${result.created}, updated ${result.updated}, deleted ${result.deleted}`,
+          title: t("md_applied"),
+          description: t("md_result", {
+            created: result.created,
+            updated: result.updated,
+            deleted: result.deleted,
+          }),
         });
         setOpen(false);
         onApplied();
       } catch (e) {
-        toast.error({
-          title: e instanceof Error ? e.message : "Import failed",
-        });
+        toast.error({ title: t("md_failed"), description: errorText(e) });
       }
     });
 
@@ -306,7 +372,7 @@ function TemplateMarkdownPanel({
       setOpen(true);
     };
     reader.onerror = () => {
-      toast.error({ title: "Could not read file" });
+      toast.error({ title: t("md_read_failed") });
     };
     reader.readAsText(file);
   };
@@ -315,25 +381,24 @@ function TemplateMarkdownPanel({
     <Card.Root p={3}>
       <HStack justify="space-between" align="center" gap={2} wrap="wrap">
         <VStack align="start" gap={0}>
-          <Heading size="sm">Markdown schedule</Heading>
+          <Heading size="sm">{t("md_title")}</Heading>
           <Text fontSize="xs" muted>
-            Download, edit as text, then upload or apply. File is source of
-            truth (missing templates are deleted).
+            {t("md_hint")}
           </Text>
         </VStack>
-        <HStack gap={2}>
+        <HStack gap={2} wrap="wrap">
           <Button size="sm" variant="outline" onClick={download}>
-            Download
+            {t("md_download")}
           </Button>
           <Button
             size="sm"
             variant="outline"
             onClick={() => fileRef.current?.click()}
           >
-            Upload
+            {t("md_upload")}
           </Button>
           <Button size="sm" variant="outline" onClick={openEditor}>
-            {open ? "Reload editor" : "Edit as Markdown"}
+            {open ? t("md_reload") : t("md_edit")}
           </Button>
           <input
             ref={fileRef}
@@ -364,10 +429,10 @@ function TemplateMarkdownPanel({
               onClick={() => setOpen(false)}
               disabled={pending}
             >
-              Cancel
+              {t("cancel")}
             </Button>
             <Button onClick={apply} loading={pending} disabled={pending}>
-              Apply
+              {t("md_apply")}
             </Button>
           </HStack>
         </VStack>
@@ -383,99 +448,154 @@ function DraftForm({
   draft: Draft;
   onChange: (d: Draft) => void;
 }) {
+  const t = useTranslations("templates");
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) =>
     onChange({ ...draft, [k]: v });
 
   return (
     <VStack align="stretch" gap={3}>
-      <Field label="Title">
+      <LabeledField label={t("title")}>
         <Input
           value={draft.title}
           onChange={(e) => set("title", e.target.value)}
-          placeholder="Лесенка (еженедельно)"
+          placeholder={t("title_placeholder")}
         />
-      </Field>
+      </LabeledField>
 
-      <Field label="Day of week">
-        <HStack gap={1} wrap="wrap">
-          {DAYS.map((d) => (
-            <Button
-              key={d.iso}
-              size="sm"
-              variant={draft.dayOfWeek === d.iso ? "solid" : "outline"}
-              onClick={() => set("dayOfWeek", d.iso)}
-            >
-              {d.label}
-            </Button>
-          ))}
-        </HStack>
-      </Field>
+      <DaysField
+        value={draft.daysOfWeek}
+        onChange={(days) => set("daysOfWeek", days)}
+      />
 
-      <HStack gap={3}>
-        <Field label="Local time">
+      <HStack gap={3} align="start">
+        <LabeledField label={t("time")}>
           <Input
             type="time"
             value={draft.localTime}
             onChange={(e) => set("localTime", e.target.value)}
           />
-        </Field>
-        <Field label="Duration (min)">
+        </LabeledField>
+        <LabeledField
+          label={t("duration")}
+          hint={t("duration_hint")}
+          invalid={!isValidDuration(draft.duration)}
+        >
           <Input
-            type="number"
-            inputMode="numeric"
-            value={draft.durationMinutes}
-            onChange={(e) => set("durationMinutes", e.target.value)}
+            value={draft.duration}
+            onChange={(e) => set("duration", e.target.value)}
           />
-        </Field>
+        </LabeledField>
       </HStack>
 
-      <HStack gap={3}>
-        <Field label="Capacity">
+      <HStack gap={3} align="start">
+        <LabeledField label={t("capacity")}>
           <Input
             type="number"
             inputMode="numeric"
+            min={0}
             value={draft.capacity}
             placeholder="∞"
             onChange={(e) => set("capacity", e.target.value)}
           />
-        </Field>
-        <Field label="Reserve">
+        </LabeledField>
+        <LabeledField label={t("reserve")}>
           <Input
             type="number"
             inputMode="numeric"
+            min={0}
             value={draft.reserveCapacity}
             placeholder="∞"
             onChange={(e) => set("reserveCapacity", e.target.value)}
           />
-        </Field>
+        </LabeledField>
       </HStack>
 
-      <Field label="Announce ahead (minutes)">
+      <LabeledField
+        label={t("announce")}
+        hint={t("announce_hint")}
+        invalid={!isValidAnnounce(draft.announce)}
+      >
         <Input
-          type="number"
-          inputMode="numeric"
-          value={draft.announceOffsetMinutes}
-          onChange={(e) => set("announceOffsetMinutes", e.target.value)}
+          value={draft.announce}
+          onChange={(e) => set("announce", e.target.value)}
         />
-      </Field>
+      </LabeledField>
     </VStack>
   );
 }
 
-function Field({
+function DaysField({
+  value,
+  onChange,
+}: {
+  value: number[];
+  onChange: (days: number[]) => void;
+}) {
+  const t = useTranslations("templates");
+  const labels = weekdayLabels(useLocale());
+  const everyDay = value.length === EVERY_DAY.length;
+
+  const toggle = (day: number) =>
+    onChange(
+      value.includes(day)
+        ? value.filter((d) => d !== day)
+        : [...value, day].sort(),
+    );
+
+  return (
+    <VStack align="stretch" gap={1} role="group" aria-label={t("days")}>
+      <Text fontSize="xs" muted>
+        {t("days")}
+      </Text>
+      <HStack gap={1} wrap="wrap">
+        {EVERY_DAY.map((day) => (
+          <Button
+            key={day}
+            size="sm"
+            variant={value.includes(day) ? "solid" : "outline"}
+            aria-pressed={value.includes(day)}
+            onClick={() => toggle(day)}
+          >
+            {labels[day - 1]}
+          </Button>
+        ))}
+        <Button
+          size="sm"
+          variant={everyDay ? "solid" : "outline"}
+          aria-pressed={everyDay}
+          onClick={() => onChange(everyDay ? [] : EVERY_DAY)}
+        >
+          {t("every_day")}
+        </Button>
+      </HStack>
+    </VStack>
+  );
+}
+
+function LabeledField({
   label,
+  hint,
+  invalid,
   children,
 }: {
   label: string;
+  hint?: string;
+  invalid?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <VStack align="stretch" gap={1} w="full">
-      <Text fontSize="xs" muted>
+    <Field.Root gap={1} invalid={invalid}>
+      <Field.Label fontSize="xs" color="text.muted">
         {label}
-      </Text>
+      </Field.Label>
       {children}
-    </VStack>
+      {hint &&
+        (invalid ? (
+          <Field.ErrorText>{hint}</Field.ErrorText>
+        ) : (
+          <Field.HelperText>{hint}</Field.HelperText>
+        ))}
+    </Field.Root>
   );
 }
 
@@ -486,11 +606,28 @@ function TemplateRow({
   template: EventTemplate;
   onChanged: () => void;
 }) {
+  const t = useTranslations("templates");
+  const locale = useLocale() as Locale;
   const [pending, startTransition] = useTransition();
-  const localTime = useMemo(
-    () => dateToLocalTime(new Date(template.localTime)),
-    [template.localTime],
-  );
+  const [editing, setEditing] = useState(false);
+  const labels = weekdayLabels(locale);
+  const announce = template.announceOffsetMinutes;
+  const summary = [
+    `${
+      template.daysOfWeek.length === EVERY_DAY.length
+        ? t("every_day")
+        : template.daysOfWeek.map((d) => labels[d - 1]).join(", ")
+    } ${dateToLocalTime(new Date(template.localTime))}`,
+    template.durationMinutes != null &&
+      formatDuration(template.durationMinutes, locale),
+    template.capacity != null &&
+      t("summary_capacity", { count: template.capacity }),
+    template.reserveCapacity != null &&
+      t("summary_reserve", { count: template.reserveCapacity }),
+    announce === 0
+      ? t("summary_announce_now")
+      : t("summary_announce", { duration: formatDuration(announce, locale) }),
+  ].filter(Boolean);
 
   const toggle = (next: boolean) =>
     startTransition(async () => {
@@ -498,27 +635,41 @@ function TemplateRow({
         await api.templates.update(template.id, { enabled: next });
         onChanged();
       } catch (e) {
-        toast.error({
-          title: e instanceof Error ? e.message : "Update failed",
-        });
+        toast.error({ title: t("save_failed"), description: errorText(e) });
       }
     });
 
   const remove = () =>
     startTransition(async () => {
-      if (!confirm(`Delete template "${template.title}"?`)) {
+      if (!confirm(t("confirm_delete", { title: template.title }))) {
         return;
       }
       try {
         await api.templates.remove(template.id);
         onChanged();
-        toast.success({ title: "Deleted" });
+        toast.success({ title: t("deleted") });
       } catch (e) {
-        toast.error({
-          title: e instanceof Error ? e.message : "Delete failed",
-        });
+        toast.error({ title: t("delete_failed"), description: errorText(e) });
       }
     });
+
+  if (editing) {
+    return (
+      <TemplateForm
+        heading={t("edit_title")}
+        hint={t("edit_hint")}
+        submitLabel={t("save")}
+        initial={templateToDraft(template, locale)}
+        onSubmit={async (body) => {
+          await api.templates.update(template.id, body);
+          setEditing(false);
+          onChanged();
+          toast.success({ title: t("saved") });
+        }}
+        onCancel={() => setEditing(false)}
+      />
+    );
+  }
 
   return (
     <Card.Root p={3} opacity={template.enabled ? 1 : 0.6}>
@@ -526,11 +677,7 @@ function TemplateRow({
         <VStack align="start" gap={0} flex={1}>
           <Heading size="sm">{template.title}</Heading>
           <Text fontSize="xs" muted>
-            {weekdayName(template.dayOfWeek)} {localTime}
-            {template.capacity != null && ` · cap ${template.capacity}`}
-            {template.reserveCapacity != null &&
-              ` · res ${template.reserveCapacity}`}
-            {` · announce −${formatMinutes(template.announceOffsetMinutes)}`}
+            {summary.join(" · ")}
           </Text>
         </VStack>
         <HStack gap={2}>
@@ -539,9 +686,17 @@ function TemplateRow({
             disabled={pending}
             onCheckedChange={(d) => toggle(d.checked)}
           >
-            <Switch.HiddenInput />
+            <Switch.HiddenInput aria-label={t("enabled")} />
             <Switch.Control />
           </Switch.Root>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => setEditing(true)}
+            disabled={pending}
+          >
+            {t("edit")}
+          </Button>
           <Button
             size="xs"
             variant="ghost"
@@ -549,7 +704,7 @@ function TemplateRow({
             onClick={remove}
             disabled={pending}
           >
-            Delete
+            {t("delete")}
           </Button>
         </HStack>
       </HStack>
@@ -559,6 +714,7 @@ function TemplateRow({
 }
 
 function TemplateChannels({ templateId }: { templateId: string }) {
+  const t = useTranslations("templates");
   const [channels, setChannels] = useState<TemplateChannel[]>([]);
   const [target, setTarget] = useState("");
   const [label, setLabel] = useState("");
@@ -572,11 +728,12 @@ function TemplateChannels({ templateId }: { templateId: string }) {
           setChannels(rows);
         } catch (e) {
           toast.error({
-            title: e instanceof Error ? e.message : "Failed to load channels",
+            title: t("channels_failed"),
+            description: errorText(e),
           });
         }
       }),
-    [templateId],
+    [templateId, t],
   );
 
   useEffect(() => {
@@ -587,7 +744,7 @@ function TemplateChannels({ templateId }: { templateId: string }) {
     startTransition(async () => {
       const trimmed = target.trim();
       if (!trimmed) {
-        toast.error({ title: "Chat id is required" });
+        toast.error({ title: t("channel_id_required") });
         return;
       }
       try {
@@ -599,10 +756,11 @@ function TemplateChannels({ templateId }: { templateId: string }) {
         setTarget("");
         setLabel("");
         load();
-        toast.success({ title: "Channel saved" });
+        toast.success({ title: t("channel_saved") });
       } catch (e) {
         toast.error({
-          title: e instanceof Error ? e.message : "Save failed",
+          title: t("channel_save_failed"),
+          description: errorText(e),
         });
       }
     });
@@ -614,7 +772,8 @@ function TemplateChannels({ templateId }: { templateId: string }) {
         load();
       } catch (e) {
         toast.error({
-          title: e instanceof Error ? e.message : "Delete failed",
+          title: t("channel_remove_failed"),
+          description: errorText(e),
         });
       }
     });
@@ -622,11 +781,11 @@ function TemplateChannels({ templateId }: { templateId: string }) {
   return (
     <VStack align="stretch" gap={2} pt={2} borderTopWidth="1px">
       <Text fontSize="xs" muted>
-        Telegram channels (override place defaults for this template)
+        {t("channels")}
       </Text>
       {channels.length === 0 ? (
         <Text fontSize="xs" muted>
-          No overrides — uses place channels.
+          {t("channels_empty")}
         </Text>
       ) : (
         channels.map((ch) => (
@@ -642,7 +801,7 @@ function TemplateChannels({ templateId }: { templateId: string }) {
               onClick={() => removeChannel(ch.id)}
               disabled={pending}
             >
-              Remove
+              {t("channel_remove")}
             </Button>
           </HStack>
         ))
@@ -650,45 +809,20 @@ function TemplateChannels({ templateId }: { templateId: string }) {
       <HStack gap={2}>
         <Input
           size="sm"
-          placeholder="Chat id"
+          placeholder={t("channel_id")}
           value={target}
           onChange={(e) => setTarget(e.target.value)}
         />
         <Input
           size="sm"
-          placeholder="Label (optional)"
+          placeholder={t("channel_label")}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
         />
         <Button size="sm" onClick={add} loading={pending} disabled={pending}>
-          Add
+          {t("channel_add")}
         </Button>
       </HStack>
     </VStack>
   );
-}
-
-function formatMinutes(min: number): string {
-  if (min === 0) {
-    return "now";
-  }
-  // shiftTo over an explicit unit list keeps weeks out of the picture
-  // (we want "8d", not "1w 1d") and lets us render compound values like
-  // 1d 1h cleanly without modulo arithmetic.
-  const d = Duration.fromObject({ minutes: min }).shiftTo(
-    "days",
-    "hours",
-    "minutes",
-  );
-  const parts: string[] = [];
-  if (d.days) {
-    parts.push(`${d.days}d`);
-  }
-  if (d.hours) {
-    parts.push(`${d.hours}h`);
-  }
-  if (d.minutes) {
-    parts.push(`${d.minutes}m`);
-  }
-  return parts.join(" ");
 }

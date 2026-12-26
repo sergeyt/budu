@@ -83,7 +83,7 @@ export async function importTemplatesMarkdown(
       where: { placeId },
       orderBy: [
         { enabled: "desc" },
-        { dayOfWeek: "asc" },
+        { daysOfWeek: "asc" },
         { localTime: "asc" },
       ],
     });
@@ -99,7 +99,7 @@ function toPrismaData(entry: TemplateMarkdownFields) {
     title: entry.title,
     description: entry.description,
     infoUrl: entry.infoUrl,
-    dayOfWeek: entry.dayOfWeek,
+    daysOfWeek: entry.daysOfWeek,
     localTime: localTimeToDate(entry.localTime),
     durationMinutes: entry.durationMinutes,
     capacity: entry.capacity,
