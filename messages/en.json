@@ -112,6 +112,8 @@
     "save_failed": "Could not save",
     "discard": "Cancel",
     "field_title": "Title",
+    "capacity": "Number of places",
+    "capacity_unlimited": "Places (empty = unlimited)",
     "description": "Description",
     "cancel_event": "Cancel event",
     "cancel_reason_title": "Why is this event cancelled?",

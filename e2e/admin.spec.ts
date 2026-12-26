@@ -1,5 +1,6 @@
 import { loginAs } from "./helpers/auth";
 import { expect, test } from "./fixtures";
+import { prisma } from "./helpers/db";
 
 test("unauthenticated /admin redirects home", async ({ page, seed: _seed }) => {
   await page.goto("/admin");
@@ -58,4 +59,25 @@ test("testadmin can cancel an event from the calendar drawer", async ({
   await expect(page.getByTestId("event-drawer")).toBeVisible();
   await expect(page.getByText("Событие отменено")).toBeVisible();
   await expect(page.getByText("e2e cancel reason")).toBeVisible();
+});
+
+test("testadmin can add places from the calendar drawer", async ({
+  page,
+  seed,
+}) => {
+  await loginAs(page, "testadmin");
+  await page.goto(
+    `/admin/places/${seed.place.id}/calendar?event=${seed.event.id}`,
+  );
+  await page.getByRole("button", { name: "Изменить" }).click();
+  await page.getByLabel("Количество мест").fill("24");
+  await page.getByRole("button", { name: "Сохранить" }).click();
+  await expect
+    .poll(async () => {
+      const event = await prisma.event.findUnique({
+        where: { id: seed.event.id },
+      });
+      return event?.capacity;
+    })
+    .toBe(24);
 });

@@ -33,8 +33,6 @@ type Props = {
   onClose: () => void;
   event: EventDetailData | null;
   loading?: boolean;
-  /** Public calendar path for sign-in return, e.g. `/places/ID/calendar`. */
-  calendarPath?: string;
   isAdmin?: boolean;
   onUpdated?: () => void;
 };
@@ -44,7 +42,6 @@ export default function EventDetailDrawer({
   onClose,
   event,
   loading,
-  calendarPath,
   isAdmin = false,
   onUpdated,
 }: Props) {
@@ -56,6 +53,7 @@ export default function EventDetailDrawer({
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [capacity, setCapacity] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -65,6 +63,7 @@ export default function EventDetailDrawer({
       setParticipants(event.participants);
       setTitle(event.title);
       setDescription(event.description ?? "");
+      setCapacity(event.capacity?.toString() ?? "");
       setEditing(false);
       setCancelOpen(false);
       setCancelReason("");
@@ -113,9 +112,7 @@ export default function EventDetailDrawer({
     ? formatEventDate(event.startAt, { t: tr, locale: "ru" })
     : "";
 
-  const signInHref = calendarPath
-    ? `/?callbackUrl=${encodeURIComponent(`${calendarPath}?event=${event?.id ?? ""}`)}`
-    : "/";
+  const signInHref = event ? `/?event=${encodeURIComponent(event.id)}` : "/";
 
   const saveEdit = async () => {
     if (!event) {
@@ -126,6 +123,7 @@ export default function EventDetailDrawer({
       await api.events.update(event.id, {
         title,
         description: description || null,
+        capacity: capacity === "" ? null : Number(capacity),
       });
       toast.success({ title: t("saved") });
       setEditing(false);
@@ -219,6 +217,15 @@ export default function EventDetailDrawer({
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder={t("description")}
                       rows={4}
+                    />
+                    <Input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={capacity}
+                      onChange={(e) => setCapacity(e.target.value)}
+                      aria-label={t("capacity")}
+                      placeholder={t("capacity_unlimited")}
                     />
                     <HStack>
                       <Button

@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Event, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lockEventForRegistration } from "@/lib/locks";
 import {
@@ -98,6 +98,51 @@ export async function registerUserForEvent(
   });
 }
 
+/**
+ * Give free places to waiting players in sign-up order. Call with the event
+ * lock held. Nobody is promoted once the event is cancelled or has started.
+ */
+async function promoteWaitlist(
+  tx: Prisma.TransactionClient,
+  event: Event,
+  limit?: number,
+): Promise<string[]> {
+  if (event.status === "CANCELLED" || event.startAt.getTime() <= Date.now()) {
+    return [];
+  }
+  const confirmedCount = await tx.registration.count({
+    where: { eventId: event.id, status: "CONFIRMED" },
+  });
+  const waiting = await tx.registration.findMany({
+    where: { eventId: event.id, status: "RESERVED" },
+    orderBy: { createdAt: "asc" },
+    take: limit,
+  });
+  const promoted = waiting.filter((_, i) =>
+    shouldPromoteFromWaitlist({
+      confirmedCount: confirmedCount + i,
+      confirmedCap: event.capacity,
+    }),
+  );
+  await tx.registration.updateMany({
+    where: { id: { in: promoted.map((r) => r.id) } },
+    data: { status: "CONFIRMED" },
+  });
+  return promoted.map((r) => r.userId);
+}
+
+/** Edit an event; extra places go straight to waiting players. */
+export async function updateEvent(
+  eventId: string,
+  data: Prisma.EventUpdateInput,
+): Promise<{ event: Event; promotedUserIds: string[] }> {
+  return await prisma.$transaction(async (tx) => {
+    await lockEventForRegistration(tx, eventId);
+    const event = await tx.event.update({ where: { id: eventId }, data });
+    return { event, promotedUserIds: await promoteWaitlist(tx, event) };
+  });
+}
+
 export async function cancelRegistration(
   eventId: string,
   userId: string,
@@ -113,38 +158,10 @@ export async function cancelRegistration(
     }
 
     const event = await tx.event.findUnique({ where: { id: eventId } });
-    if (
-      !event ||
-      event.status === "CANCELLED" ||
-      event.startAt.getTime() <= Date.now()
-    ) {
+    if (!event) {
       return { unregistered: true, promotedUserId: null };
     }
-
-    const confirmedCount = await tx.registration.count({
-      where: { eventId, status: "CONFIRMED" },
-    });
-    if (
-      !shouldPromoteFromWaitlist({
-        confirmedCount,
-        confirmedCap: event.capacity,
-      })
-    ) {
-      return { unregistered: true, promotedUserId: null };
-    }
-
-    const next = await tx.registration.findFirst({
-      where: { eventId, status: "RESERVED" },
-      orderBy: { createdAt: "asc" },
-    });
-    if (!next) {
-      return { unregistered: true, promotedUserId: null };
-    }
-
-    await tx.registration.update({
-      where: { id: next.id },
-      data: { status: "CONFIRMED" },
-    });
-    return { unregistered: true, promotedUserId: next.userId };
+    const [promotedUserId = null] = await promoteWaitlist(tx, event, 1);
+    return { unregistered: true, promotedUserId };
   });
 }

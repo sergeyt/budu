@@ -118,7 +118,6 @@ export default function PublicCalendarClient({
         onClose={() => setSelectedId(null)}
         event={detail}
         loading={detailLoading}
-        calendarPath={`/places/${placeId}/calendar`}
       />
     </Box>
   );
