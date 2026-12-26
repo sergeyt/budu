@@ -23,8 +23,11 @@ Full E2E matrix: [`bot-test-plan.md`](bot-test-plan.md). Deploy: [`deploy/README
 Sign in on the web once, then in Postgres:
 
 ```sql
-UPDATE "User" SET role = 'SUPERADMIN' WHERE email = 'you@example.com';
+UPDATE "User" SET role = 'SUPERADMIN' WHERE "telegramUsername" = 'you';
 ```
+
+Accounts created through Telegram have no email. For an OAuth account, match on
+`email` instead.
 
 Sign out and back in so the session picks up the role.
 
