@@ -1,11 +1,19 @@
 import type { User } from "@prisma/client";
 
-export function displayNameForUser(user: User): string {
+export const displayNameSelect = {
+  name: true,
+  telegramFirstName: true,
+  telegramUsername: true,
+} as const;
+
+/** Shown publicly, so it never falls back to the email. */
+export function displayNameForUser(
+  user: Pick<User, keyof typeof displayNameSelect>,
+): string {
   return (
     user.name?.trim() ||
     user.telegramFirstName?.trim() ||
     user.telegramUsername?.trim() ||
-    user.email?.trim() ||
     "Anonymous"
   );
 }

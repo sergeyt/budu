@@ -75,6 +75,7 @@
     "window_closed": "Registration opens 24h before start and closes at kickoff",
     "full": "All seats and waitlist spots taken",
     "event_not_found": "Event not found",
+    "event_cancelled": "This event has been cancelled",
     "already_confirmed": "Already registered ✅",
     "already_waitlist": "Already on waitlist ⏳",
     "registered": "Registered ✅",

@@ -52,6 +52,14 @@ export async function registerUserForEvent(
   return await prisma.$transaction(async (tx) => {
     await lockEventForRegistration(tx, eventId);
 
+    const event = await tx.event.findUnique({ where: { id: eventId } });
+    if (!event) {
+      return { ok: false, reason: "EVENT_NOT_FOUND" };
+    }
+    if (event.status === "CANCELLED") {
+      return { ok: false, reason: "EVENT_CANCELLED" };
+    }
+
     const existing = await tx.registration.findUnique({
       where: { userId_eventId: { userId, eventId } },
       select: { status: true },
@@ -62,11 +70,6 @@ export async function registerUserForEvent(
         status: existing.status,
         alreadyRegistered: true,
       };
-    }
-
-    const event = await tx.event.findUnique({ where: { id: eventId } });
-    if (!event) {
-      return { ok: false, reason: "EVENT_NOT_FOUND" };
     }
     if (!canRegisterNow(event.startAt)) {
       return { ok: false, reason: "WINDOW_CLOSED" };
@@ -101,10 +104,10 @@ export async function cancelRegistration(
   return await prisma.$transaction(async (tx) => {
     await lockEventForRegistration(tx, eventId);
 
-    const deleted = await tx.registration
-      .delete({ where: { userId_eventId: { userId, eventId } } })
-      .catch(() => null);
-    if (!deleted) {
+    const deleted = await tx.registration.deleteMany({
+      where: { userId, eventId },
+    });
+    if (deleted.count === 0) {
       return { unregistered: false, promotedUserId: null };
     }
 

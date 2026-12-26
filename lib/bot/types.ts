@@ -75,7 +75,7 @@ export type RegisterOutcomeDto =
   | { ok: true; status: "CONFIRMED" | "RESERVED"; alreadyRegistered: true }
   | {
       ok: false;
-      reason: "FULL" | "EVENT_NOT_FOUND" | "WINDOW_CLOSED";
+      reason: "FULL" | "EVENT_NOT_FOUND" | "EVENT_CANCELLED" | "WINDOW_CLOSED";
     };
 
 export type CancelOutcomeDto = {
