@@ -37,8 +37,8 @@
     "@schedule-x/calendar": "^4.9.2",
     "@schedule-x/react": "^4.1.0",
     "@schedule-x/theme-default": "^4.9.2",
-    "@sentry/nextjs": "10.72.0",
-    "dotenv": "^17.4.2",
+    "@sentry/nextjs": "11.29.0",
+    "dotenv": "^18.0.10",
     "luxon": "^3.7.2",
     "next": "16.5.3",
     "next-auth": "5.0.0-beta.31",
@@ -59,9 +59,9 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   }
 }
