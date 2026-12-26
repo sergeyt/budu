@@ -26,6 +26,7 @@ export default function RegisterPanel({
   place: Place;
 }) {
   const t = useTranslations("register");
+  const tp = useTranslations("participants");
   const locale = useLocale();
   const reg = useEventRegistration(event, user.id);
   const isSuperAdmin = user.role === UserRole.SUPERADMIN;
@@ -44,7 +45,12 @@ export default function RegisterPanel({
   }
 
   const trigger = (
-    <HStack cursor="pointer">
+    <HStack
+      as="button"
+      cursor="pointer"
+      aria-label={`${tp("participants_label")}: ${reg.confirmedCount}`}
+      data-testid="participants-open"
+    >
       <Badge colorPalette={reg.confirmedFull ? "red" : "green"} px={1}>
         {reg.confirmedCount}
         {reg.reservedCount > 0 && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -12,6 +12,7 @@ import {
   IconButton,
   Portal,
   Separator,
+  Spinner,
 } from "@chakra-ui/react";
 import { FiInfo } from "react-icons/fi";
 import { FaMapMarkerAlt as LocationIcon } from "react-icons/fa";
@@ -28,6 +29,7 @@ export default function PlacePicker({ places, currentId }: Props) {
   const router = useRouter();
   const params = useSearchParams();
   const t = useTranslations("place_picker");
+  const [pending, startTransition] = useTransition();
   const [showInfo, setShowInfo] = useState(false);
 
   const collection = useMemo(
@@ -51,7 +53,7 @@ export default function PlacePicker({ places, currentId }: Props) {
         onValueChange={(e) => {
           const p = new URLSearchParams(params);
           p.set("place", e.value[0]);
-          router.push(`/?${p.toString()}`);
+          startTransition(() => router.push(`/?${p.toString()}`));
         }}
       >
         <Select.HiddenSelect />
@@ -59,11 +61,12 @@ export default function PlacePicker({ places, currentId }: Props) {
           <Select.Label>
             <Text>{t("label")}:&nbsp;</Text>
           </Select.Label>
-          <Select.Control w="full">
+          <Select.Control w="full" aria-busy={pending}>
             <Select.Trigger>
               <Select.ValueText placeholder={t("select")} />
             </Select.Trigger>
             <Select.IndicatorGroup>
+              {pending && <Spinner size="xs" />}
               <Select.Indicator />
             </Select.IndicatorGroup>
           </Select.Control>

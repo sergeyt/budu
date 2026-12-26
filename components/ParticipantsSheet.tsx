@@ -5,6 +5,7 @@ import { Drawer, CloseButton, Separator } from "@chakra-ui/react";
 import { api } from "@/lib/api";
 import type { Registration, WorldEvent } from "@/types/model";
 import { useTranslations } from "next-intl";
+import { Loading, toast } from "@/ui/index";
 import ParticipantLists from "./ParticipantLists";
 
 export default function ParticipantsSheet({
@@ -20,17 +21,25 @@ export default function ParticipantsSheet({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [localRegs, setLocalRegs] = useState(event.regs || []);
+  const [loading, setLoading] = useState(false);
   const t = useTranslations("participants");
   const regs = controlledRegs ?? localRegs;
 
   const show = async () => {
-    const next = await api.events.participants(event.id);
-    if (onRegsChange) {
-      onRegsChange(next);
-    } else {
-      setLocalRegs(next);
-    }
     setIsOpen(true);
+    setLoading(true);
+    try {
+      const next = await api.events.participants(event.id);
+      if (onRegsChange) {
+        onRegsChange(next);
+      } else {
+        setLocalRegs(next);
+      }
+    } catch {
+      toast.error({ title: t("load_failed") });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -58,7 +67,7 @@ export default function ParticipantsSheet({
             </Drawer.Title>
           </Drawer.Header>
           <Drawer.Body>
-            <ParticipantLists participants={regs} />
+            {loading ? <Loading /> : <ParticipantLists participants={regs} />}
             <Separator display="none" />
           </Drawer.Body>
         </Drawer.Content>

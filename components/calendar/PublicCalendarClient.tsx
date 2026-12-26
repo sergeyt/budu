@@ -30,7 +30,7 @@ export default function PublicCalendarClient({
     searchParams.get("event"),
   );
   const [detail, setDetail] = useState<EventDetailData | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(!!selectedId);
   const [rangeError, setRangeError] = useState<string | null>(null);
 
   const loadRange = useCallback(

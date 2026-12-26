@@ -45,3 +45,41 @@ test("the calendar shows events on opening and after moving between months", asy
   await event.first().click();
   await expect(page.getByTestId("event-drawer")).toBeVisible();
 });
+
+test("a loader shows while events and event details are fetched", async ({
+  page,
+  seed,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/calendar/events**", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/places/${seed.place.id}/calendar?event=${seed.event.id}`);
+  const drawer = page.getByTestId("event-drawer");
+  await expect(drawer.getByTestId("loading")).toBeVisible();
+  await expect(page.locator(".sx-calendar-wrap")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+
+  release();
+  await expect(drawer.getByTestId("sign-in-to-register")).toBeVisible();
+  await expect(page.getByTestId("loading")).toHaveCount(0);
+});
+
+test("the drawer says so when an event can't be loaded", async ({
+  page,
+  seed,
+}) => {
+  await page.route(`**/calendar/events/${seed.event.id}`, (route) =>
+    route.abort(),
+  );
+  await page.goto(`/places/${seed.place.id}/calendar?event=${seed.event.id}`);
+  const drawer = page.getByTestId("event-drawer");
+  await expect(drawer.getByRole("alert")).toBeVisible();
+  await expect(drawer.getByTestId("loading")).toHaveCount(0);
+});

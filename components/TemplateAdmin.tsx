@@ -14,6 +14,7 @@ import {
   Card,
   Heading,
   Input,
+  Loading,
   Text,
   Textarea,
   toast,
@@ -715,7 +716,7 @@ function TemplateRow({
 
 function TemplateChannels({ templateId }: { templateId: string }) {
   const t = useTranslations("templates");
-  const [channels, setChannels] = useState<TemplateChannel[]>([]);
+  const [channels, setChannels] = useState<TemplateChannel[] | null>(null);
   const [target, setTarget] = useState("");
   const [label, setLabel] = useState("");
   const [pending, startTransition] = useTransition();
@@ -727,6 +728,7 @@ function TemplateChannels({ templateId }: { templateId: string }) {
           const rows = await api.templates.channels.list(templateId);
           setChannels(rows);
         } catch (e) {
+          setChannels((prev) => prev ?? []);
           toast.error({
             title: t("channels_failed"),
             description: errorText(e),
@@ -783,7 +785,9 @@ function TemplateChannels({ templateId }: { templateId: string }) {
       <Text fontSize="xs" muted>
         {t("channels")}
       </Text>
-      {channels.length === 0 ? (
+      {channels === null ? (
+        <Loading p={1} />
+      ) : channels.length === 0 ? (
         <Text fontSize="xs" muted>
           {t("channels_empty")}
         </Text>

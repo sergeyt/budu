@@ -6,7 +6,7 @@ import "@schedule-x/theme-default/dist/index.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { Box } from "@chakra-ui/react";
-import { useColorMode } from "@/ui/index";
+import { Loading, useColorMode } from "@/ui/index";
 import { ScheduleXCalendar, useNextCalendarApp } from "@schedule-x/react";
 import {
   createViewDay,
@@ -46,7 +46,7 @@ export default function PlaceCalendar({
 }: {
   timezone: string;
   events: CalendarEventItem[];
-  onRangeChange?: (from: Date, to: Date) => void;
+  onRangeChange?: (from: Date, to: Date) => Promise<void>;
   onEventClick?: (eventId: string) => void;
 }) {
   // en-GB rather than en-US: 24-hour clock, week starts on Monday.
@@ -73,14 +73,25 @@ export default function PlaceCalendar({
     [events, timezone],
   );
 
-  const reportRange = (range: {
+  const [loading, setLoading] = useState(false);
+  const lastRequest = useRef(0);
+  const reportRange = async (range: {
     start: Temporal.ZonedDateTime;
     end: Temporal.ZonedDateTime;
-  }) =>
-    onRangeChangeRef.current?.(
-      new Date(range.start.epochMilliseconds),
-      new Date(range.end.epochMilliseconds),
-    );
+  }) => {
+    const request = ++lastRequest.current;
+    setLoading(true);
+    try {
+      await onRangeChangeRef.current?.(
+        new Date(range.start.epochMilliseconds),
+        new Date(range.end.epochMilliseconds),
+      );
+    } finally {
+      if (request === lastRequest.current) {
+        setLoading(false);
+      }
+    }
+  };
 
   const calendar = useNextCalendarApp({
     views: [
@@ -130,7 +141,7 @@ export default function PlaceCalendar({
       beforeRender($app) {
         const range = $app.calendarState.range.value;
         if (range) {
-          reportRange(range);
+          void reportRange(range);
         }
       },
       onRangeUpdate: reportRange,
@@ -158,18 +169,7 @@ export default function PlaceCalendar({
   }, [calendar, colorMode]);
 
   if (!ready || !calendar) {
-    return (
-      <Box
-        w="100%"
-        h="calc(100dvh - 4rem)"
-        minH="480px"
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-      >
-        …
-      </Box>
-    );
+    return <Loading w="100%" h="calc(100dvh - 4rem)" minH="480px" />;
   }
 
   return (
@@ -178,6 +178,8 @@ export default function PlaceCalendar({
       h="calc(100dvh - 4rem)"
       minH="480px"
       className="sx-calendar-wrap"
+      position="relative"
+      aria-busy={loading}
       css={{
         "& .sx-react-calendar-wrapper": {
           width: "100%",
@@ -187,6 +189,10 @@ export default function PlaceCalendar({
       }}
     >
       <ScheduleXCalendar calendarApp={calendar} />
+      {loading && (
+        // Lets clicks through, so moving on to another month isn't blocked.
+        <Loading position="absolute" inset={0} pointerEvents="none" />
+      )}
     </Box>
   );
 }

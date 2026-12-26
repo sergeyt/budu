@@ -1,4 +1,7 @@
 {
+  "common": {
+    "loading": "Loading…"
+  },
   "home": {
     "title": "I'LL BE"
   },
@@ -84,6 +87,7 @@
   },
 
   "participants": {
+    "load_failed": "Could not load the participants.",
     "participants_label": "Participants",
     "confirmed_label": "Confirmed",
     "reserved_label": "Waitlist",
@@ -110,7 +114,7 @@
     "expired_title": "Not found",
     "expired": "This place calendar could not be opened.",
     "load_failed": "Could not load events.",
-    "loading": "Loading…",
+    "event_load_failed": "Could not load the event. Close this and try again.",
     "event": "Event",
     "participants": "Participants",
     "edit": "Edit",

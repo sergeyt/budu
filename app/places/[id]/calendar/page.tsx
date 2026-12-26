@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { Box, Text } from "@chakra-ui/react";
 import { prisma } from "@/lib/prisma";
 import PublicCalendarClient from "@/components/calendar/PublicCalendarClient";
+import { Loading } from "@/ui/index";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +23,7 @@ export default async function PublicPlaceCalendarPage({
   }
 
   return (
-    <Suspense
-      fallback={
-        <Box p={6}>
-          <Text>…</Text>
-        </Box>
-      }
-    >
+    <Suspense fallback={<Loading minH="50dvh" />}>
       <PublicCalendarClient placeId={place.id} initialPlace={place} />
     </Suspense>
   );

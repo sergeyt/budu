@@ -4,7 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
 import { Box, Drawer, CloseButton, HStack, VStack } from "@chakra-ui/react";
-import { Button, Heading, Input, Text, Textarea, toast } from "@/ui/index";
+import {
+  Button,
+  Heading,
+  Input,
+  Loading,
+  Text,
+  Textarea,
+  toast,
+} from "@/ui/index";
 import { formatEventDate } from "@/lib/format";
 import { api } from "@/lib/api";
 import type { EventStatus, Registration, WorldEvent } from "@/types/model";
@@ -186,13 +194,13 @@ export default function EventDetailDrawer({
             <CloseButton size="sm" />
           </Drawer.CloseTrigger>
           <Drawer.Header>
-            <Drawer.Title>
-              {loading ? "…" : (event?.title ?? t("event"))}
-            </Drawer.Title>
+            <Drawer.Title>{event?.title ?? t("event")}</Drawer.Title>
           </Drawer.Header>
           <Drawer.Body>
-            {loading || !event ? (
-              <Text>{t("loading")}</Text>
+            {loading || !open ? (
+              <Loading />
+            ) : !event ? (
+              <Text role="alert">{t("event_load_failed")}</Text>
             ) : (
               <VStack align="stretch" gap={4}>
                 <Text muted>{when}</Text>

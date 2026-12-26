@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { NextIntlClientProvider, useLocale, useTranslations } from "next-intl";
-import { Box, Spinner, VStack } from "@chakra-ui/react";
+import { Box, VStack } from "@chakra-ui/react";
 import { ApiError } from "@budu/api-client";
-import { Heading, Text } from "@/ui/index";
+import { Heading, Loading, Text } from "@/ui/index";
 import ParticipantLists from "@/components/ParticipantLists";
 import RegistrationCta from "@/components/RegistrationCta";
 import { createTgEventsApi, type TgEventState } from "@/lib/api";
@@ -51,20 +51,13 @@ export default function TgEventPage({
   }, []);
 
   if (!locale) {
+    // Labelled in the server's language until Telegram's is known.
     return <Loading />;
   }
   return (
     <NextIntlClientProvider locale={locale} messages={messages[locale]}>
       <TgEvent eventId={eventId} />
     </NextIntlClientProvider>
-  );
-}
-
-function Loading() {
-  return (
-    <Box p={8} textAlign="center">
-      <Spinner />
-    </Box>
   );
 }
 

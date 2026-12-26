@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Box, HStack } from "@chakra-ui/react";
-import { Heading, Link, Text } from "@/ui/index";
+import { Heading, Link, Text, toast } from "@/ui/index";
 import PlaceCalendar, {
   type CalendarEventItem,
 } from "@/components/calendar/PlaceCalendar";
@@ -29,27 +29,31 @@ export default function AdminCalendarClient({
     searchParams.get("event"),
   );
   const [detail, setDetail] = useState<EventDetailData | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(!!selectedId);
 
   const loadRange = useCallback(
     async (from: Date, to: Date) => {
-      const list = await api.places.events(placeId, {
-        from: from.toISOString(),
-        to: to.toISOString(),
-      });
-      setEvents(
-        list.map((e) => ({
-          id: e.id,
-          title: e.title,
-          description: e.description,
-          startAt:
-            typeof e.startAt === "string" ? e.startAt : String(e.startAt),
-          durationMinutes: e.durationMinutes,
-          status: (e as { status?: string }).status,
-        })),
-      );
+      try {
+        const list = await api.places.events(placeId, {
+          from: from.toISOString(),
+          to: to.toISOString(),
+        });
+        setEvents(
+          list.map((e) => ({
+            id: e.id,
+            title: e.title,
+            description: e.description,
+            startAt:
+              typeof e.startAt === "string" ? e.startAt : String(e.startAt),
+            durationMinutes: e.durationMinutes,
+            status: (e as { status?: string }).status,
+          })),
+        );
+      } catch {
+        toast.error({ title: t("load_failed") });
+      }
     },
-    [placeId],
+    [placeId, t],
   );
 
   const loadDetail = useCallback(async (eventId: string) => {
@@ -91,9 +95,7 @@ export default function AdminCalendarClient({
       <PlaceCalendar
         timezone={timezone}
         events={events}
-        onRangeChange={(from, to) => {
-          void loadRange(from, to);
-        }}
+        onRangeChange={loadRange}
         onEventClick={setSelectedId}
       />
       <EventDetailDrawer
