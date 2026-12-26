@@ -10,6 +10,7 @@ const e2eEnv = {
   AUTH_TRUST_HOST: "true",
   AUTH_PASSWORD_LOGIN: "1",
   NEXT_PUBLIC_PASSWORD_LOGIN: "1",
+  TELEGRAM_BOT_TOKEN: "123:e2e",
 };
 
 export default defineConfig({

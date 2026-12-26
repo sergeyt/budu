@@ -24,6 +24,7 @@
       "@/ui/*": ["./ui/*"],
       "@/components/*": ["./components/*"],
       "@/lib/*": ["./lib/*"],
+      "@/messages/*": ["./messages/*"],
       "@/prisma/*": ["./prisma/*"],
       "@/theme/*": ["./theme/*"],
       "@/types/*": ["./types/*"]

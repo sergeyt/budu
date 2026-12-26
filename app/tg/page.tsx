@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import TgEventPage from "@/components/TgEventPage";
+import { tgMessages } from "@/lib/tgMessages";
 
 type SearchParams = { tgWebAppStartParam?: string | string[] };
 
@@ -16,5 +17,5 @@ export default async function Page({
   if (typeof eventId !== "string" || !/^[\w-]+$/.test(eventId)) {
     redirect("/");
   }
-  return <TgEventPage eventId={eventId} />;
+  return <TgEventPage eventId={eventId} messages={tgMessages} />;
 }

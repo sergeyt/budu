@@ -9,7 +9,12 @@ type SendMessageOptions = {
   disableWebPagePreview?: boolean;
   replyToMessageId?: number;
   inlineKeyboard?: Array<
-    Array<{ text: string; url?: string; callback_data?: string }>
+    Array<{
+      text: string;
+      url?: string;
+      callback_data?: string;
+      web_app?: { url: string };
+    }>
   >;
 };
 

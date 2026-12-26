@@ -9,6 +9,7 @@ import type {
   UpdateEventTemplate,
   UpdatePlace,
 } from "@/lib/validation";
+import type { EventDto, ParticipantDto } from "@/lib/bot/types";
 import type { Registration, RegistrationStatus } from "@/types/model";
 
 /** Browser client — session cookies, no Bearer token. */
@@ -34,6 +35,28 @@ export const api = {
     unregister: (id: string): Promise<UnregisterResponse> =>
       webApi.events.unregister(id) as Promise<UnregisterResponse>,
   },
+};
+
+/** Mini App client — identified by Telegram's signed initData. */
+export function createTgEventsApi(initData: string) {
+  const tg = new ApiClient({
+    auth: { kind: "headers", headers: { "x-telegram-init-data": initData } },
+  });
+  const path = (id: string) => `/api/tg/events/${encodeURIComponent(id)}`;
+  return {
+    get: (id: string) => tg.fetch<TgEventState>(path(id)),
+    register: (id: string) =>
+      tg.fetch<TgEventState>(`${path(id)}/register`, { method: "POST" }),
+    unregister: (id: string) =>
+      tg.fetch<TgEventState>(`${path(id)}/register`, { method: "DELETE" }),
+  };
+}
+
+export type TgEventState = {
+  event: EventDto;
+  participants: ParticipantDto[];
+  userId: string | null;
+  myStatus: ParticipantDto["status"] | null;
 };
 
 export type CreateEventBody = z.infer<typeof CreateEvent>;

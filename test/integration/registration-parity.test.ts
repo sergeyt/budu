@@ -25,11 +25,16 @@ import {
   POST as botPOST,
 } from "@/app/api/internal/bot/events/[id]/register/route";
 import {
+  DELETE as miniDELETE,
+  POST as miniPOST,
+} from "@/app/api/tg/events/[id]/register/route";
+import {
   findNextEventForPlace,
   listEventsDueForAnnouncement,
 } from "@/lib/bot/events";
 import { withUser } from "./helpers/auth";
 import { prisma } from "../helpers/db";
+import { signInitData } from "../helpers/initData";
 import { makeEvent, makeUser, makeUsers } from "../helpers/factories";
 
 const BOT_TOKEN = "integration-bot-token";
@@ -44,7 +49,33 @@ function botReq(method: string, userId: string) {
   });
 }
 
+const TG_TOKEN = "123:integration";
+let nextTelegramId = 7_100_000_000;
+
+async function miniReq(method: string, userId: string) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  const id = Number(user.telegramUserId ?? nextTelegramId++);
+  if (!user.telegramUserId) {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { telegramUserId: BigInt(id) },
+    });
+  }
+  return new NextRequest(url, {
+    method,
+    headers: {
+      "x-telegram-init-data": signInitData(TG_TOKEN, { id, first_name: "P" }),
+    },
+  });
+}
+
 const surfaces = {
+  "mini app": {
+    register: async (eventId: string, userId: string) =>
+      miniPOST(await miniReq("POST", userId), ctx(eventId)),
+    cancel: async (eventId: string, userId: string) =>
+      miniDELETE(await miniReq("DELETE", userId), ctx(eventId)),
+  },
   web: {
     register: (eventId: string, userId: string) =>
       withUser(userId, () =>
@@ -78,51 +109,73 @@ const makeCancelledEvent = () =>
 
 beforeEach(() => {
   vi.stubEnv("BOT_INTERNAL_TOKEN", BOT_TOKEN);
+  vi.stubEnv("TELEGRAM_BOT_TOKEN", TG_TOKEN);
+  vi.stubGlobal("fetch", async () => Response.json({ ok: true, result: {} }));
 });
 
-describe.each(["web", "bot"] as const)("registration via %s", (name) => {
-  const { register, cancel } = surfaces[name];
+describe.each(["web", "bot", "mini app"] as const)(
+  "registration via %s",
+  (name) => {
+    const { register, cancel } = surfaces[name];
 
-  it("refuses a cancelled event", async () => {
-    const event = await makeCancelledEvent();
-    const user = await makeUser();
+    it("refuses a cancelled event", async () => {
+      const event = await makeCancelledEvent();
+      const user = await makeUser();
 
-    const body = await (await register(event.id, user.id)).json();
+      const body = await (await register(event.id, user.id)).json();
 
-    expect(body.code ?? body.reason).toBe("EVENT_CANCELLED");
-    expect(await statuses(event.id)).toEqual({});
-  });
-
-  it("refuses an event whose window has not opened", async () => {
-    const event = await makeEvent({
-      startAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      expect(body.code ?? body.reason).toBe("EVENT_CANCELLED");
+      expect(await statuses(event.id)).toEqual({});
     });
-    const user = await makeUser();
 
-    await register(event.id, user.id);
+    it("refuses an event whose window has not opened", async () => {
+      const event = await makeEvent({
+        startAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      });
+      const user = await makeUser();
 
-    expect(await statuses(event.id)).toEqual({});
-  });
+      await register(event.id, user.id);
 
-  it("waitlists, keeps status on a repeat, and promotes in order", async () => {
+      expect(await statuses(event.id)).toEqual({});
+    });
+
+    it("waitlists, keeps status on a repeat, and promotes in order", async () => {
+      const event = await makeEvent({ capacity: 1, reserveCapacity: 2 });
+      const [a, b, c] = await makeUsers(3);
+      for (const u of [a, b, c, b]) {
+        await register(event.id, u.id);
+      }
+      expect(await statuses(event.id)).toEqual({
+        [a.id]: "CONFIRMED",
+        [b.id]: "RESERVED",
+        [c.id]: "RESERVED",
+      });
+
+      await cancel(event.id, a.id);
+      await cancel(event.id, a.id);
+
+      expect(await statuses(event.id)).toEqual({
+        [b.id]: "CONFIRMED",
+        [c.id]: "RESERVED",
+      });
+    });
+  },
+);
+
+describe("no promotion once nobody can play", () => {
+  it.each([
+    ["cancelled", { status: "CANCELLED" as const }],
+    ["already started", { startAt: new Date(Date.now() - 60_000) }],
+  ])("when the event is %s", async (_name, data) => {
     const event = await makeEvent({ capacity: 1, reserveCapacity: 2 });
-    const [a, b, c] = await makeUsers(3);
-    for (const u of [a, b, c, b]) {
-      await register(event.id, u.id);
-    }
-    expect(await statuses(event.id)).toEqual({
-      [a.id]: "CONFIRMED",
-      [b.id]: "RESERVED",
-      [c.id]: "RESERVED",
-    });
+    const [a, b] = await makeUsers(2);
+    await surfaces.bot.register(event.id, a.id);
+    await surfaces.bot.register(event.id, b.id);
+    await prisma.event.update({ where: { id: event.id }, data });
 
-    await cancel(event.id, a.id);
-    await cancel(event.id, a.id);
+    await surfaces.bot.cancel(event.id, a.id);
 
-    expect(await statuses(event.id)).toEqual({
-      [b.id]: "CONFIRMED",
-      [c.id]: "RESERVED",
-    });
+    expect(await statuses(event.id)).toEqual({ [b.id]: "RESERVED" });
   });
 });
 

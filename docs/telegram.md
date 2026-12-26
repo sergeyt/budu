@@ -68,8 +68,10 @@ The bot must be a channel admin with **Post Messages** and **Edit Messages**.
 
 ## Mini App
 
-- Page: `/tg/events/[id]`
-- API: `GET /api/tg/events/[id]` with header `X-Telegram-Init-Data`
+- Page: `/tg/events/[id]` — event, participants, sign-up and cancel (ru/en,
+  from the player's Telegram language)
+- API, with header `X-Telegram-Init-Data`: `GET /api/tg/events/[id]`,
+  `POST` and `DELETE /api/tg/events/[id]/register`
 - Validation: [`lib/telegramInitData.ts`](../lib/telegramInitData.ts)
 
 Telegram allows direct Mini App buttons only in private chats. To open the
@@ -88,7 +90,9 @@ edits the message the bot already posted. Rendering is shared with the bot
 ([`packages/api-client/src/announcement.ts`](../packages/api-client/src/announcement.ts)),
 and the bot stores each message's buttons in `Event.announcements` so the web
 app can keep them. Other channels (MAX) get a new message per sign-up change.
-Work runs after the response and never fails the user's request.
+A player promoted from the waitlist also gets a private message
+([`lib/notifications/promotion.ts`](../lib/notifications/promotion.ts)) if they
+have started the bot. Work runs after the response and never fails the user's request.
 
 Legacy [`app/api/webhook/telegram`](../app/api/webhook/telegram/route.ts) may
 still exist for link/unlink during migration; the Deno bot is the primary

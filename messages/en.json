@@ -122,6 +122,18 @@
     "cancelled_banner": "This event is cancelled"
   },
 
+  "mini_app": {
+    "open_in_telegram": "Open this page from Telegram.",
+    "load_failed": "Couldn't load the event. Check your connection and open it again.",
+    "unconfirmed": "We couldn't confirm the change. Check your status below and try again.",
+    "session_expired": "Your session has expired. Close this window and open it again from the chat.",
+    "not_found": "Event not found.",
+    "cancelled": "This event has been cancelled.",
+    "window_closed": "Registration is closed right now.",
+    "full": "All places, including the waitlist, are taken.",
+    "confirm_cancel": "Cancel your registration?",
+    "places": "Places taken: {taken} of {capacity}"
+  },
   "notifications": {
     "event": "📍 {place}, {event} 🗓 {when}:",
     "participants_header": "Participants:",
@@ -132,6 +144,8 @@
     "waitlisted": "⏳ {actor} joined the waitlist",
     "unregistered": "❎ {actor} unregistered",
     "promoted": "⬆️ {actor} was promoted from waitlist to confirmed",
+    "promoted_dm": "🎉 A place opened up and you're in!\n📍 {place}, {event}\n🗓 {when}\n\nCan't make it? Please cancel so the next person gets the place.",
+    "promoted_dm_button": "Open event",
     "cancelled_header": "❌ Cancelled: 📍 {place}, {event} 🗓 {when}",
     "cancelled_reason": "Reason: {reason}"
   }

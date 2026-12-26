@@ -113,7 +113,11 @@ export async function cancelRegistration(
     }
 
     const event = await tx.event.findUnique({ where: { id: eventId } });
-    if (!event) {
+    if (
+      !event ||
+      event.status === "CANCELLED" ||
+      event.startAt.getTime() <= Date.now()
+    ) {
       return { unregistered: true, promotedUserId: null };
     }
 
