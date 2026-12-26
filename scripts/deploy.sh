@@ -78,5 +78,5 @@ echo "==> $HOST:$REMOTE_DIR  git pull + docker compose"
 
 if [[ "$FOLLOW_LOGS" -eq 1 ]]; then
   echo "==> following logs (Ctrl-C to detach; container keeps running)"
-  "${SSH[@]}" -t "$HOST" "cd $(printf '%q' "$REMOTE_DIR") && docker compose -f deploy/compose.yml logs -f budu-bot"
+  "${SSH[@]}" -t "$HOST" "cd $(printf '%q' "$REMOTE_DIR") && docker compose -f deploy/compose.yml logs -f bot"
 fi

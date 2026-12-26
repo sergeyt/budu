@@ -79,7 +79,7 @@ services:
       retries: 20
     logging: *logging
 
-  budu-bot:
+  bot:
     build:
       context: ..
       dockerfile: bot/Dockerfile

@@ -38,13 +38,13 @@ if [[ "$PULL" -eq 1 ]]; then
   git pull --ff-only
 fi
 
-echo "==> ${COMPOSE[*]} up -d --build"
-"${COMPOSE[@]}" up -d --build
+echo "==> ${COMPOSE[*]} up -d --build --remove-orphans"
+"${COMPOSE[@]}" up -d --build --remove-orphans
 
 echo "==> status"
 "${COMPOSE[@]}" ps
 echo
 echo "==> recent logs"
-"${COMPOSE[@]}" logs --tail=50 budu-bot
+"${COMPOSE[@]}" logs --tail=50 bot
 echo
-echo "Done. Follow logs with: ${COMPOSE[*]} logs -f budu-bot"
+echo "Done. Follow logs with: ${COMPOSE[*]} logs -f bot"

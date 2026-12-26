@@ -8,7 +8,7 @@
 #   ./dev.sh status
 #   ./dev.sh logs [service]
 #
-# Services: caddy, web, db, budu-bot
+# Services: caddy, web, db, bot
 
 set -euo pipefail
 
@@ -27,11 +27,11 @@ fi
 
 case "$cmd" in
   up)
-    "${COMPOSE[@]}" up -d --build "$@"
+    "${COMPOSE[@]}" up -d --build --remove-orphans "$@"
     "${COMPOSE[@]}" ps
     ;;
   restart)
-    "${COMPOSE[@]}" up -d --build --force-recreate "$@"
+    "${COMPOSE[@]}" up -d --build --force-recreate --remove-orphans "$@"
     "${COMPOSE[@]}" ps
     ;;
   stop) "${COMPOSE[@]}" stop "$@" ;;

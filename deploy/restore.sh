@@ -38,8 +38,8 @@ db dropdb -U budu --if-exists budu_restore
 db createdb -U budu budu_restore
 db pg_restore -U budu -d budu_restore --no-owner --exit-on-error < "$file"
 
-"${COMPOSE[@]}" stop web budu-bot
+"${COMPOSE[@]}" stop web bot
 db dropdb -U budu --force budu
 db psql -U budu -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE budu_restore RENAME TO budu"
-"${COMPOSE[@]}" up -d --wait web budu-bot
+"${COMPOSE[@]}" up -d --wait web bot
 echo "Restored $file"
