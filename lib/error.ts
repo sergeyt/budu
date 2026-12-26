@@ -169,6 +169,14 @@ export const errors = {
       code: "INVALID_TIMEZONE",
       details: { zone },
     }),
+  placeNameTaken: () =>
+    new ConflictError("A place with this name already exists", {
+      code: "PLACE_NAME_TAKEN",
+    }),
+  timezoneLocked: () =>
+    new ConflictError("The place has upcoming events", {
+      code: "TIMEZONE_LOCKED",
+    }),
 
   // ===== Templates =====
   templateNotFound: () =>

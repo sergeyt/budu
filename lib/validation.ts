@@ -1,15 +1,21 @@
 import { z } from "zod";
 import { ChannelType } from "@/types/model";
 
+// Opened as a link from the place picker.
+const mapLink = z.url({ protocol: /^https?$/ });
+
 export const CreatePlace = z.object({
-  name: z.string().min(1),
-  location: z.string().optional().nullable(),
+  name: z.string().trim().min(1),
+  location: mapLink.optional().nullable(),
   description: z.string().optional().nullable(),
   infoUrl: z.url().optional().nullable(),
+  // Required: a silent default would shift every event of the place.
+  timezone: z.string().min(1),
 });
 
 export const UpdatePlace = z.object({
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
+  location: mapLink.optional().nullable(),
   description: z.string().optional().nullable(),
   infoUrl: z.url().optional().nullable(),
   // IANA zone (e.g. "Europe/Moscow"). Validated by the runtime via

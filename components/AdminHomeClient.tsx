@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, VStack } from "@chakra-ui/react";
+import { Box, HStack, VStack } from "@chakra-ui/react";
+import { useTranslations } from "next-intl";
 import { Card, Heading, Link, Text } from "@/ui/index";
 
 export type AdminPlaceRow = {
@@ -11,13 +12,23 @@ export type AdminPlaceRow = {
 
 export default function AdminHomeClient({
   places,
+  isSuperAdmin,
 }: {
   places: AdminPlaceRow[];
+  isSuperAdmin: boolean;
 }) {
+  const t = useTranslations("place_form");
   return (
     <Box w="full" p={4}>
       <VStack align="stretch" gap={4}>
-        <Heading size="lg">Admin</Heading>
+        <HStack justify="space-between">
+          <Heading size="lg">Admin</Heading>
+          {isSuperAdmin && (
+            <Link href="/admin/places/new" data-testid="admin-add-place">
+              {t("add")}
+            </Link>
+          )}
+        </HStack>
         {places.length === 0 ? (
           <Card.Root>
             <Card.Body>
@@ -44,6 +55,14 @@ export default function AdminHomeClient({
                   >
                     Templates
                   </Link>
+                  {isSuperAdmin && (
+                    <Link
+                      href={`/admin/places/${p.id}/edit`}
+                      data-testid="admin-edit-place"
+                    >
+                      {t("edit")}
+                    </Link>
+                  )}
                   <Text muted fontSize="xs">
                     {p.timezone}
                   </Text>

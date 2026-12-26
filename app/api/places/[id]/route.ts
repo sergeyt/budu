@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/api-auth";
 import { UpdatePlace } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
+import { hasUpcomingEvents, rejectTakenName } from "@/lib/places";
 import { isValidIanaZone } from "@/lib/templates";
 
 type Params = { id?: string };
@@ -36,9 +37,21 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
   if (parsed.data.timezone && !isValidIanaZone(parsed.data.timezone)) {
     throw errors.invalidTimezone(parsed.data.timezone);
   }
-  const place = await prisma.place.update({
+  const existing = await prisma.place.findUnique({
     where: { id: placeId },
-    data: parsed.data,
+    select: { timezone: true },
   });
-  return place;
+  if (!existing) {
+    throw errors.placeNotFound();
+  }
+  if (
+    parsed.data.timezone &&
+    parsed.data.timezone !== existing.timezone &&
+    (await hasUpcomingEvents(placeId))
+  ) {
+    throw errors.timezoneLocked();
+  }
+  return await rejectTakenName(
+    prisma.place.update({ where: { id: placeId }, data: parsed.data }),
+  );
 });

@@ -118,11 +118,10 @@ export type CreatePlaceBody = {
   location?: string | null;
   description?: string | null;
   infoUrl?: string | null;
+  timezone: string;
 };
 
-export type UpdatePlaceBody = Partial<CreatePlaceBody> & {
-  timezone?: string;
-};
+export type UpdatePlaceBody = Partial<CreatePlaceBody>;
 
 export type CreateEventBody = {
   placeId: string;
