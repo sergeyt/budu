@@ -81,3 +81,30 @@ test("testadmin can add places from the calendar drawer", async ({
     })
     .toBe(24);
 });
+
+test("saving a new title keeps places changed by another admin", async ({
+  page,
+  seed,
+}) => {
+  await loginAs(page, "testadmin");
+  await page.goto(
+    `/admin/places/${seed.place.id}/calendar?event=${seed.event.id}`,
+  );
+  await page.getByRole("button", { name: "Изменить" }).click();
+  await expect(page.getByLabel("Количество мест")).toBeVisible();
+  await prisma.event.update({
+    where: { id: seed.event.id },
+    data: { capacity: 30 },
+  });
+
+  await page.getByPlaceholder("Название").fill("Renamed event");
+  await page.getByRole("button", { name: "Сохранить" }).click();
+  await expect
+    .poll(() =>
+      prisma.event.findUnique({
+        where: { id: seed.event.id },
+        select: { title: true, capacity: true },
+      }),
+    )
+    .toEqual({ title: "Renamed event", capacity: 30 });
+});

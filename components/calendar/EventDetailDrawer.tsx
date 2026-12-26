@@ -118,12 +118,16 @@ export default function EventDetailDrawer({
     if (!event) {
       return;
     }
+    const newCapacity = capacity === "" ? null : Number(capacity);
     setSaving(true);
     try {
       await api.events.update(event.id, {
         title,
         description: description || null,
-        capacity: capacity === "" ? null : Number(capacity),
+        // Sent only when edited, so a title edit can't undo another admin's change.
+        ...(newCapacity !== (event.capacity ?? null) && {
+          capacity: newCapacity,
+        }),
       });
       toast.success({ title: t("saved") });
       setEditing(false);
