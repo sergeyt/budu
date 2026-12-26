@@ -68,6 +68,10 @@ For multi-step tasks, state a brief plan:
 Strong success criteria let you loop independently. Weak criteria ("make it
 work") require constant clarification.
 
+When you finish, report what changed, which checks you ran and their outcome,
+and which you skipped. Report failures that existed before your change
+separately from new ones.
+
 ---
 
 ## 5. Project Overview
@@ -87,6 +91,11 @@ The Telegram bot talks to the Next app over
 `lib/bot/*` on the Next side; the bot is a thin HTTP client + Telegram UI.
 
 See `README.md`, `bot/README.md`, and `TODO.md` for milestones and env vars.
+
+Plans live in the git-ignored `private/` folder. If it exists, read
+`private/LAUNCH_PLAN.md` for current priorities and tie work to one of its
+items. This repo is public: never copy pricing, partner, club, or unfixed
+security details from `private/` into tracked files, commits, or PRs.
 
 ## 6. Code Style (Next.js app)
 
@@ -111,6 +120,8 @@ See `README.md`, `bot/README.md`, and `TODO.md` for milestones and env vars.
   `lib/tg-api-auth.ts`.
 - **Typed client:** browser mutations go through `lib/api.ts`, not raw
   `fetch` in components.
+- **Strings:** user-facing text goes through `messages/` (web) and
+  `bot/messages/` (bot); keep keys matching across locales.
 - **Comments:** only for non-obvious business logic; code should read clearly
   on its own.
 
@@ -120,6 +131,24 @@ See `README.md`, `bot/README.md`, and `TODO.md` for milestones and env vars.
 
 - FSM in `lib/registration.ts`; Postgres advisory lock per event in
   `lib/locks.ts`. Keep these invariants intact when touching sign-up flow.
+- `(userId, eventId)` is unique. Waitlist promotion follows sign-up order and
+  happens once per freed place.
+- Web, bot, and Mini App must apply the same rules (capacity, window, event
+  status) and show the same result. A repeated tap returns the current status;
+  cancelling is always a separate, explicit action.
+
+**Identity & access**
+
+- Take the acting user from the web session, verified `initData`, or the
+  internal bot API. Never trust a user id sent by a browser.
+- `User.telegramUserId` identifies a Telegram player on every surface.
+  Usernames and display names are for presentation only. Resolve conflicts
+  through the account-linking flow, keeping registrations and permissions.
+- Check admin rights on the server against the resource's own venue. Test both
+  an allowed request and a denied one from another venue's admin.
+- Select only the user fields a response needs. Never return whole `User`
+  rows, and keep tokens and personal data out of logs.
+- Password login is for local and test environments only.
 
 **Time & templates**
 
@@ -130,7 +159,9 @@ See `README.md`, `bot/README.md`, and `TODO.md` for milestones and env vars.
 **Notifications**
 
 - Channel resolution: event → template → place (`lib/notifications/effectiveChannels.ts`).
-- Outbound sends are fire-and-forget; never block the user request on them.
+- Send only after the transaction commits. Outbound sends are fire-and-forget;
+  never block the user request on them, and a failed send never undoes a
+  registration.
 
 **Errors**
 
@@ -141,6 +172,8 @@ See `README.md`, `bot/README.md`, and `TODO.md` for milestones and env vars.
 
 - Edit `prisma/schema.prisma`, add a migration, update seed/fixtures if
   needed. Never hand-edit applied migration SQL unless you know why.
+- Test the migration on a clean database and as an upgrade from the previous
+  schema. Note the deploy and recovery steps when you hand off.
 
 ## 8. Telegram Bot (`bot/`)
 
@@ -170,14 +203,17 @@ Run what your change touches:
 
 | Change | Command |
 | --- | --- |
-| Next app logic / UI | `pnpm test` |
-| API routes (concurrency) | `pnpm test:integration:local` |
+| Next app logic / UI | `pnpm exec tsc --noEmit && pnpm test` |
+| API routes, permissions, concurrency | `pnpm test:integration:local` |
+| Web flows (sign-in, calendar, registration, admin) | `pnpm test:e2e:local` |
 | Lint / format | `pnpm lint` |
-| Bot | `cd bot && deno task check && deno task test` |
-| Schema | `pnpm db:migrate` (dev DB) |
+| Bot | `cd bot && deno task check && deno task test && deno lint && deno fmt --check src/ tests/` |
+| Telegram flows | Manual run in a test chat, following `docs/bot-test-plan.md` |
+| Schema | `pnpm exec prisma validate`, then `pnpm db:migrate` (dev DB) |
 
 Unit tests (`pnpm test`) need no database. Integration tests spin up Postgres
-17 via Docker (`scripts/test-integration.sh`).
+17 via Docker (`scripts/test-integration.sh`). E2E also needs Docker, plus
+`pnpm exec playwright install chromium` once.
 
 Only add tests when they cover real behavior the user cares about — not
 trivial assertions.
@@ -185,7 +221,10 @@ trivial assertions.
 ## 10. Git & Files
 
 - When renaming tracked files, use `git mv` to preserve history.
-- Don't commit, push, or open PRs unless the user asks.
+- Don't commit, push, open PRs, deploy, or contact clubs and partners unless
+  the user asks.
+- Use a separate database, bot token, and test chat for trial migrations and
+  announcements, never production ones.
 - Don't commit secrets (`.env`, tokens). Warn if asked to commit them.
 
 ---

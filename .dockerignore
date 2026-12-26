@@ -20,6 +20,7 @@ playwright/.cache
 !**/.env.example
 
 # Specs and docs are not needed in either image
+private
 e2e
 test
 docs
