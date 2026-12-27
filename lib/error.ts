@@ -142,6 +142,11 @@ export const errors = {
       code: "EVENT_TIME_TAKEN",
     }),
 
+  eventTimeBooked: () =>
+    new ConflictError("People have booked the place at that time", {
+      code: "EVENT_TIME_BOOKED",
+    }),
+
   // ===== Events =====
   eventNotFound: () =>
     new NotFoundError("Event not found", { code: "EVENT_NOT_FOUND" }),
@@ -220,6 +225,10 @@ export const errors = {
   invalidBookingRange: () =>
     new BadRequestError("The end must be after the start and in the future", {
       code: "INVALID_BOOKING_RANGE",
+    }),
+  eventAtThatTime: () =>
+    new ConflictError("An event uses the place at that time", {
+      code: "EVENT_AT_THAT_TIME",
     }),
   /** Staff only: `bookings` carries player names. */
   bookingConflict: (bookings: unknown[]) =>

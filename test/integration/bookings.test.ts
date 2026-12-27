@@ -16,6 +16,9 @@ vi.mock("@/lib/locale", async () => {
 
 import { DELETE as cancelOwn } from "@/app/api/bookings/[id]/route";
 import { POST as book } from "@/app/api/bookings/route";
+import { POST as cancelEvent } from "@/app/api/events/[id]/cancel/route";
+import { PATCH as editEvent } from "@/app/api/events/[id]/route";
+import { POST as createEvent } from "@/app/api/events/route";
 import { GET as mine } from "@/app/api/me/bookings/route";
 import {
   GET as settings,
@@ -31,9 +34,10 @@ import { PATCH as setPlace } from "@/app/api/places/[id]/route";
 import { GET as slots } from "@/app/api/places/[id]/slots/route";
 import { PATCH as setResource } from "@/app/api/resources/[id]/route";
 import { bookSlot } from "@/lib/bookings";
+import { materializeUpcoming } from "@/lib/bot/materialize";
 import { flushAfter } from "./helpers/after";
 import { prisma } from "../helpers/db";
-import { makePlaceAdmin, makeUser } from "../helpers/factories";
+import { makeEvent, makePlaceAdmin, makeUser } from "../helpers/factories";
 
 // Monday, 12:00 in Tbilisi.
 const NOW = new Date("2027-01-11T08:00:00Z");
@@ -387,6 +391,134 @@ describe("staff", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].chat_id).toBe("777");
     expect(sent[0].text).toMatch(/Club, Table 1[\s\S]*18:00[\s\S]*No light/);
+  });
+});
+
+describe("events", () => {
+  // Wednesday evenings, 18:00-21:00; events are created about a week ahead.
+  const weekly = (placeId: string) =>
+    prisma.eventTemplate.create({
+      data: {
+        place_id: placeId,
+        title: "Ladder",
+        days_of_week: [3],
+        local_time: new Date("1970-01-01T18:00:00Z"),
+        duration_minutes: 180,
+      },
+    });
+  const freeHours = async (placeId: string, day: number) => {
+    const res = await call(slots, placeId, undefined, `?date=2027-01-${day}`);
+    return res.body.slots
+      .filter((s: { free_resource_ids: string[] }) => s.free_resource_ids[0])
+      .map((s: { start_at: string }) => new Date(s.start_at).getUTCHours() + 4);
+  };
+
+  it("take every table while they last", async () => {
+    const { place, first } = await openClub();
+    await makeEvent({ place_id: place.id, start_at: new Date(at(18)) });
+    expect(await freeHours(place.id, 11)).toEqual([
+      13, 14, 15, 16, 17, 19, 20, 21,
+    ]);
+    expect((await call(book, "", slot(first, 18))).body.code).toBe(
+      "SLOT_TAKEN",
+    );
+    const phone = {
+      type: "STAFF",
+      start_at: at(18),
+      end_at: at(19),
+      note: "Dato",
+    };
+    expect((await call(reserve, place.id, phone)).body.code).toBe(
+      "EVENT_AT_THAT_TIME",
+    );
+    expect(
+      (await call(reserve, place.id, { ...phone, type: "BLOCK" })).status,
+    ).toBe(201);
+  });
+
+  it("count weekly events that are not created yet", async () => {
+    const { place, first } = await openClub();
+    await weekly(place.id);
+    const free = [10, 11, 12, 13, 14, 15, 16, 17, 21];
+    expect(await freeHours(place.id, 13)).toEqual(free);
+    await materializeUpcoming();
+    expect(await prisma.event.count()).toBe(1);
+    expect(await freeHours(place.id, 13)).toEqual(free);
+    // The week after has no event yet.
+    expect(await freeHours(place.id, 20)).toEqual(free);
+    expect((await call(book, "", slot(first, 19, 20))).body.code).toBe(
+      "SLOT_TAKEN",
+    );
+  });
+
+  it("free their time when moved or cancelled", async () => {
+    const { place } = await openClub();
+    await weekly(place.id);
+    await materializeUpcoming();
+    const event = await prisma.event.findFirstOrThrow();
+    const moved = await call(editEvent, event.id, {
+      start_at: "2027-01-13T10:00",
+    });
+    expect(moved.status).toBe(200);
+    expect(await freeHours(place.id, 13)).toEqual([
+      13, 14, 15, 16, 17, 18, 19, 20, 21,
+    ]);
+    await call(cancelEvent, event.id, { reason: "No light" });
+    expect(await freeHours(place.id, 13)).toHaveLength(12);
+  });
+
+  it("can't be created or moved over people's bookings", async () => {
+    const { place, first } = await openClub();
+    await call(book, "", slot(first, 18));
+    const created = await call(createEvent, "", {
+      place_id: place.id,
+      title: "Cup",
+      description: null,
+      start_at: at(18),
+    });
+    expect(created.body.code).toBe("EVENT_TIME_BOOKED");
+    expect(await prisma.event.count()).toBe(0);
+
+    const event = await makeEvent({
+      place_id: place.id,
+      start_at: new Date(at(16)),
+    });
+    const longer = await call(editEvent, event.id, { duration_minutes: 150 });
+    expect(longer.body.code).toBe("EVENT_TIME_BOOKED");
+    expect((await call(editEvent, event.id, { title: "Cup" })).status).toBe(
+      200,
+    );
+    expect(
+      (await call(editEvent, event.id, { duration_minutes: 120 })).status,
+    ).toBe(200);
+  });
+
+  it("over an earlier booking keep it and can still be edited", async () => {
+    const { place, first } = await openClub();
+    await call(book, "", slot(first, 19, 13));
+    await weekly(place.id);
+    await materializeUpcoming();
+    const event = await prisma.event.findFirstOrThrow();
+    expect(
+      (await call(editEvent, event.id, { duration_minutes: 150 })).status,
+    ).toBe(200);
+    expect((await call(mine, "")).body).toHaveLength(1);
+  });
+
+  it("never end up at the same time as a booking made just then", async () => {
+    const { place, first } = await openClub();
+    const results = await Promise.all([
+      call(book, "", slot(first, 18)),
+      call(createEvent, "", {
+        place_id: place.id,
+        title: "Cup",
+        description: null,
+        start_at: at(18),
+      }),
+    ]);
+    expect(results.map((r) => r.status).filter((s) => s === 409)).toHaveLength(
+      1,
+    );
   });
 });
 

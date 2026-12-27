@@ -9,6 +9,7 @@ import {
 } from "@/lib/bookingSlots";
 import { displayNameForUser, displayNameSelect } from "@/lib/bot/participants";
 import { errors } from "@/lib/error";
+import { getEventTimes, overlaps } from "@/lib/eventTime";
 import { lockResourceForBooking, lockUserForBooking } from "@/lib/locks";
 import { notifyBookingCancelled } from "@/lib/notifications/booking";
 import { prisma } from "@/lib/prisma";
@@ -77,17 +78,24 @@ export async function getDaySlots(
         (slot) => slot.start > now,
       )
     : [];
-  const taken =
-    slots.length > 0
-      ? await prisma.booking.findMany({
+  // Slots of a place never overlap, so the last one also ends last.
+  const day = slots.length > 0 && {
+    start: slots[0].start,
+    end: slots[slots.length - 1].end,
+  };
+  const [taken, eventTimes] = day
+    ? await Promise.all([
+        prisma.booking.findMany({
           where: overlapping(
             place.resources.map((r) => r.id),
-            slots[0].start,
-            new Date(Math.max(...slots.map((s) => s.end.getTime()))),
+            day.start,
+            day.end,
           ),
           select: { resource_id: true, start_at: true, end_at: true },
-        })
-      : [];
+        }),
+        getEventTimes(prisma, place, day),
+      ])
+    : [[], []];
   return {
     booking_enabled: place.booking_enabled,
     timezone: place.timezone,
@@ -99,6 +107,7 @@ export async function getDaySlots(
       free_resource_ids: place.resources
         .filter(
           (r) =>
+            !eventTimes.some((event) => overlaps(event, slot)) &&
             !taken.some(
               (b) =>
                 b.resource_id === r.id &&
@@ -175,7 +184,7 @@ export async function bookSlot(
       where: overlapping([resourceId], slot.start, slot.end),
       select: { id: true },
     });
-    if (taken) {
+    if (taken || (await getEventTimes(tx, place, slot)).length > 0) {
       throw errors.slotTaken();
     }
     const booking = await tx.booking.create({
@@ -289,6 +298,13 @@ export async function reserveByStaff(
     });
     if (conflicts.length > 0) {
       throw errors.bookingConflict(conflicts.map(toStaffBooking));
+    }
+    // Blocking the time of an event is harmless; giving it to someone isn't.
+    if (
+      input.type === "STAFF" &&
+      (await getEventTimes(tx, place, { start, end })).length > 0
+    ) {
+      throw errors.eventAtThatTime();
     }
     const created = await tx.booking.createManyAndReturn({
       data: ids.map((id) => ({

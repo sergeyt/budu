@@ -115,6 +115,7 @@
     "start_hint": "Time at the venue ({timezone}). If you change it, players get a message.",
     "start_in_past": "Choose a time in the future.",
     "time_taken": "This schedule already has an event at that time.",
+    "time_booked": "People have booked a table at that time. Cancel their bookings first or choose another time.",
     "title": "Calendar",
     "admin_title": "Calendar",
     "admin_home": "Admin",
@@ -268,6 +269,7 @@
   "mini_app": {
     "start_in_past": "Choose a time in the future.",
     "time_taken": "This schedule already has an event at that time.",
+    "time_booked": "People have booked a table at that time. Cancel their bookings first or choose another time.",
     "calendar": "Calendar",
     "place": "Place",
     "no_events": "No upcoming events.",

@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 import { requireUser } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import { errorMiddleware, errors } from "@/lib/error";
+import { rejectBookedEventTime } from "@/lib/eventTime";
 import { createLinkCode } from "@/lib/telegramLinkCode";
 import { SuperAdminAction } from "@/lib/validation";
 
@@ -63,9 +64,11 @@ async function reuseLatestEvent(placeId: string) {
       .set({ hour: 19 })
       .toJSDate();
 
-    return tx.event.update({
+    const moved = await tx.event.update({
       where: { id: event.id },
       data: { start_at: startAt },
     });
+    await rejectBookedEventTime(tx, moved, event);
+    return moved;
   });
 }

@@ -63,6 +63,7 @@ const ERROR_KEYS: Record<string, string> = {
   EVENT_CANCELLED: "cancelled",
   START_IN_PAST: "start_in_past",
   EVENT_TIME_TAKEN: "time_taken",
+  EVENT_TIME_BOOKED: "time_booked",
   REGISTRATION_WINDOW_CLOSED: "window_closed",
   EVENT_AND_RESERVE_FULL: "full",
 };

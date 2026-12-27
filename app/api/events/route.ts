@@ -4,6 +4,7 @@ import { requireUser, isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
 import { CreateEvent } from "@/lib/validation";
 import { toDateTime } from "@/lib/util";
 import { errorMiddleware, errors } from "@/lib/error";
+import { rejectBookedEventTime } from "@/lib/eventTime";
 
 export const POST = errorMiddleware(async (req) => {
   const { userId } = await requireUser();
@@ -22,8 +23,12 @@ export const POST = errorMiddleware(async (req) => {
   if (!startDate.isValid) {
     throw errors.invalidStartAt();
   }
-  const event = await prisma.event.create({
-    data: { ...parsed.data, start_at: startDate.toJSDate() },
+  const event = await prisma.$transaction(async (tx) => {
+    const created = await tx.event.create({
+      data: { ...parsed.data, start_at: startDate.toJSDate() },
+    });
+    await rejectBookedEventTime(tx, created);
+    return created;
   });
   return NextResponse.json(event, { status: 201 });
 });
