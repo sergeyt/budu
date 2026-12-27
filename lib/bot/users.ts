@@ -210,5 +210,14 @@ async function mergeOrphanTelegramUser(
     }
   }
 
+  await tx.booking.updateMany({
+    where: { user_id: orphanId },
+    data: { user_id: targetId },
+  });
+  await tx.booking.updateMany({
+    where: { created_by_id: orphanId },
+    data: { created_by_id: targetId },
+  });
+
   await tx.user.delete({ where: { id: orphanId } });
 }

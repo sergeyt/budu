@@ -13,6 +13,12 @@ CREATE TYPE "event_status" AS ENUM ('SCHEDULED', 'CANCELLED');
 -- CreateEnum
 CREATE TYPE "notification_channel_type" AS ENUM ('TELEGRAM', 'WHATSAPP', 'SLACK', 'MAX', 'EMAIL', 'WEBHOOK');
 
+-- CreateEnum
+CREATE TYPE "booking_type" AS ENUM ('PLAYER', 'STAFF', 'BLOCK');
+
+-- CreateEnum
+CREATE TYPE "booking_status" AS ENUM ('ACTIVE', 'CANCELLED');
+
 -- CreateTable
 CREATE TABLE "users" (
     "id" TEXT NOT NULL,
@@ -72,6 +78,10 @@ CREATE TABLE "places" (
     "timezone" TEXT NOT NULL DEFAULT 'Europe/Moscow',
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "booking_enabled" BOOLEAN NOT NULL DEFAULT false,
+    "booking_days_ahead" INTEGER NOT NULL DEFAULT 14,
+    "max_bookings_per_user" INTEGER NOT NULL DEFAULT 3,
+    "booking_cancel_cutoff_minutes" INTEGER NOT NULL DEFAULT 120,
 
     CONSTRAINT "places_pkey" PRIMARY KEY ("id")
 );
@@ -193,6 +203,52 @@ CREATE TABLE "event_notification_channels" (
     CONSTRAINT "event_notification_channels_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "resources" (
+    "id" TEXT NOT NULL,
+    "place_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "sort_order" INTEGER NOT NULL DEFAULT 0,
+    "active" BOOLEAN NOT NULL DEFAULT true,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "resources_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "booking_hours" (
+    "id" TEXT NOT NULL,
+    "place_id" TEXT NOT NULL,
+    "days_of_week" INTEGER[],
+    "opens_at" TIME(0) NOT NULL,
+    "closes_at" TIME(0) NOT NULL,
+    "slot_minutes" INTEGER NOT NULL DEFAULT 60,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "booking_hours_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "bookings" (
+    "id" TEXT NOT NULL,
+    "resource_id" TEXT NOT NULL,
+    "start_at" TIMESTAMP(3) NOT NULL,
+    "end_at" TIMESTAMP(3) NOT NULL,
+    "type" "booking_type" NOT NULL DEFAULT 'PLAYER',
+    "status" "booking_status" NOT NULL DEFAULT 'ACTIVE',
+    "user_id" TEXT,
+    "created_by_id" TEXT,
+    "note" TEXT,
+    "cancelled_at" TIMESTAMP(3),
+    "cancel_reason" TEXT,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "bookings_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 
@@ -244,6 +300,18 @@ CREATE UNIQUE INDEX "place_notification_channels_place_id_type_target_key" ON "p
 -- CreateIndex
 CREATE UNIQUE INDEX "event_notification_channels_event_id_type_target_key" ON "event_notification_channels"("event_id", "type", "target");
 
+-- CreateIndex
+CREATE UNIQUE INDEX "resources_place_id_name_key" ON "resources"("place_id", "name");
+
+-- CreateIndex
+CREATE INDEX "booking_hours_place_id_idx" ON "booking_hours"("place_id");
+
+-- CreateIndex
+CREATE INDEX "bookings_resource_id_start_at_idx" ON "bookings"("resource_id", "start_at");
+
+-- CreateIndex
+CREATE INDEX "bookings_user_id_start_at_idx" ON "bookings"("user_id", "start_at");
+
 -- AddForeignKey
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -282,3 +350,32 @@ ALTER TABLE "place_notification_channels" ADD CONSTRAINT "place_notification_cha
 
 -- AddForeignKey
 ALTER TABLE "event_notification_channels" ADD CONSTRAINT "event_notification_channels_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "resources" ADD CONSTRAINT "resources_place_id_fkey" FOREIGN KEY ("place_id") REFERENCES "places"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "booking_hours" ADD CONSTRAINT "booking_hours_place_id_fkey" FOREIGN KEY ("place_id") REFERENCES "places"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "bookings" ADD CONSTRAINT "bookings_resource_id_fkey" FOREIGN KEY ("resource_id") REFERENCES "resources"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "bookings" ADD CONSTRAINT "bookings_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "bookings" ADD CONSTRAINT "bookings_created_by_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Below is what the Prisma schema can't express.
+
+-- Lets the constraint compare resource_id (text) in a GiST index.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+ALTER TABLE "bookings" ADD CONSTRAINT "bookings_time_order"
+    CHECK ("end_at" > "start_at");
+
+-- No double bookings: active bookings of one resource never overlap. The end
+-- is exclusive, so back-to-back bookings are fine.
+ALTER TABLE "bookings" ADD CONSTRAINT "bookings_no_overlap"
+    EXCLUDE USING gist ("resource_id" WITH =, tsrange("start_at", "end_at") WITH &&)
+    WHERE ("status" = 'ACTIVE');

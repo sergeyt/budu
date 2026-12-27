@@ -39,6 +39,7 @@ const {
       delete: deleteAdmin,
       update: updateAdmin,
     },
+    booking: { updateMany: vi.fn() },
   };
   const transaction = vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx));
   return {

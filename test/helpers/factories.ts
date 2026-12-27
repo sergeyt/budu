@@ -4,6 +4,7 @@ import type { UserRole } from "@/types/model";
 let userCounter = 0;
 let placeCounter = 0;
 let eventCounter = 0;
+let resourceCounter = 0;
 
 export async function makeUser(
   overrides: {
@@ -65,5 +66,15 @@ export async function makeEvent(
 export async function makePlaceAdmin(userId: string, placeId: string) {
   return prisma.placeAdmin.create({
     data: { user_id: userId, place_id: placeId },
+  });
+}
+
+export async function makeResource(overrides: { place_id?: string } = {}) {
+  resourceCounter += 1;
+  return prisma.resource.create({
+    data: {
+      place_id: overrides.place_id ?? (await makePlace()).id,
+      name: `Table ${resourceCounter}`,
+    },
   });
 }

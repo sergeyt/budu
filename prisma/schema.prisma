@@ -46,6 +46,8 @@ model User {
   sessions            Session[]
   registrations       Registration[]
   admin_places        PlaceAdmin[]
+  bookings            Booking[]      @relation("BookingUser")
+  created_bookings    Booking[]      @relation("BookingCreator")
 
   @@map("users")
 }
@@ -100,6 +102,16 @@ model Place {
   admin_invites PlaceAdminInvite[]
   // default channels under for all events for this place
   channels      PlaceNotificationChannel[]
+
+  // Resource booking; stays off until an admin turns it on.
+  booking_enabled               Boolean        @default(false)
+  booking_days_ahead            Int            @default(14)
+  // Upcoming active bookings one player may hold here.
+  max_bookings_per_user         Int            @default(3)
+  // How long before the start a player can still cancel.
+  booking_cancel_cutoff_minutes Int            @default(120)
+  resources                     Resource[]
+  booking_hours                 BookingHours[]
 
   @@map("places")
 }
@@ -293,4 +305,90 @@ model EventNotificationChannel {
 
   @@unique([event_id, type, target])
   @@map("event_notification_channels")
+}
+
+/// Something one party takes for a time range: a table, a court, a hall.
+/// All resources of a place are of one sort and share its booking settings.
+model Resource {
+  id         String    @id @default(cuid())
+  place_id   String
+  place      Place     @relation(fields: [place_id], references: [id], onDelete: Cascade)
+  // As the club calls it, e.g. "Table 3"; not translated.
+  name       String
+  sort_order Int       @default(0)
+  // Switch off instead of deleting, so past bookings stay.
+  active     Boolean   @default(true)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+  bookings   Booking[]
+
+  @@unique([place_id, name])
+  @@map("resources")
+}
+
+/// When a place's resources can be booked. Slots are calculated from this and
+/// never stored. Several rows allow different hours on different days.
+model BookingHours {
+  id           String   @id @default(cuid())
+  place_id     String
+  place        Place    @relation(fields: [place_id], references: [id], onDelete: Cascade)
+  // ISO weekdays, as in EventTemplate.
+  days_of_week Int[]
+  // Local time in `place.timezone`. Closing at or before opening means the
+  // next day.
+  opens_at     DateTime @db.Time(0)
+  closes_at    DateTime @db.Time(0)
+  slot_minutes Int      @default(60)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @default(now()) @updatedAt
+
+  @@index([place_id])
+  @@map("booking_hours")
+}
+
+enum BookingType {
+  // Made by the player.
+  PLAYER
+  // Made by staff for someone, e.g. over the phone.
+  STAFF
+  // Closed by staff: tournament, training, repair.
+  BLOCK
+
+  @@map("booking_type")
+}
+
+enum BookingStatus {
+  ACTIVE
+  CANCELLED
+
+  @@map("booking_status")
+}
+
+/// One resource taken for one time range.
+///
+/// The migration also adds what Prisma can't express: the `bookings_no_overlap`
+/// exclusion constraint, which stops two active bookings of a resource from
+/// overlapping, and `bookings_time_order`.
+model Booking {
+  id            String        @id @default(cuid())
+  resource_id   String
+  resource      Resource      @relation(fields: [resource_id], references: [id], onDelete: Restrict)
+  start_at      DateTime
+  end_at        DateTime
+  type          BookingType   @default(PLAYER)
+  status        BookingStatus @default(ACTIVE)
+  // Null for blocks and for people without an account.
+  user_id       String?
+  user          User?         @relation("BookingUser", fields: [user_id], references: [id], onDelete: Cascade)
+  created_by_id String?
+  created_by    User?         @relation("BookingCreator", fields: [created_by_id], references: [id], onDelete: SetNull)
+  note          String?
+  cancelled_at  DateTime?
+  cancel_reason String?
+  created_at    DateTime      @default(now())
+  updated_at    DateTime      @default(now()) @updatedAt
+
+  @@index([resource_id, start_at])
+  @@index([user_id, start_at])
+  @@map("bookings")
 }
