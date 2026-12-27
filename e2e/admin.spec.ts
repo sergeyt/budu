@@ -2,6 +2,7 @@ import { main } from "./helpers/main";
 import { loginAs } from "./helpers/auth";
 import { expect, test } from "./fixtures";
 import { prisma } from "./helpers/db";
+import { placeDate } from "./helpers/booking";
 
 test("unauthenticated /admin redirects home", async ({ page, seed: _seed }) => {
   await page.goto("/admin");
@@ -80,7 +81,7 @@ test("testadmin can cancel an event from the calendar drawer", async ({
   await page.goto(
     `/admin/places/${seed.place.id}/calendar?event=${seed.event.id}`,
   );
-  await expect(page.getByTestId("event-drawer")).toBeVisible();
+  await expect(main(page).getByTestId("event-drawer")).toBeVisible();
   await page.getByRole("button", { name: "Отменить событие" }).click();
   await page
     .getByPlaceholder("Причина (увидят игроки)")
@@ -90,7 +91,7 @@ test("testadmin can cancel an event from the calendar drawer", async ({
   await page.goto(
     `/admin/places/${seed.place.id}/calendar?event=${seed.event.id}`,
   );
-  await expect(page.getByTestId("event-drawer")).toBeVisible();
+  await expect(main(page).getByTestId("event-drawer")).toBeVisible();
   await expect(main(page).getByText("Событие отменено")).toBeVisible();
   await expect(main(page).getByText("e2e cancel reason")).toBeVisible();
 });
@@ -222,7 +223,8 @@ test("the calendar shows an event's new title and cancellation at once", async (
   seed,
 }) => {
   await loginAs(page, "testadmin");
-  await page.goto(`/admin/places/${seed.place.id}/calendar`);
+  const date = placeDate(seed.event.start_at);
+  await page.goto(`/admin/places/${seed.place.id}/calendar?date=${date}`);
   const drawer = page.getByTestId("event-drawer");
   const events = page.locator(".sx__event");
   await events.filter({ hasText: seed.event.title }).first().click();

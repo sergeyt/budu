@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
 import type { EventTemplate, Place } from "@/types/model";
 import { TemplateAdmin } from "@/components/TemplateAdmin";
-import AdminTemplatesHeader from "@/components/AdminTemplatesHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -50,15 +49,9 @@ export default async function TemplatesPage({
   });
 
   return (
-    <AdminTemplatesHeader
-      placeName={place.name}
-      timezone={place.timezone}
-      templateCount={templates.length}
-    >
-      <TemplateAdmin
-        place={place as Place}
-        initialTemplates={templates as unknown as EventTemplate[]}
-      />
-    </AdminTemplatesHeader>
+    <TemplateAdmin
+      place={place as Place}
+      initialTemplates={templates as unknown as EventTemplate[]}
+    />
   );
 }

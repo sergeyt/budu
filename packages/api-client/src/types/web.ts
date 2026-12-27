@@ -206,7 +206,13 @@ export type StaffBooking = {
 
 export type PlaceBookings = {
   bookings: StaffBooking[];
-  events: { title: string; start_at: string; end_at: string }[];
+  events: {
+    title: string;
+    /** From a schedule; the event itself isn't created yet. */
+    planned: boolean;
+    start_at: string;
+    end_at: string;
+  }[];
 };
 
 export type ReserveBody = {

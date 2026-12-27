@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { findSlot, hoursOverlap, slotsForDay } from "@/lib/bookingSlots";
+import {
+  allTaken,
+  findSlot,
+  hoursOverlap,
+  slotAt,
+  slotsForDay,
+} from "@/lib/bookingSlots";
 import { localTimeToDate } from "@/lib/templates";
 
 const hours = (
@@ -119,5 +125,49 @@ describe("hoursOverlap", () => {
     ],
   ])("%s", (_, rows, expected) => {
     expect(hoursOverlap(rows)).toBe(expected);
+  });
+});
+
+describe("slotAt", () => {
+  const rows = [hours([1], "20:00", "02:00", 90)];
+  const at = (iso: string) =>
+    slotAt(rows, "UTC", new Date(iso))?.start.toISOString().slice(5, 16);
+
+  it("finds the slot going on, also after midnight", () => {
+    expect(at("2027-01-11T21:29:00Z")).toBe("01-11T20:00");
+    expect(at("2027-01-11T21:30:00Z")).toBe("01-11T21:30");
+    expect(at("2027-01-12T01:00:00Z")).toBe("01-12T00:30");
+  });
+
+  it("finds nothing outside the hours", () => {
+    expect(at("2027-01-11T19:59:00Z")).toBeUndefined();
+    expect(at("2027-01-12T02:00:00Z")).toBeUndefined();
+  });
+});
+
+describe("allTaken", () => {
+  const time = (hour: number) => new Date(Date.UTC(2027, 0, 11, hour));
+  const full = (count: number, ...taken: [number, number][]) =>
+    allTaken(
+      taken.map(([start, end]) => ({ start: time(start), end: time(end) })),
+      count,
+    ).map((s) => [s.start.getUTCHours(), s.end.getUTCHours()]);
+
+  it("counts only the time when every table is taken", () => {
+    expect(full(2, [10, 12])).toEqual([]);
+    expect(full(2, [10, 12], [11, 13])).toEqual([[11, 12]]);
+    expect(full(2, [10, 12], [12, 14])).toEqual([]);
+  });
+
+  it("joins back-to-back bookings", () => {
+    expect(full(2, [10, 11], [10, 12], [11, 12])).toEqual([[10, 12]]);
+    expect(full(1, [15, 16], [10, 11], [11, 12])).toEqual([
+      [10, 12],
+      [15, 16],
+    ]);
+  });
+
+  it("is empty for a place without tables", () => {
+    expect(full(0)).toEqual([]);
   });
 });

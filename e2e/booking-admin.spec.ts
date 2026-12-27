@@ -6,8 +6,19 @@ import { addTables, dayAhead } from "./helpers/booking";
 import { prisma } from "./helpers/db";
 import { main } from "./helpers/main";
 
-const table = (page: Page, name: string) =>
-  main(page).getByRole("group", { name, exact: true });
+const item = (page: Page, text: string | RegExp) =>
+  page.locator(".sx__event", { hasText: text });
+
+/** Click an empty time of the day shown, e.g. 11.5 = 11:30. */
+async function clickTime(page: Page, date: string, hour: number) {
+  const day = page.locator(`[data-time-grid-date="${date}"]`);
+  await expect(day).toBeVisible();
+  const { width, height } = await day.evaluate((el) => ({
+    width: el.clientWidth,
+    height: el.clientHeight,
+  }));
+  await day.click({ position: { x: width - 3, y: (height * hour) / 24 } });
+}
 
 const block = (page: Page, name: string) =>
   main(page).getByRole("button", { name, exact: true });
@@ -16,9 +27,7 @@ test("an admin sets up tables, hours and limits", async ({ page, seed }) => {
   await loginAs(page, "testadmin");
   await page.goto("/admin");
   await main(page).getByTestId("admin-booking-link").click();
-  await main(page)
-    .getByRole("link", { name: "Настроить столы и часы" })
-    .click();
+  await expect(main(page).getByTestId("page-title")).toHaveText("Столы и часы");
 
   await main(page).getByLabel("Сколько столов?").fill("0");
   await main(page).getByRole("button", { name: "Создать столы" }).click();
@@ -47,6 +56,11 @@ test("an admin sets up tables, hours and limits", async ({ page, seed }) => {
   await main(page)
     .getByLabel("До какого момента игрок может отменить")
     .fill("2ч");
+  // The form is long, but Save stays on screen.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(
+    main(page).getByRole("button", { name: "Сохранить", exact: true }),
+  ).toBeInViewport();
   await main(page)
     .getByRole("button", { name: "Сохранить", exact: true })
     .click();
@@ -141,7 +155,7 @@ test("an admin writes down a phone booking and cancels a player's", async ({
   page,
   seed,
 }) => {
-  const [first] = await addTables(seed.place.id, 2);
+  const [first, second] = await addTables(seed.place.id, 2);
   const date = dayAhead(3);
   const player = await makeUser({ name: "Nino" });
   await prisma.booking.create({
@@ -155,45 +169,51 @@ test("an admin writes down a phone booking and cancels a player's", async ({
     },
   });
   await loginAs(page, "testadmin");
+  // The address the bot links to.
   await page.goto(`/admin/places/${seed.place.id}/booking?date=${date}`);
-  await expect(table(page, "Стол 1")).toContainText("Nino");
+  await expect(page).toHaveURL(
+    `/admin/places/${seed.place.id}/calendar?date=${date}`,
+  );
+  await expect(item(page, "Стол 1 · Nino")).toBeVisible();
 
-  await main(page)
-    .getByRole("button", { name: "Забронировать: Стол 1, 11:00" })
-    .click();
+  await clickTime(page, date, 11.5);
   const drawer = page.getByRole("dialog");
+  const from = drawer.getByLabel("С", { exact: true });
+  await expect(from).toHaveValue(`${date}T11:00`);
+  await expect(drawer.getByLabel("До", { exact: true })).toHaveValue(
+    `${date}T12:00`,
+  );
+  await drawer.getByRole("button", { name: "Стол 1" }).click();
   await drawer.getByLabel("Для кого").fill("Дато, 555");
   // Someone already plays then: the refusal says who.
-  await drawer.getByLabel("С", { exact: true }).fill(`${date}T10:30`);
+  await from.fill(`${date}T10:30`);
   await drawer.getByRole("button", { name: "Сохранить" }).click();
   await expect(drawer.getByRole("alert")).toContainText("Nino");
-  await drawer.getByLabel("С", { exact: true }).fill(`${date}T11:00`);
+  await from.fill(`${date}T11:00`);
   await drawer.getByRole("button", { name: "Сохранить" }).click();
-  await expect(table(page, "Стол 1")).toContainText("Дато, 555");
-  await expect(
-    main(page).getByRole("button", { name: "Забронировать: Стол 1, 11:00" }),
-  ).toHaveCount(0);
+  await expect(item(page, "Стол 1 · Дато, 555")).toBeVisible();
+  expect(
+    await prisma.booking.count({ where: { resource_id: second.id } }),
+  ).toBe(0);
 
-  await table(page, "Стол 1")
-    .getByRole("button", { name: "Отменить" })
-    .first()
-    .click();
+  await item(page, "Nino").click();
   await drawer.getByLabel("Причина").fill("Протечка");
   await drawer.getByRole("button", { name: "Отменить бронь" }).click();
-  await expect(table(page, "Стол 1")).not.toContainText("Nino");
+  await expect(item(page, "Nino")).toHaveCount(0);
+  await expect(item(page, "Дато")).toBeVisible();
   expect(
     await prisma.booking.findFirstOrThrow({ where: { user_id: player.id } }),
   ).toMatchObject({ status: "CANCELLED", cancel_reason: "Протечка" });
 });
 
-test("an admin closes all tables and opens them again", async ({
+test("an admin closes all tables and opens them one by one", async ({
   page,
   seed,
 }) => {
   await addTables(seed.place.id, 2);
   const date = dayAhead(3);
   await loginAs(page, "testadmin");
-  await page.goto(`/admin/places/${seed.place.id}/booking?date=${date}`);
+  await page.goto(`/admin/places/${seed.place.id}/calendar?date=${date}`);
 
   await main(page).getByRole("button", { name: "+ Добавить бронь" }).click();
   const drawer = page.getByRole("dialog");
@@ -201,16 +221,16 @@ test("an admin closes all tables and opens them again", async ({
   await drawer.getByRole("button", { name: "Все столы" }).click();
   await drawer.getByLabel("Причина").fill("Ремонт");
   await drawer.getByRole("button", { name: "Сохранить" }).click();
-  await expect(table(page, "Стол 1")).toContainText("Ремонт");
-  await expect(table(page, "Стол 2")).toContainText("Ремонт");
 
-  await table(page, "Стол 1").getByRole("button", { name: "Открыть" }).click();
+  await item(page, "Все столы · Ремонт").click();
+  await drawer.getByText("Стол 1", { exact: true }).click();
   await drawer.getByRole("button", { name: "Открыть" }).click();
-  await expect(table(page, "Стол 1")).not.toContainText("Ремонт");
-  await expect(table(page, "Стол 2")).not.toContainText("Ремонт");
+  await item(page, "Стол 1 · Ремонт").click();
+  await drawer.getByRole("button", { name: "Открыть" }).click();
+  await expect(item(page, "Ремонт")).toHaveCount(0);
 });
 
-test("an event takes every table and shows bookings it overlaps", async ({
+test("the calendar shows bookings an event overlaps, and planned events", async ({
   page,
   seed,
 }) => {
@@ -220,6 +240,14 @@ test("an event takes every table and shows bookings it overlaps", async ({
     place_id: seed.place.id,
     title: "Кубок",
     start_at: new Date(`${date}T12:00+03:00`),
+  });
+  await prisma.eventTemplate.create({
+    data: {
+      place_id: seed.place.id,
+      title: "Лига",
+      days_of_week: [1, 2, 3, 4, 5, 6, 7],
+      local_time: new Date("1970-01-01T13:00Z"),
+    },
   });
   await prisma.booking.create({
     data: {
@@ -231,20 +259,22 @@ test("an event takes every table and shows bookings it overlaps", async ({
     },
   });
   await loginAs(page, "testadmin");
-  await page.goto(`/admin/places/${seed.place.id}/booking?date=${date}`);
-  await expect(main(page).getByText(/Кубок/)).toBeVisible();
-  await expect(main(page).getByRole("alert")).toContainText("Лия");
-  await expect(
-    main(page).getByRole("button", { name: /Забронировать: .* 12:00/ }),
-  ).toHaveCount(0);
-  await expect(
-    main(page).getByRole("button", { name: /Забронировать: .* 13:00/ }),
-  ).toBeVisible();
+  await page.goto(`/admin/places/${seed.place.id}/calendar?date=${date}`);
+  await expect(item(page, "Кубок")).toBeVisible();
+
+  await item(page, "Лия").click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByRole("alert")).toContainText("проходит событие");
+  await drawer.getByRole("button", { name: "Оставить" }).click();
+  await expect(drawer).toBeHidden();
+
+  await item(page, "Лига").click();
+  await expect(page).toHaveURL(`/admin/places/${seed.place.id}/templates`);
 });
 
 test("a player can't open a place's booking pages", async ({ page, seed }) => {
   await loginAs(page, "testuser");
-  for (const path of ["booking", "booking/settings"]) {
+  for (const path of ["calendar", "booking", "booking/settings"]) {
     await page.goto(`/admin/places/${seed.place.id}/${path}`);
     await expect(page).toHaveURL(/\/admin\/?$/);
   }

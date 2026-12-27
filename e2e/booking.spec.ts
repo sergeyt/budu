@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures";
 import { loginAs } from "./helpers/auth";
 import { addTables, dayAhead } from "./helpers/booking";
+import { makeUser } from "../test/helpers/factories";
 import { prisma } from "./helpers/db";
 import { main } from "./helpers/main";
 import { E2E_PLAYER } from "./helpers/seed";
@@ -127,6 +128,40 @@ test("no booking tab while the place's booking is off", async ({
   await expect(main(page).getByRole("link", { name: "Бронь" })).toHaveCount(0);
   await page.goto(`/places/${seed.place.id}/booking`);
   await expect(main(page).getByText(/Онлайн-бронь здесь/)).toBeVisible();
+});
+
+test("the calendar shows own bookings and times without free tables", async ({
+  page,
+  seed,
+}) => {
+  const [first, second] = await addTables(seed.place.id, 2, true);
+  const date = dayAhead(1);
+  const other = await makeUser({ name: "Nino" });
+  await prisma.booking.createMany({
+    data: [
+      { resource_id: first.id, user_id: seed.testuser.id },
+      { resource_id: second.id, user_id: other.id },
+    ].map((booking) => ({
+      ...booking,
+      start_at: new Date(`${date}T10:00+03:00`),
+      end_at: new Date(`${date}T11:00+03:00`),
+    })),
+  });
+  await loginAs(page, "testuser");
+  await page.goto(`/places/${seed.place.id}/calendar`);
+  if (date.endsWith("-01")) {
+    await page
+      .locator(".sx__forward-backward-navigation button")
+      .last()
+      .click();
+  }
+  const items = page.locator(".sx__event");
+  await expect(
+    items.filter({ hasText: "Нет свободных столов" }).first(),
+  ).toBeVisible();
+  await expect(items.filter({ hasText: "Nino" })).toHaveCount(0);
+  await items.filter({ hasText: "Ваша бронь: Стол 1" }).first().click();
+  await expect(page).toHaveURL(`/places/${seed.place.id}/my`);
 });
 
 test.describe("in Telegram", () => {

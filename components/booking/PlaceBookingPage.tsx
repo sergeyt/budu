@@ -1,9 +1,11 @@
 "use client";
 
-import { Box, HStack, VStack } from "@chakra-ui/react";
-import { Heading, Text } from "@/ui/index";
+import { Box, VStack } from "@chakra-ui/react";
+import { useTranslations } from "next-intl";
+import { Text } from "@/ui/index";
 import BookingSlots from "@/components/booking/BookingSlots";
 import MyPlans from "@/components/booking/MyPlans";
+import PageBar from "@/components/PageBar";
 import PlaceTabs from "@/components/PlaceTabs";
 import SettingsLink from "@/components/SettingsLink";
 import { api } from "@/lib/api";
@@ -29,21 +31,17 @@ export default function PlaceBookingPage({
   signedIn: boolean;
   signInHref: string;
 }) {
+  const t = useTranslations("common");
   const hrefs = placeTabHrefs(place, signedIn);
   return (
-    <Box as="main" id="main" w="full" maxW="4xl" mx="auto" px={4} py={3}>
-      <VStack align="stretch" gap={4}>
-        <HStack justify="space-between">
-          <Heading size="lg" as="h1">
-            {place.name}
-          </Heading>
-          <HStack>
-            <Text fontSize="sm" muted>
-              {place.timezone}
-            </Text>
-            <SettingsLink />
-          </HStack>
-        </HStack>
+    <Box as="main" id="main" w="full" maxW="4xl" mx="auto">
+      <PageBar crumbs={[{ label: t("home"), href: "/" }]} title={place.name}>
+        <Text fontSize="sm" muted>
+          {place.timezone}
+        </Text>
+        <SettingsLink />
+      </PageBar>
+      <VStack align="stretch" gap={4} px={4} py={3}>
         <PlaceTabs hrefs={hrefs} current={tab} />
         {tab === "booking" ? (
           <BookingSlots

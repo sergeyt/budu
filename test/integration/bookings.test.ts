@@ -29,6 +29,7 @@ import {
   GET as dayView,
   POST as reserve,
 } from "@/app/api/places/[id]/bookings/route";
+import { GET as calendar } from "@/app/api/places/[id]/calendar/events/route";
 import { POST as addResources } from "@/app/api/places/[id]/resources/route";
 import { PATCH as setPlace } from "@/app/api/places/[id]/route";
 import { GET as slots } from "@/app/api/places/[id]/slots/route";
@@ -477,6 +478,54 @@ describe("free slots", () => {
   });
 });
 
+describe("the public calendar", () => {
+  const busy = async (placeId: string) => {
+    signIn(null);
+    const res = await call(
+      calendar,
+      placeId,
+      undefined,
+      `?from=${at(0)}&to=${at(24)}`,
+    );
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toMatch(/Nino|Repair|Table|user/);
+    return res.body.busy;
+  };
+
+  it("shows when no table is free, and nothing about who or why", async () => {
+    const { place, admin, first, second } = await openClub();
+    signIn(await makeUser({ name: "Nino" }));
+    await call(book, "", { ...slot(first, 18), note: "Nino" });
+    expect(await busy(place.id)).toEqual([]);
+
+    signIn(admin);
+    const closed = await call(reserve, place.id, {
+      type: "BLOCK",
+      resource_ids: [second],
+      start_at: at(17),
+      end_at: at(20),
+      note: "Repair",
+    });
+    expect(closed.status).toBe(201);
+    expect(await busy(place.id)).toEqual([
+      { start_at: at(18), end_at: at(19) },
+    ]);
+
+    // A table that is switched off is not one a player could take.
+    await prisma.resource.update({
+      where: { id: first },
+      data: { active: false },
+    });
+    expect(await busy(place.id)).toEqual([
+      { start_at: at(17), end_at: at(20) },
+    ]);
+
+    signIn(admin);
+    await call(setSettings, place.id, { booking_enabled: false });
+    expect(await busy(place.id)).toEqual([]);
+  });
+});
+
 describe("staff", () => {
   const tournament = {
     type: "BLOCK",
@@ -559,7 +608,9 @@ describe("staff", () => {
         { type: "STAFF", note: "Dato, 555", player_name: null },
         { type: "PLAYER", player_name: "Nino" },
       ],
-      events: [{ title: "Cup", start_at: at(20), end_at: at(21) }],
+      events: [
+        { title: "Cup", planned: false, start_at: at(20), end_at: at(21) },
+      ],
     });
   });
 

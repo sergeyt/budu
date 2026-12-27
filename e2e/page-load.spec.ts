@@ -35,5 +35,5 @@ test("the keyboard can skip to the main content", async ({ page, seed: _ }) => {
   await expect(skip).toBeInViewport();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "На главную" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Главная" })).toBeFocused();
 });

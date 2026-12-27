@@ -6,7 +6,11 @@ import { nextOccurrencesUtc } from "@/lib/templates";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type TimeRange = { start: Date; end: Date };
-export type EventTime = TimeRange & { title: string };
+export type EventTime = TimeRange & {
+  title: string;
+  /** From a schedule; the event itself isn't created yet. */
+  planned: boolean;
+};
 
 /** An event without a length counts as an hour, as in the calendar. */
 function eventRange(e: {
@@ -87,10 +91,14 @@ export async function getEventTimes(
   const done = new Set(created.map(key));
 
   return [
-    ...events.map((e) => ({ title: e.title, ...eventRange(e) })),
+    ...events.map((e) => ({
+      title: e.title,
+      planned: false,
+      ...eventRange(e),
+    })),
     ...planned
       .filter((p) => !done.has(key(p)))
-      .map(({ title, start, end }) => ({ title, start, end })),
+      .map(({ title, start, end }) => ({ title, planned: true, start, end })),
   ].filter((busy) => overlaps(busy, range));
 }
 

@@ -2,7 +2,9 @@
   "common": {
     "loading": "Loading…",
     "discard_changes": "Discard unsaved changes?",
-    "skip_to_content": "Skip to content"
+    "skip_to_content": "Skip to content",
+    "home": "Home",
+    "breadcrumbs": "Breadcrumbs"
   },
   "home": {
     "title": "I'LL BE"
@@ -116,15 +118,14 @@
     "start_in_past": "Choose a time in the future.",
     "time_taken": "This schedule already has an event at that time.",
     "time_booked": "People have booked a table at that time. Cancel their bookings first or choose another time.",
-    "title": "Calendar",
-    "admin_title": "Calendar",
-    "admin_home": "Admin",
     "templates_link": "Templates",
     "expired_title": "Not found",
     "expired": "This place calendar could not be opened.",
     "load_failed": "Could not load events.",
     "event_load_failed": "Could not load the event. Close this and try again.",
     "event": "Event",
+    "no_free_tables": "No free tables",
+    "own_booking": "Your booking: {resource}",
     "participants": "Participants",
     "edit": "Edit",
     "save": "Save",
@@ -142,8 +143,7 @@
     "confirm_cancel": "Confirm cancel",
     "cancelled": "Event cancelled",
     "cancel_failed": "Could not cancel",
-    "cancelled_banner": "This event is cancelled",
-    "booking_link": "Table booking"
+    "cancelled_banner": "This event is cancelled"
   },
 
   "place_form": {
@@ -159,7 +159,6 @@
     "location_hint": "A link starting with http:// or https://",
     "description": "Description",
     "save": "Save",
-    "back": "Cancel",
     "saved": "Place saved",
     "save_failed": "Could not save the place",
     "name_taken": "A place with this name already exists"
@@ -167,7 +166,6 @@
 
   "settings": {
     "title": "Settings",
-    "home": "Home",
     "language": "Language",
     "language_hint": "For the website and private notifications. The bot replies in your Telegram language.",
     "theme": "Theme",
@@ -195,7 +193,6 @@
     "title": "Admin",
     "empty": "You don't manage any places yet. Ask a super-admin to make you an admin of a place.",
     "calendar_link": "{place} — calendar",
-    "back": "Back",
     "template_count": "{count, plural, one {# template} other {# templates}}"
   },
 
@@ -318,22 +315,8 @@
   },
 
   "booking_admin": {
-    "title": "Table booking",
     "settings_link": "Tables and hours",
-    "day_link": "Bookings",
-    "back": "Back",
-    "setup_tables": "Add your tables first. Then you can write bookings here.",
-    "setup_open": "Set up tables and hours",
     "add": "+ Add booking",
-    "free": "Free",
-    "free_slot": "Book {resource} at {time}",
-    "nothing_booked": "Nothing booked",
-    "inactive": "switched off",
-    "event_all_tables": "All tables are kept for this event.",
-    "event_conflict": "{count, plural, one {# booking overlaps} other {# bookings overlap}} with this event. Cancel them or change the event time:",
-    "type_player": "Online",
-    "type_staff": "By staff",
-    "type_block": "Closed",
     "player_unknown": "Player",
     "kind": "What to add",
     "kind_staff": "Booking for a person",
@@ -356,11 +339,10 @@
     "range_invalid": "The end must be after the start and in the future.",
     "conflict": "These are booked at that time. Cancel them first or choose another time:",
     "event_at_that_time": "There is an event at that time, so all tables are taken.",
-    "cancel": "Cancel",
+    "event_conflict": "This overlaps with an event, which takes all tables. Cancel the booking or change the event time.",
     "cancel_title": "Cancel this booking?",
     "open_title": "Open these tables again?",
     "reason": "Reason (the player will see it)",
-    "cancel_all": "On all of these tables: {tables}",
     "confirm_cancel": "Cancel booking",
     "confirm_open": "Open again",
     "keep": "Keep",

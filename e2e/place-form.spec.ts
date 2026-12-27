@@ -41,6 +41,29 @@ test("superadmin creates a place and edits it", async ({ page, seed: _ }) => {
     .toBe("https://maps.app.goo.gl/x");
 });
 
+test("leaving a changed form by its breadcrumbs asks first", async ({
+  page,
+  seed,
+}) => {
+  await loginAs(page, "testsuperadmin");
+  const form = `/admin/places/${seed.place.id}/edit`;
+  await page.goto(form);
+  const name = main(page).getByLabel("Название");
+  await name.fill("Unsaved");
+  const crumb = main(page).getByRole("link", { name: seed.place.name });
+
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await crumb.click();
+  await expect(page).toHaveURL(form);
+  await expect(name).toHaveValue("Unsaved");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await crumb.click();
+  await expect(page).toHaveURL(`/admin/places/${seed.place.id}/calendar`);
+  await main(page).getByRole("link", { name: "Админ", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+});
+
 test("typed timezone text that was not picked blocks saving", async ({
   page,
   seed: _,
