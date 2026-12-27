@@ -69,6 +69,24 @@ rebuild, but not the backup.
 Rolling back the code does not roll back a migration. If the old version cannot
 use the new schema, restore the backup taken before the update.
 
+## Start with an empty database
+
+Deletes all data, for example when the migrations were replaced by a new
+`init`. Run on the server:
+
+```bash
+git pull --ff-only
+./dev.sh reset-db
+```
+
+It builds the new version, takes a backup (skip with `--no-backup`), recreates
+the database and starts the app, which applies the migrations. Afterwards sign
+in and make yourself a super-admin again
+([guide](../docs/superadmin-bot-guide.md)), then add places and link chats.
+
+The backup only fits the version it was taken from. To go back, check out that
+version, then run `deploy/restore.sh`.
+
 ## Backups
 
 Set `BACKUP_DIR` to a directory on the attached volume, for example
