@@ -8,8 +8,9 @@
     "link_account": "Link Telegram to web account",
     "announce_next": "Post next event announcement",
     "templates": "Templates for linked place",
-    "calendar": "Place calendar link",
-    "new_template": "Create a weekly template (DM)"
+    "calendar": "Calendar of events",
+    "new_template": "Create a weekly template (DM)",
+    "admin": "Manage your places (DM)"
   },
   "start": {
     "greeting": "👋 Hi, {name}!",
@@ -21,8 +22,9 @@
     "cmd_link_account": "• <code>/link_account &lt;code&gt;</code> — link Telegram to your web account (DM)",
     "cmd_announce": "• <code>/announce_next</code> — post the next event announcement",
     "cmd_templates": "• <code>/templates</code> — templates for the linked place",
-    "cmd_calendar": "• <code>/calendar</code> — public calendar link for the linked place",
+    "cmd_calendar": "• <code>/calendar</code> — open the calendar (in a group: its public link)",
     "cmd_new_template": "• <code>/new_template</code> — create a template (DM, admins only)",
+    "cmd_admin": "• <code>/admin</code> — events and templates of your places (DM, admins only)",
     "cmd_help": "• <code>/help</code> — help",
     "deep_link_hint": "Event link: <code>t.me/{bot}?start=ev_&lt;id&gt;</code>",
     "event_not_found": "Event not found or already passed.",
@@ -30,7 +32,7 @@
     "register_closed": "Registration opens 24 hours before start."
   },
   "help": {
-    "body": "Available commands:\n/start — greeting and chat id\n/start login — sign in to the website (DM)\n/start ev_<id> — open an event and register\n/login — sign in to the website (DM)\n/link <code> — link chat to a place\n/unlink <code> — unlink\n/link_account <code> — link Telegram to your web account (DM)\n/announce_next — announce next event for linked place\n/templates — templates for linked place\n/calendar — public calendar link\n/new_template — create a weekly template (DM, admins only)"
+    "body": "Available commands:\n/start — greeting and chat id\n/start login — sign in to the website (DM)\n/start ev_<id> — open an event and register\n/login — sign in to the website (DM)\n/link <code> — link chat to a place\n/unlink <code> — unlink\n/link_account <code> — link Telegram to your web account (DM)\n/announce_next — announce next event for linked place\n/templates — templates for linked place\n/calendar — public calendar link\n/new_template — create a weekly template (DM, admins only)\n/admin — events and templates of your places (DM, admins only)"
   },
   "login": {
     "dm_only": "Run /login in a private chat with the bot.",
@@ -62,6 +64,8 @@
     "caps": "seats {capacity}, reserve {reserve}"
   },
   "calendar": {
+    "open": "📅 Calendar",
+    "open_intro": "Upcoming events and sign-up:",
     "not_linked": "This chat is not linked to any place. Use /link.",
     "header": "📅 Public calendar:"
   },
@@ -90,6 +94,43 @@
     "cancel": "❌ Cancel",
     "list": "📋 List"
   },
+  "days": {
+    "every": "Every day"
+  },
+  "admin": {
+    "dm_only": "Run /admin in a private chat with the bot.",
+    "pick_place": "Which place do you want to manage?",
+    "calendar": "📅 Calendar",
+    "events": "📅 Events",
+    "templates": "🗓 Templates",
+    "invite": "👤 Invite an admin",
+    "invite_link": "Forward this message to the new admin.\n\nInvitation to manage “{place}”:\n{link}\n\nThe link works once and expires in 24 hours. Whoever opens it first becomes an admin.",
+    "invite_accepted": "✅ You are now an admin of “{place}”. Manage it: /admin",
+    "invite_already": "You are already an admin of “{place}”. Manage it: /admin",
+    "invite_invalid": "This invitation has been used or has expired. Ask for a new link.",
+    "invite_failed": "Could not accept the invitation. Open the link again.",
+    "link_chat": "🔗 Link a chat",
+    "web": "🌐 Open on the website",
+    "back": "← Back",
+    "events_title": "Upcoming events",
+    "events_empty": "No upcoming events.",
+    "templates_title": "Tap a template to turn it on or off. New template: /new_template",
+    "templates_empty": "No templates yet. Create the first one: /new_template",
+    "taken": "Registered: {confirmed} of {capacity}",
+    "waiting": "Waitlist: {count}",
+    "change_capacity": "👥 Change number of places",
+    "cancel_event": "❌ Cancel event",
+    "capacity_prompt": "How many places? Send a number, or - for unlimited. /cancel to keep it as is.",
+    "capacity_invalid": "Send a whole number, 0 or more, or -.",
+    "capacity_saved": "✅ Number of places changed.",
+    "cancel_prompt": "The event will be cancelled. Send a reason (3+ characters); players will see it. /cancel to keep the event.",
+    "cancel_invalid": "The reason must be 3 to 2000 characters.",
+    "cancel_done": "✅ Event cancelled.",
+    "link_code": "Send this command in the group or channel that should receive announcements. The code expires in 15 minutes.\n\n<code>/link {code}</code>",
+    "failed": "That didn't work. Open /admin and try again.",
+    "forbidden": "You don't have rights for this place.",
+    "event_cancelled": "This event is already cancelled."
+  },
   "wizard": {
     "dm_only": "Run /new_template in a private chat with the bot.",
     "no_places": "Your Telegram account is not linked to any place admin role. Sign in on the web app first, then try again.",
@@ -97,8 +138,12 @@
     "invalid_pick": "Send a number from the list.",
     "title_prompt": "Template title?",
     "title_required": "Title cannot be empty.",
-    "day_prompt": "Day of week? Reply 1=Mon … 7=Sun",
-    "day_invalid": "Expected a number 1–7.",
+    "cancelled": "Cancelled.",
+    "days_prompt": "Which days? Tap one or more, then tap Done.",
+    "days_use_buttons": "Choose the days with the buttons above.",
+    "days_required": "Choose at least one day",
+    "days_done": "Done",
+    "days_chosen": "Days: {days}",
     "time_prompt": "Local start time? (HH:MM, 24h)",
     "time_invalid": "Expected HH:MM.",
     "capacity_prompt": "Capacity? (number, or - for unlimited)",

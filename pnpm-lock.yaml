@@ -17,6 +17,9 @@ importers:
       '@chakra-ui/react':
         specifier: ^3.38.0
         version: 3.38.0(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@emotion/cache':
+        specifier: ^11.14.0
+        version: 11.14.0
       '@emotion/react':
         specifier: ^11.14.0
         version: 11.14.0(@types/react@19.3.4)(react@19.3.1)
@@ -28,10 +31,10 @@ importers:
         version: 7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2))(typescript@7.1.2)
       '@schedule-x/calendar':
         specifier: ^4.9.2
-        version: 4.9.2(@preact/signals@2.11.0(preact@10.24.3))(preact@10.24.3)(temporal-polyfill@0.3.2)
+        version: 4.9.2(@preact/signals@2.11.0(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2)
       '@schedule-x/react':
         specifier: ^4.1.0
-        version: 4.1.0(@schedule-x/calendar@4.9.2(@preact/signals@2.11.0(preact@10.24.3))(preact@10.24.3)(temporal-polyfill@0.3.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 4.1.0(@schedule-x/calendar@4.9.2(@preact/signals@2.11.0(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@schedule-x/theme-default':
         specifier: ^4.9.2
         version: 4.9.2
@@ -59,6 +62,9 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      preact:
+        specifier: ^10.29.8
+        version: 10.29.8(preact-render-to-string@6.5.11)
       prisma:
         specifier: ^7.10.1
         version: 7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)
@@ -3000,6 +3006,14 @@ packages:
   preact@10.24.3:
     resolution: {integrity: sha512-Z2dPnBnMUfyQfSQ+GBdsGa16hz35YmLmtTLhM169uW944hYL6xzTYkJjC07j+Wosz733pMWx0fgON3JNw1jJQA==}
 
+  preact@10.29.8:
+    resolution: {integrity: sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q==}
+    peerDependencies:
+      preact-render-to-string: '>=5'
+    peerDependenciesMeta:
+      preact-render-to-string:
+        optional: true
+
   prisma@7.10.1:
     resolution: {integrity: sha512-GoVeErHGGtsSjsflQ1r2BA3RKTXtxNraQJz8OLkLhoLr7OgCscdx4qw4WMM4HnERYc+a1cq2VnMNbep+vOjNcQ==}
     engines: {node: ^20.19 || ^22.12 || >=24.0}
@@ -4230,10 +4244,10 @@ snapshots:
 
   '@preact/signals-core@1.14.4': {}
 
-  '@preact/signals@2.11.0(preact@10.24.3)':
+  '@preact/signals@2.11.0(preact@10.29.8)':
     dependencies:
       '@preact/signals-core': 1.14.4
-      preact: 10.24.3
+      preact: 10.29.8(preact-render-to-string@6.5.11)
 
   '@prisma/adapter-pg@7.10.1':
     dependencies:
@@ -4543,15 +4557,15 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.62.2':
     optional: true
 
-  '@schedule-x/calendar@4.9.2(@preact/signals@2.11.0(preact@10.24.3))(preact@10.24.3)(temporal-polyfill@0.3.2)':
+  '@schedule-x/calendar@4.9.2(@preact/signals@2.11.0(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2)':
     dependencies:
-      '@preact/signals': 2.11.0(preact@10.24.3)
-      preact: 10.24.3
+      '@preact/signals': 2.11.0(preact@10.29.8)
+      preact: 10.29.8(preact-render-to-string@6.5.11)
       temporal-polyfill: 0.3.2
 
-  '@schedule-x/react@4.1.0(@schedule-x/calendar@4.9.2(@preact/signals@2.11.0(preact@10.24.3))(preact@10.24.3)(temporal-polyfill@0.3.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@schedule-x/react@4.1.0(@schedule-x/calendar@4.9.2(@preact/signals@2.11.0(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@schedule-x/calendar': 4.9.2(@preact/signals@2.11.0(preact@10.24.3))(preact@10.24.3)(temporal-polyfill@0.3.2)
+      '@schedule-x/calendar': 4.9.2(@preact/signals@2.11.0(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -6424,7 +6438,16 @@ snapshots:
     dependencies:
       preact: 10.24.3
 
+  preact-render-to-string@6.5.11(preact@10.29.8):
+    dependencies:
+      preact: 10.29.8(preact-render-to-string@6.5.11)
+    optional: true
+
   preact@10.24.3: {}
+
+  preact@10.29.8(preact-render-to-string@6.5.11):
+    optionalDependencies:
+      preact-render-to-string: 6.5.11(preact@10.29.8)
 
   prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2):
     dependencies:
@@ -6747,7 +6770,7 @@ snapshots:
   vite@8.0.16(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.49.0)(tsx@4.23.16):
     dependencies:
       lightningcss: 1.33.0
-      picomatch: 4.0.5
+      picomatch: 4.0.7
       postcss: 8.5.23
       rolldown: 1.0.3
       tinyglobby: 0.2.17

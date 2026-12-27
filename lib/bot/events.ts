@@ -58,6 +58,19 @@ export async function findNextEventForPlace(
   return event ? toEventDto(event) : null;
 }
 
+export async function listUpcomingEvents(
+  placeId: string,
+  limit: number,
+): Promise<EventDto[]> {
+  const events = await prisma.event.findMany({
+    where: { placeId, status: "SCHEDULED", startAt: { gt: new Date() } },
+    orderBy: { startAt: "asc" },
+    take: limit,
+    include: eventInclude,
+  });
+  return events.map(toEventDto);
+}
+
 type DueRow = {
   id: string;
   title: string;

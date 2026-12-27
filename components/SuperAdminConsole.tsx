@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { User, Place } from "@/types/model";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { VStack } from "@chakra-ui/react";
 import { Button, Text, Card, toast } from "@/ui/index";
 import { api, type TelegramLinkResponse } from "@/lib/api";
@@ -26,6 +27,7 @@ export function SuperAdminConsole({
   user: User;
   place: Place;
 }) {
+  const t = useTranslations("super_admin");
   const router = useRouter();
   const [linkResult, setLinkResult] = useState<LinkResult | null>(null);
   const [busy, setBusy] = useState<ActionType | null>(null);
@@ -34,11 +36,11 @@ export function SuperAdminConsole({
     setBusy(ActionType.REUSE_EVENT);
     try {
       await api.places.action(place.id, { type: "reuse_event" });
-      toast.success({ title: "Event reused" });
+      toast.success({ title: t("reuse_done") });
       router.refresh();
     } catch (err) {
       toast.error({
-        title: "Reuse event failed",
+        title: t("reuse_failed"),
         description: err instanceof ApiError ? err.message : String(err),
       });
     } finally {
@@ -58,7 +60,7 @@ export function SuperAdminConsole({
       setLinkResult({ ...resp, command: "/link" });
     } catch (err) {
       toast.error({
-        title: "Telegram chat link failed",
+        title: t("link_failed"),
         description: err instanceof ApiError ? err.message : String(err),
       });
     } finally {
@@ -76,7 +78,7 @@ export function SuperAdminConsole({
       setLinkResult({ ...resp, command: "/link_account" });
     } catch (err) {
       toast.error({
-        title: "Telegram account link failed",
+        title: t("link_failed"),
         description: err instanceof ApiError ? err.message : String(err),
       });
     } finally {
@@ -91,9 +93,9 @@ export function SuperAdminConsole({
     const text = `${linkResult.command} ${linkResult.code}`;
     try {
       await navigator.clipboard.writeText(text);
-      toast.success({ title: `Copied ${linkResult.command} command` });
+      toast.success({ title: t("copied") });
     } catch {
-      toast.error({ title: "Could not copy to clipboard" });
+      toast.error({ title: t("copy_failed") });
     }
   };
 
@@ -101,7 +103,11 @@ export function SuperAdminConsole({
     if (linkResult) {
       return (
         <VStack gap={3} align="stretch">
-          <Text fontSize="sm">{linkResult.instructions}</Text>
+          <Text fontSize="sm">
+            {linkResult.command === "/link"
+              ? t("chat_instructions")
+              : t("account_instructions")}
+          </Text>
           <Text
             as="pre"
             fontSize="xs"
@@ -114,14 +120,14 @@ export function SuperAdminConsole({
             {`${linkResult.command} ${linkResult.code}`}
           </Text>
           <Button w="full" variant="gradient" onClick={copyCommand}>
-            {`Copy ${linkResult.command} command`}
+            {t("copy")}
           </Button>
           <Button
             w="full"
             variant="outline"
             onClick={() => setLinkResult(null)}
           >
-            Close
+            {t("close")}
           </Button>
         </VStack>
       );
@@ -136,7 +142,7 @@ export function SuperAdminConsole({
           disabled={busy !== null}
           onClick={onReuseEvent}
         >
-          Reuse Event
+          {t("reuse_event")}
         </Button>
         <Button
           w="full"
@@ -145,7 +151,7 @@ export function SuperAdminConsole({
           disabled={busy !== null}
           onClick={onTelegramChatLink}
         >
-          Link Telegram Chat
+          {t("link_chat")}
         </Button>
         <Button
           w="full"
@@ -154,7 +160,7 @@ export function SuperAdminConsole({
           disabled={busy !== null}
           onClick={onTelegramAccountLink}
         >
-          Link Telegram Account
+          {t("link_account")}
         </Button>
       </VStack>
     );
@@ -163,7 +169,7 @@ export function SuperAdminConsole({
   return (
     <SuperAdminGate user={user}>
       <Card.Root w="full">
-        <Card.Header mb={2}>SUPER-ADMIN ACTIONS</Card.Header>
+        <Card.Header mb={2}>{t("title")}</Card.Header>
         <Card.Body>{renderContent()}</Card.Body>
       </Card.Root>
     </SuperAdminGate>

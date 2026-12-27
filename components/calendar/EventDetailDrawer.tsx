@@ -2,12 +2,30 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
-import { useTranslations } from "next-intl";
-import { Box, Drawer, CloseButton, HStack, VStack } from "@chakra-ui/react";
-import { Button, Heading, Input, Text, Textarea, toast } from "@/ui/index";
-import { formatEventDate } from "@/lib/format";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  Box,
+  Drawer,
+  CloseButton,
+  Field,
+  HStack,
+  VStack,
+} from "@chakra-ui/react";
+import {
+  Button,
+  Heading,
+  Input,
+  Loading,
+  Text,
+  Textarea,
+  toast,
+} from "@/ui/index";
+import { ApiError } from "@budu/api-client";
+import { formatEventDate, toDateTimeInput } from "@/lib/format";
 import { api } from "@/lib/api";
+import { countOrNull, isValidCount } from "@/lib/util";
 import type { EventStatus, Registration, WorldEvent } from "@/types/model";
+import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
 import { useEventRegistration } from "@/lib/hooks/useEventRegistration";
 import RegistrationCta from "@/components/RegistrationCta";
 import ParticipantLists, {
@@ -26,6 +44,11 @@ export type EventDetailData = {
   cancelReason?: string | null;
   placeTimezone: string;
   participants: ParticipantRow[];
+};
+
+const START_ERRORS: Record<string, string> = {
+  START_IN_PAST: "start_in_past",
+  EVENT_TIME_TAKEN: "time_taken",
 };
 
 type Props = {
@@ -47,12 +70,14 @@ export default function EventDetailDrawer({
 }: Props) {
   const t = useTranslations("calendar");
   const tr = useTranslations("register");
+  const locale = useLocale();
   const { data: session } = useSession();
   const userId = session?.user?.id;
   const [participants, setParticipants] = useState<ParticipantRow[]>([]);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [startAt, setStartAt] = useState("");
   const [capacity, setCapacity] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -63,12 +88,28 @@ export default function EventDetailDrawer({
       setParticipants(event.participants);
       setTitle(event.title);
       setDescription(event.description ?? "");
+      setStartAt(toDateTimeInput(event.startAt, event.placeTimezone));
       setCapacity(event.capacity?.toString() ?? "");
       setEditing(false);
       setCancelOpen(false);
       setCancelReason("");
     }
   }, [event]);
+
+  const savedStart = event
+    ? toDateTimeInput(event.startAt, event.placeTimezone)
+    : "";
+
+  const confirmDiscard = useUnsavedChanges(
+    open &&
+      !!event &&
+      ((editing &&
+        (title !== event.title ||
+          description !== (event.description ?? "") ||
+          startAt !== savedStart ||
+          capacity !== (event.capacity?.toString() ?? ""))) ||
+        (cancelOpen && cancelReason !== "")),
+  );
 
   const worldEvent: WorldEvent | null = useMemo(() => {
     if (!event) {
@@ -109,7 +150,11 @@ export default function EventDetailDrawer({
   });
 
   const when = event
-    ? formatEventDate(event.startAt, { t: tr, locale: "ru" })
+    ? formatEventDate(event.startAt, {
+        t: tr,
+        locale,
+        timezone: event.placeTimezone,
+      })
     : "";
 
   const signInHref = event ? `/?event=${encodeURIComponent(event.id)}` : "/";
@@ -118,13 +163,21 @@ export default function EventDetailDrawer({
     if (!event) {
       return;
     }
-    const newCapacity = capacity === "" ? null : Number(capacity);
+    if (!isValidCount(capacity)) {
+      toast.error({ title: t("number_invalid") });
+      return;
+    }
+    const newDescription = description || null;
+    const newCapacity = countOrNull(capacity);
     setSaving(true);
     try {
       await api.events.update(event.id, {
-        title,
-        description: description || null,
-        // Sent only when edited, so a title edit can't undo another admin's change.
+        // Only what was edited, so it can't undo another admin's change.
+        ...(title !== event.title && { title }),
+        ...(newDescription !== (event.description || null) && {
+          description: newDescription,
+        }),
+        ...(startAt !== savedStart && { startAt }),
         ...(newCapacity !== (event.capacity ?? null) && {
           capacity: newCapacity,
         }),
@@ -133,8 +186,10 @@ export default function EventDetailDrawer({
       setEditing(false);
       onUpdated?.();
     } catch (e) {
+      const key =
+        e instanceof ApiError && e.code ? START_ERRORS[e.code] : undefined;
       toast.error({
-        title: e instanceof Error ? e.message : t("save_failed"),
+        title: key ? t(key) : e instanceof Error ? e.message : t("save_failed"),
       });
     } finally {
       setSaving(false);
@@ -167,7 +222,7 @@ export default function EventDetailDrawer({
     <Drawer.Root
       open={open}
       onOpenChange={(e) => {
-        if (!e.open) {
+        if (!e.open && confirmDiscard()) {
           onClose();
         }
       }}
@@ -181,13 +236,13 @@ export default function EventDetailDrawer({
             <CloseButton size="sm" />
           </Drawer.CloseTrigger>
           <Drawer.Header>
-            <Drawer.Title>
-              {loading ? "…" : (event?.title ?? t("event"))}
-            </Drawer.Title>
+            <Drawer.Title>{event?.title ?? t("event")}</Drawer.Title>
           </Drawer.Header>
           <Drawer.Body>
-            {loading || !event ? (
-              <Text>{t("loading")}</Text>
+            {loading || !open ? (
+              <Loading />
+            ) : !event ? (
+              <Text role="alert">{t("event_load_failed")}</Text>
             ) : (
               <VStack align="stretch" gap={4}>
                 <Text muted>{when}</Text>
@@ -214,18 +269,29 @@ export default function EventDetailDrawer({
                     <Input
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
+                      aria-label={t("field_title")}
                       placeholder={t("field_title")}
                     />
                     <Textarea
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
+                      aria-label={t("description")}
                       placeholder={t("description")}
                       rows={4}
                     />
+                    <Field.Root>
+                      <Field.Label>{t("start")}</Field.Label>
+                      <Input
+                        type="datetime-local"
+                        value={startAt}
+                        onChange={(e) => setStartAt(e.target.value)}
+                      />
+                      <Field.HelperText>
+                        {t("start_hint", { timezone: event.placeTimezone })}
+                      </Field.HelperText>
+                    </Field.Root>
                     <Input
-                      type="number"
-                      min={0}
-                      step={1}
+                      inputMode="numeric"
                       value={capacity}
                       onChange={(e) => setCapacity(e.target.value)}
                       aria-label={t("capacity")}
@@ -235,6 +301,7 @@ export default function EventDetailDrawer({
                       <Button
                         onClick={saveEdit}
                         loading={saving}
+                        disabled={!startAt}
                         variant="success"
                       >
                         {t("save")}
@@ -284,6 +351,7 @@ export default function EventDetailDrawer({
                     <Textarea
                       value={cancelReason}
                       onChange={(e) => setCancelReason(e.target.value)}
+                      aria-label={t("cancel_reason_title")}
                       placeholder={t("cancel_reason_placeholder")}
                       rows={3}
                     />

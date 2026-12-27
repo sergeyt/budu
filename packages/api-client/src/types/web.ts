@@ -72,7 +72,7 @@ export type WebEventTemplate = {
   title: string;
   description?: string | null;
   infoUrl?: string | null;
-  dayOfWeek: number;
+  daysOfWeek: number[];
   localTime: string;
   durationMinutes?: number | null;
   capacity?: number | null;
@@ -112,6 +112,8 @@ export type TelegramLinkResponse = {
   instructions: string;
 };
 
+export type UpdatePreferencesBody = { locale: "ru" | "en" };
+
 /** Request bodies — mirror `lib/validation` without a zod dependency here. */
 export type CreatePlaceBody = {
   name: string;
@@ -137,7 +139,7 @@ export type CreateEventTemplateBody = {
   title: string;
   description?: string | null;
   infoUrl?: string | null;
-  dayOfWeek: number;
+  daysOfWeek: number[];
   localTime: string;
   durationMinutes?: number | null;
   capacity?: number | null;

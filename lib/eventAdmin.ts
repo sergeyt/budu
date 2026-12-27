@@ -1,0 +1,114 @@
+import { Prisma } from "@prisma/client";
+import { DateTime } from "luxon";
+import { after } from "next/server";
+import { updateEvent } from "@/lib/bot/registrations";
+import { errors } from "@/lib/error";
+import { lockEventForRegistration } from "@/lib/locks";
+import { log } from "@/lib/log";
+import { refreshAnnouncements } from "@/lib/notifications/announcements";
+import { notifyEventCancelled } from "@/lib/notifications/cancel";
+import { notifyEventMoved } from "@/lib/notifications/moved";
+import { notifyPromoted } from "@/lib/notifications/promotion";
+import { prisma } from "@/lib/prisma";
+
+/**
+ * Event changes shared by the web admin and the bot. Callers check first that
+ * the user may manage the event's place and that the event is not cancelled.
+ */
+export async function changeEvent(
+  req: Request,
+  eventId: string,
+  {
+    startAt,
+    ...data
+  }: Omit<Prisma.EventUpdateInput, "startAt"> & { startAt?: string },
+) {
+  const { event, previousStartAt, promotedUserIds } = await updateEvent(
+    eventId,
+    {
+      ...data,
+      ...(startAt && { startAt: await parseStartAt(eventId, startAt) }),
+    },
+  ).catch((err) => {
+    // The template already has an event at that time.
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === "P2002"
+    ) {
+      throw errors.eventTimeTaken();
+    }
+    throw err;
+  });
+  after(async () => {
+    for (const promotedId of promotedUserIds) {
+      await notifyPromoted({ req, eventId, userId: promotedId });
+    }
+    await refreshAnnouncements(eventId);
+    if (event.startAt.getTime() !== previousStartAt.getTime()) {
+      try {
+        await notifyEventMoved({
+          req,
+          eventId,
+          from: previousStartAt,
+          to: event.startAt,
+          skipUserIds: promotedUserIds,
+        });
+      } catch (err) {
+        log.error("notifyEventMoved failed", err, { eventId });
+      }
+    }
+  });
+  return event;
+}
+
+/** A time without an offset, as from a form field, is the venue's own. */
+async function parseStartAt(eventId: string, raw: string): Promise<Date> {
+  const current = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { startAt: true, place: { select: { timezone: true } } },
+  });
+  if (!current) {
+    throw errors.eventNotFound();
+  }
+  const next = DateTime.fromISO(raw, { zone: current.place.timezone });
+  if (!next.isValid) {
+    throw errors.invalidStartAt();
+  }
+  const moved = next.toMillis() !== current.startAt.getTime();
+  if (moved && next.toMillis() <= Date.now()) {
+    throw errors.startInPast();
+  }
+  return next.toJSDate();
+}
+
+export async function cancelEvent(
+  req: Request,
+  eventId: string,
+  reason: string,
+) {
+  const event = await prisma.$transaction(async (tx) => {
+    // With sign-ups held back, everyone signed up is told, and only once.
+    await lockEventForRegistration(tx, eventId);
+    const { count } = await tx.event.updateMany({
+      where: { id: eventId, status: "SCHEDULED" },
+      data: {
+        status: "CANCELLED",
+        cancelReason: reason,
+        cancelledAt: new Date(),
+      },
+    });
+    if (count === 0) {
+      throw errors.eventCancelled();
+    }
+    return await tx.event.findUniqueOrThrow({ where: { id: eventId } });
+  });
+  after(async () => {
+    await refreshAnnouncements(eventId);
+    try {
+      await notifyEventCancelled({ req, eventId, reason });
+    } catch (err) {
+      log.error("notifyEventCancelled failed", err, { eventId });
+    }
+  });
+  return event;
+}

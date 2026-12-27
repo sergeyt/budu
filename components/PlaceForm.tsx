@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Field, HStack, NativeSelect, VStack } from "@chakra-ui/react";
 import { ApiError } from "@budu/api-client";
 import { api } from "@/lib/api";
+import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
 import { Button, Heading, Input, Textarea, toast } from "@/ui/index";
 
 type Props = {
@@ -29,6 +30,13 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
   const [location, setLocation] = useState(place?.location ?? "");
   const [description, setDescription] = useState(place?.description ?? "");
   const [saving, setSaving] = useState(false);
+
+  const confirmDiscard = useUnsavedChanges(
+    name !== (place?.name ?? "") ||
+      timezone !== (place?.timezone ?? "") ||
+      location !== (place?.location ?? "") ||
+      description !== (place?.description ?? ""),
+  );
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -65,7 +73,9 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
   return (
     <form onSubmit={save}>
       <VStack align="stretch" gap={4} p={4} maxW="lg" mx="auto">
-        <Heading size="lg">{place ? t("edit") : t("add")}</Heading>
+        <Heading size="lg" as="h1">
+          {place ? t("edit") : t("add")}
+        </Heading>
         <Field.Root required>
           <Field.Label>{t("name")}</Field.Label>
           <Input value={name} onChange={(e) => setName(e.target.value)} />
@@ -116,7 +126,11 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
           <Button
             type="button"
             variant="outline"
-            onClick={() => router.push("/admin")}
+            onClick={() => {
+              if (confirmDiscard()) {
+                router.push("/admin");
+              }
+            }}
           >
             {t("back")}
           </Button>

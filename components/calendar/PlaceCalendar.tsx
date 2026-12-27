@@ -4,7 +4,9 @@ import "temporal-polyfill/global";
 import "@schedule-x/theme-default/dist/index.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocale } from "next-intl";
 import { Box } from "@chakra-ui/react";
+import { Loading, useColorMode } from "@/ui/index";
 import { ScheduleXCalendar, useNextCalendarApp } from "@schedule-x/react";
 import {
   createViewDay,
@@ -40,15 +42,24 @@ export default function PlaceCalendar({
   timezone,
   events,
   onRangeChange,
+  refreshKey = 0,
   onEventClick,
-  locale = "ru-RU",
 }: {
   timezone: string;
   events: CalendarEventItem[];
-  onRangeChange?: (from: Date, to: Date) => void;
+  /** `isLatest` turns false once another range is requested. */
+  onRangeChange?: (
+    from: Date,
+    to: Date,
+    isLatest: () => boolean,
+  ) => Promise<void>;
+  /** Change it to request the shown range again. */
+  refreshKey?: number;
   onEventClick?: (eventId: string) => void;
-  locale?: string;
 }) {
+  // en-GB rather than en-US: 24-hour clock, week starts on Monday.
+  const locale = useLocale() === "en" ? "en-GB" : "ru-RU";
+  const { colorMode } = useColorMode();
   const onRangeChangeRef = useRef(onRangeChange);
   const onEventClickRef = useRef(onEventClick);
   onRangeChangeRef.current = onRangeChange;
@@ -69,6 +80,41 @@ export default function PlaceCalendar({
       }),
     [events, timezone],
   );
+
+  const [loading, setLoading] = useState(false);
+  const lastRequest = useRef(0);
+  const lastRange = useRef<{
+    start: Temporal.ZonedDateTime;
+    end: Temporal.ZonedDateTime;
+  } | null>(null);
+  const reportRange = async (range: {
+    start: Temporal.ZonedDateTime;
+    end: Temporal.ZonedDateTime;
+  }) => {
+    lastRange.current = range;
+    const request = ++lastRequest.current;
+    const isLatest = () => request === lastRequest.current;
+    setLoading(true);
+    try {
+      await onRangeChangeRef.current?.(
+        new Date(range.start.epochMilliseconds),
+        new Date(range.end.epochMilliseconds),
+        isLatest,
+      );
+    } finally {
+      if (isLatest()) {
+        setLoading(false);
+      }
+    }
+  };
+
+  const reportRangeRef = useRef(reportRange);
+  reportRangeRef.current = reportRange;
+  useEffect(() => {
+    if (refreshKey > 0 && lastRange.current) {
+      void reportRangeRef.current(lastRange.current);
+    }
+  }, [refreshKey]);
 
   const calendar = useNextCalendarApp({
     views: [
@@ -114,11 +160,14 @@ export default function PlaceCalendar({
       onEventClick(calendarEvent) {
         onEventClickRef.current?.(String(calendarEvent.id));
       },
-      onRangeUpdate(range) {
-        const from = new Date(range.start.toString());
-        const to = new Date(range.end.toString());
-        onRangeChangeRef.current?.(from, to);
+      // `onRangeUpdate` skips the first range, so report that one here.
+      beforeRender($app) {
+        const range = $app.calendarState.range.value;
+        if (range) {
+          void reportRange(range);
+        }
       },
+      onRangeUpdate: reportRange,
     },
   });
 
@@ -136,19 +185,14 @@ export default function PlaceCalendar({
     calendar.events.set(mapped);
   }, [calendar, mapped]);
 
+  useEffect(() => {
+    if (calendar && colorMode) {
+      calendar.setTheme(colorMode);
+    }
+  }, [calendar, colorMode]);
+
   if (!ready || !calendar) {
-    return (
-      <Box
-        w="100%"
-        h="calc(100dvh - 4rem)"
-        minH="480px"
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-      >
-        …
-      </Box>
-    );
+    return <Loading w="100%" h="calc(100dvh - 4rem)" minH="480px" />;
   }
 
   return (
@@ -157,6 +201,8 @@ export default function PlaceCalendar({
       h="calc(100dvh - 4rem)"
       minH="480px"
       className="sx-calendar-wrap"
+      position="relative"
+      aria-busy={loading}
       css={{
         "& .sx-react-calendar-wrapper": {
           width: "100%",
@@ -166,6 +212,10 @@ export default function PlaceCalendar({
       }}
     >
       <ScheduleXCalendar calendarApp={calendar} />
+      {loading && (
+        // Lets clicks through, so moving on to another month isn't blocked.
+        <Loading position="absolute" inset={0} pointerEvents="none" />
+      )}
     </Box>
   );
 }

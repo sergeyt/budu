@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Badge, Box, HStack } from "@chakra-ui/react";
 import { Text, Heading, Card } from "@/ui/index";
 import {
@@ -26,6 +26,8 @@ export default function RegisterPanel({
   place: Place;
 }) {
   const t = useTranslations("register");
+  const tp = useTranslations("participants");
+  const locale = useLocale();
   const reg = useEventRegistration(event, user.id);
   const isSuperAdmin = user.role === UserRole.SUPERADMIN;
 
@@ -43,7 +45,12 @@ export default function RegisterPanel({
   }
 
   const trigger = (
-    <HStack cursor="pointer">
+    <HStack
+      as="button"
+      cursor="pointer"
+      aria-label={`${tp("participants_label")}: ${reg.confirmedCount}`}
+      data-testid="participants-open"
+    >
       <Badge colorPalette={reg.confirmedFull ? "red" : "green"} px={1}>
         {reg.confirmedCount}
         {reg.reservedCount > 0 && (
@@ -65,7 +72,11 @@ export default function RegisterPanel({
     </HStack>
   );
 
-  const at = formatEventDate(event.startAt, { t, locale: "ru" });
+  const at = formatEventDate(event.startAt, {
+    t,
+    locale,
+    timezone: place.timezone,
+  });
 
   return (
     <>

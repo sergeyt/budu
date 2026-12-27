@@ -10,3 +10,4 @@ export * from "./Text";
 export * from "./tooltip";
 export * from "./toaster";
 export * from "./Select";
+export * from "./Loading";

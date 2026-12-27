@@ -34,6 +34,8 @@ model User {
   // Telegram and OAuth users leave both null.
   username          String?        @unique
   passwordHash      String?
+  // Interface language ("ru" | "en"); null until the user picks one.
+  locale            String?
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @default(now()) @updatedAt
   accounts          Account[]
@@ -71,23 +73,24 @@ model Session {
 }
 
 model Place {
-  id          String                     @id @default(cuid())
-  name        String                     @unique
-  location    String?
-  description String?
-  infoUrl     String?
+  id           String                     @id @default(cuid())
+  name         String                     @unique
+  location     String?
+  description  String?
+  infoUrl      String?
   // IANA timezone for the place's physical location (e.g. "Europe/Moscow",
   // "Asia/Tbilisi"). Event templates inherit this when materializing into
   // concrete UTC `Event.startAt` instants. Stored on Place (not template)
   // because a place has one location and thus one canonical zone.
-  timezone    String                     @default("Europe/Moscow")
-  createdAt   DateTime                   @default(now())
-  updatedAt   DateTime                   @default(now()) @updatedAt
-  events      Event[]
-  templates   EventTemplate[]
-  admins      PlaceAdmin[]
+  timezone     String                     @default("Europe/Moscow")
+  createdAt    DateTime                   @default(now())
+  updatedAt    DateTime                   @default(now()) @updatedAt
+  events       Event[]
+  templates    EventTemplate[]
+  admins       PlaceAdmin[]
+  adminInvites PlaceAdminInvite[]
   // default channels under for all events for this place
-  channels    PlaceNotificationChannel[]
+  channels     PlaceNotificationChannel[]
 }
 
 model PlaceAdmin {
@@ -100,6 +103,17 @@ model PlaceAdmin {
   place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
 
   @@unique([userId, placeId])
+}
+
+/// Single-use link that makes whoever opens it in the bot a place admin.
+model PlaceAdminInvite {
+  // SHA-256 of the token in the link; the token itself is never stored.
+  tokenHash String    @id
+  placeId   String
+  place     Place     @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 }
 
 enum EventStatus {
@@ -125,6 +139,9 @@ model Event {
   // SetNull (not Cascade) so deleting a template doesn't wipe history.
   templateId      String?
   template        EventTemplate?             @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  // The template's time this event was made for. Stays put when the event is
+  // moved, so the template doesn't create the original again.
+  templateSlot    DateTime?
   // Records every live announcement posted for this event so the bot can
   // edit the same message instead of reposting. Shape:
   //   [{ chatId: string, messageId: number, lastRenderedAt: string,
@@ -139,6 +156,7 @@ model Event {
   channels        EventNotificationChannel[] // overrides/additions specific to this event
 
   @@unique([templateId, startAt])
+  @@unique([templateId, templateSlot])
   @@index([placeId, startAt])
   @@index([placeId, status, startAt])
 }
@@ -148,7 +166,7 @@ model Event {
 /// announcement to the configured channels at `startAt -
 /// announceOffsetMinutes`.
 ///
-/// Time is decomposed into (dayOfWeek, localTime, place.timezone). The
+/// Time is decomposed into (daysOfWeek, localTime, place.timezone). The
 /// materializer converts that to a UTC `Event.startAt`; the timezone
 /// lives on Place rather than here so all templates at one venue share
 /// it and admins can't typo it per-template.
@@ -159,8 +177,9 @@ model EventTemplate {
   title                 String
   description           String?
   infoUrl               String?
-  // ISO weekday: 1 = Monday … 7 = Sunday (matches Luxon's `weekday`).
-  dayOfWeek             Int
+  // ISO weekdays: 1 = Monday … 7 = Sunday (matches Luxon's `weekday`),
+  // sorted and unique; all seven = every day.
+  daysOfWeek            Int[]
   // Local time of day in `place.timezone`. Postgres TIME(0) rejects
   // invalid values at insert; Prisma surfaces it as a Date whose date
   // portion is the epoch — extract HH:MM:SS at the materializer.

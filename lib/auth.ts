@@ -107,6 +107,7 @@ export const authConfig: NextAuthConfig = {
           email: user.email,
           image: user.image,
           role: user.role ?? UserRole.USER,
+          locale: user.locale,
         },
       };
     },

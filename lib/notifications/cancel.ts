@@ -1,13 +1,11 @@
 import { formatEventWhen } from "@budu/api-client/announcement";
 import { prisma } from "@/lib/prisma";
-import { ChannelType } from "@/types/model";
-import { getEffectiveChannelsForEvent } from "./effectiveChannels";
-import { sendMessage as sendMaxMessage } from "./transports/max";
-import { sendTelegramMessage } from "./transports/telegram";
 import { getTranslations } from "@/lib/locale";
 import { log } from "@/lib/log";
+import { sendToEventChannels } from "./channels";
+import { messagePlayer } from "./player";
 
-/** Notify place channels that an event was cancelled (fire-and-forget safe). */
+/** Tell the event's channels and everyone signed up or waiting. */
 export async function notifyEventCancelled(opts: {
   req: Request;
   eventId: string;
@@ -15,19 +13,14 @@ export async function notifyEventCancelled(opts: {
 }) {
   const event = await prisma.event.findUnique({
     where: { id: opts.eventId },
-    include: { place: true },
+    include: {
+      place: true,
+      regs: { select: { userId: true }, orderBy: { createdAt: "asc" } },
+    },
   });
   if (!event) {
     log.warn("notifyEventCancelled: event not found", {
       eventId: opts.eventId,
-    });
-    return;
-  }
-
-  const channels = await getEffectiveChannelsForEvent(event.id);
-  if (!channels.length) {
-    log.info("notifyEventCancelled: no connected channels", {
-      eventId: event.id,
     });
     return;
   }
@@ -43,25 +36,19 @@ export async function notifyEventCancelled(opts: {
     t("cancelled_reason", { reason: opts.reason }),
   ].join("\n");
 
-  for (const channel of channels) {
-    try {
-      switch (channel.type) {
-        case ChannelType.TELEGRAM:
-          await sendTelegramMessage({
-            chatId: channel.target,
-            parseMode: "MarkdownV2",
-            text,
-          });
-          break;
-        case ChannelType.MAX:
-          await sendMaxMessage(channel.target, text);
-          break;
-      }
-    } catch (err) {
-      log.error("notifyEventCancelled: channel send failed", err, {
-        eventId: event.id,
-        channelType: channel.type,
-      });
-    }
+  await sendToEventChannels(event.id, text);
+  for (const { userId } of event.regs) {
+    await messagePlayer({
+      req: opts.req,
+      eventId: event.id,
+      userId,
+      text: ({ t, event, place, when, startAt }) =>
+        t("cancelled_dm", {
+          event,
+          place,
+          when: when(startAt),
+          reason: opts.reason,
+        }),
+    });
   }
 }

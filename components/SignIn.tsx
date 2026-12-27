@@ -65,6 +65,8 @@ export default function SignIn({ loginError, eventId }: Props) {
               name="username"
               autoComplete="username"
               placeholder={t("username")}
+              aria-label={t("username")}
+              spellCheck={false}
               data-testid="signin-username"
             />
             <Input
@@ -72,6 +74,7 @@ export default function SignIn({ loginError, eventId }: Props) {
               type="password"
               autoComplete="current-password"
               placeholder={t("password")}
+              aria-label={t("password")}
               data-testid="signin-password"
             />
             <Button type="submit" w="full" data-testid="signin-submit">

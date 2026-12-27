@@ -6,6 +6,7 @@ const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   resolve: {
     alias: {
+      "@/i18n": r("./i18n"),
       "@/lib": r("./lib"),
       "@/types": r("./types"),
       "@/components": r("./components"),

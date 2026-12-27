@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { nextOccurrencesUtc } from "@/lib/templates";
 import type { MaterializeResultDto } from "@/lib/bot/types";
 
-const HORIZON_DAYS = 8;
+const MIN_HORIZON_DAYS = 8;
 
 export async function materializeUpcoming(
   now: Date = new Date(),
@@ -23,11 +23,15 @@ export async function materializeUpcoming(
   for (const tpl of templates) {
     try {
       const occs = nextOccurrencesUtc({
-        dayOfWeek: tpl.dayOfWeek,
+        daysOfWeek: tpl.daysOfWeek,
         localTime: tpl.localTime,
         timezone: tpl.place.timezone,
         fromUtc: now,
-        daysAhead: HORIZON_DAYS,
+        // An event must exist before its announcement is due.
+        daysAhead: Math.max(
+          MIN_HORIZON_DAYS,
+          Math.ceil(tpl.announceOffsetMinutes / (24 * 60)) + 1,
+        ),
       });
       for (const startAt of occs) {
         const inserted = await insertOccurrence(tpl, startAt);
@@ -71,6 +75,7 @@ async function insertOccurrence(
         durationMinutes: tpl.durationMinutes,
         placeId: tpl.placeId,
         templateId: tpl.id,
+        templateSlot: startAt,
         capacity: tpl.capacity,
         reserveCapacity: tpl.reserveCapacity,
       },

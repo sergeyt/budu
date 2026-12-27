@@ -133,6 +133,14 @@ export const errors = {
     }),
   invalidStartAt: () =>
     new BadRequestError("Invalid startAt date", { code: "INVALID_START_AT" }),
+  startInPast: () =>
+    new BadRequestError("The event must start in the future", {
+      code: "START_IN_PAST",
+    }),
+  eventTimeTaken: () =>
+    new ConflictError("This template already has an event at that time", {
+      code: "EVENT_TIME_TAKEN",
+    }),
 
   // ===== Events =====
   eventNotFound: () =>
@@ -182,6 +190,12 @@ export const errors = {
   templateNotFound: () =>
     new NotFoundError("Event template not found", {
       code: "TEMPLATE_NOT_FOUND",
+    }),
+
+  // ===== Admin invites =====
+  adminInviteInvalid: () =>
+    new NotFoundError("Invite is invalid, used or expired", {
+      code: "ADMIN_INVITE_INVALID",
     }),
 
   // ===== Users =====

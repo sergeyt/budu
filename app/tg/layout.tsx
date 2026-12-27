@@ -11,7 +11,9 @@ export default function TgLayout({ children }: { children: ReactNode }) {
         strategy="beforeInteractive"
       />
       <UIProvider>
-        <main style={{ minHeight: "100vh", width: "100%" }}>{children}</main>
+        <main id="main" style={{ minHeight: "100vh", width: "100%" }}>
+          {children}
+        </main>
       </UIProvider>
     </>
   );

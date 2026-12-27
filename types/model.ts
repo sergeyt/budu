@@ -32,8 +32,8 @@ export type EventTemplate = {
   title: string;
   description: Opt<string>;
   infoUrl: Opt<string>;
-  /** ISO 1 = Mon … 7 = Sun. */
-  dayOfWeek: number;
+  /** ISO 1 = Mon … 7 = Sun, sorted; all seven = every day. */
+  daysOfWeek: number[];
   /**
    * Postgres TIME(0) surfaced by Prisma as a Date pinned to 1970-01-01
    * with the time-of-day populated. Use `dateToLocalTime` from

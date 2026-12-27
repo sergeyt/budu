@@ -10,9 +10,14 @@ with a shared `BOT_INTERNAL_TOKEN`.
 - `/start`, `/help`, `/login`, `/start login`, `/start ev_<eventId>` deep links
 - `/link` / `/unlink`, `/templates`, `/announce_next`
 - `/new_template` — DM wizard for place admins (grammy-conversations)
+- `/admin` — DM menu: cancel events, change places, turn templates on/off,
+  invite another admin with a single-use link;
+  super-admins also get chat link codes
 - Scheduled cron: materialize templates + post due announcements
 - Inline registration keyboard with HMAC-signed `callback_data`
 - **📋 List** opens a Telegram Mini App (`/tg/events/[id]`, `initData` auth)
+- `/calendar` opens the Mini App calendar in a private chat, and sends the public
+  calendar link in a group
 - Live announcement edits (debounced ≥5s)
 - ru/en command menus and user-facing strings (`bot/messages/`)
 - Optional Sentry (`SENTRY_DSN`)
@@ -86,7 +91,10 @@ Public Mini App API (Telegram `initData`, not bot token):
 
 | Route | Purpose |
 |-------|---------|
+| `GET /api/tg/calendar?place=:id` | upcoming events of a place |
 | `GET /api/tg/events/:id` | event + full participant list |
+| `PATCH /api/tg/events/:id` | edit the event (place admins) |
+| `POST /api/tg/events/:id/cancel` | cancel the event (place admins) |
 
 Business logic lives in `lib/bot/*` on the Next side (Prisma + advisory locks).
 

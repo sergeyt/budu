@@ -9,7 +9,8 @@
  *
  *   ```meta
  *   id: clxyz…          # present on export; stable update key
- *   when: Wed 19:00     # required (EN/RU weekday or ISO 1–7)
+ *   when: Wed 19:00     # required: weekdays (EN/RU or ISO 1–7), e.g.
+ *                       # `Mon, Wed 19:00` or `Daily 19:00`
  *   duration: 60
  *   capacity: 24
  *   reserve: 6
@@ -19,12 +20,15 @@
  *   ```
  */
 
+import { formatDuration, parseDuration } from "@/lib/duration";
+import { weekdayName } from "@/lib/templates";
+
 export type TemplateMarkdownFields = {
   id?: string;
   title: string;
   description: string | null;
   infoUrl: string | null;
-  dayOfWeek: number;
+  daysOfWeek: number[];
   localTime: string;
   durationMinutes: number | null;
   capacity: number | null;
@@ -79,15 +83,8 @@ const WEEKDAY_ALIASES: Record<string, number> = {
   воскресенье: 7,
 };
 
-const WEEKDAY_EXPORT = [
-  "Mon",
-  "Tue",
-  "Wed",
-  "Thu",
-  "Fri",
-  "Sat",
-  "Sun",
-] as const;
+const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+const EVERY_DAY_ALIASES = ["daily", "every day", "ежедневно", "каждый день"];
 
 const META_FENCE = /^```meta\s*$/i;
 const META_CLOSE = /^```\s*$/;
@@ -102,7 +99,7 @@ export function serializeTemplatesMarkdown(
     title: string;
     description?: string | null;
     infoUrl?: string | null;
-    dayOfWeek: number;
+    daysOfWeek: number[];
     localTime: string | Date;
     durationMinutes?: number | null;
     capacity?: number | null;
@@ -129,16 +126,16 @@ capacity: 16
         typeof t.localTime === "string"
           ? normalizeLocalTime(t.localTime)
           : formatUtcTime(t.localTime);
-      const day = WEEKDAY_EXPORT[t.dayOfWeek - 1];
-      if (!day) {
-        throw new Error(`invalid dayOfWeek: ${t.dayOfWeek}`);
-      }
+      const days =
+        t.daysOfWeek.length === 7
+          ? "Daily"
+          : t.daysOfWeek.map(weekdayName).join(", ");
 
       const meta: string[] = [];
       if (t.id) {
         meta.push(`id: ${t.id}`);
       }
-      meta.push(`when: ${day} ${localTime}`);
+      meta.push(`when: ${days} ${localTime}`);
       if (t.durationMinutes != null) {
         meta.push(`duration: ${t.durationMinutes}`);
       }
@@ -150,7 +147,7 @@ capacity: 16
       }
       const announce = t.announceOffsetMinutes ?? DEFAULT_ANNOUNCE;
       if (announce !== DEFAULT_ANNOUNCE) {
-        meta.push(`announce: ${formatAnnounce(announce)}`);
+        meta.push(`announce: ${formatDuration(announce)}`);
       }
       if (t.infoUrl) {
         meta.push(`url: ${t.infoUrl}`);
@@ -344,7 +341,7 @@ export function parseTemplatesMarkdown(
       title: section.title,
       description,
       infoUrl,
-      dayOfWeek: parsedWhen.dayOfWeek,
+      daysOfWeek: parsedWhen.daysOfWeek,
       localTime: parsedWhen.localTime,
       durationMinutes: duration.value,
       capacity: capacity.value,
@@ -444,28 +441,24 @@ function extractMeta(
 function parseWhen(
   raw: string,
 ):
-  | { ok: true; dayOfWeek: number; localTime: string }
+  | { ok: true; daysOfWeek: number[]; localTime: string }
   | { ok: false; message: string } {
   const m = /^(.+?)\s+(\d{1,2}:\d{2}(?::\d{2})?)$/.exec(raw.trim());
   if (!m) {
     return {
       ok: false,
-      message: `Invalid when: ${JSON.stringify(raw)} (expected e.g. Wed 19:00)`,
+      message: `Invalid when: ${JSON.stringify(raw)} (expected e.g. Wed 19:00, Mon, Wed 19:00 or Daily 19:00)`,
     };
   }
-  const dayRaw = m[1].replace(/,/g, "").trim().toLowerCase();
+  const daysRaw = m[1].replace(/,/g, " ").trim().toLowerCase();
   const timeRaw = m[2];
 
-  let dayOfWeek: number | undefined;
-  if (/^\d+$/.test(dayRaw)) {
-    const n = Number(dayRaw);
-    if (n >= 1 && n <= 7) {
-      dayOfWeek = n;
-    }
-  } else {
-    dayOfWeek = WEEKDAY_ALIASES[dayRaw];
-  }
-  if (dayOfWeek == null) {
+  const days = EVERY_DAY_ALIASES.includes(daysRaw)
+    ? EVERY_DAY
+    : daysRaw
+        .split(/\s+/)
+        .map((d) => (/^[1-7]$/.test(d) ? Number(d) : WEEKDAY_ALIASES[d]));
+  if (days.some((d) => d == null)) {
     return {
       ok: false,
       message: `Unknown weekday in when: ${JSON.stringify(m[1])}`,
@@ -475,7 +468,7 @@ function parseWhen(
   try {
     return {
       ok: true,
-      dayOfWeek,
+      daysOfWeek: [...new Set(days)].sort(),
       localTime: normalizeLocalTime(timeRaw),
     };
   } catch {
@@ -489,36 +482,11 @@ function parseWhen(
 function parseAnnounce(
   raw: string,
 ): { ok: true; minutes: number } | { ok: false; message: string } {
-  const s = raw.trim().toLowerCase();
-  if (/^\d+$/.test(s)) {
-    const minutes = Number(s);
-    if (minutes > 60 * 24 * 30) {
-      return {
-        ok: false,
-        message: `announce out of range: ${minutes} minutes (max 30d)`,
-      };
-    }
-    return { ok: true, minutes };
-  }
-
-  // Compact forms: 24h, 1d, 90m, or compounds: 1d 2h, 2h 30m
-  const tokens = [...s.matchAll(/(\d+)\s*(d|h|m)\b/g)];
-  let minutes = 0;
-  for (const match of tokens) {
-    const n = Number(match[1]);
-    if (match[2] === "d") {
-      minutes += n * 24 * 60;
-    } else if (match[2] === "h") {
-      minutes += n * 60;
-    } else {
-      minutes += n;
-    }
-  }
-  const leftover = s.replace(/(\d+)\s*(d|h|m)\b/g, "").replace(/\s+/g, "");
-  if (tokens.length === 0 || leftover !== "") {
+  const minutes = parseDuration(raw);
+  if (minutes === null) {
     return {
       ok: false,
-      message: `Invalid announce: ${JSON.stringify(raw)} (use minutes or e.g. 24h, 1d)`,
+      message: `Invalid announce: ${JSON.stringify(raw)} (use minutes or e.g. 24h, 1d 12h)`,
     };
   }
   if (minutes > 60 * 24 * 30) {
@@ -585,24 +553,4 @@ function formatUtcTime(d: Date): string {
   const hh = String(d.getUTCHours()).padStart(2, "0");
   const mm = String(d.getUTCMinutes()).padStart(2, "0");
   return `${hh}:${mm}`;
-}
-
-function formatAnnounce(minutes: number): string {
-  if (minutes === 0) {
-    return "0";
-  }
-  const days = Math.floor(minutes / (24 * 60));
-  const hours = Math.floor((minutes % (24 * 60)) / 60);
-  const mins = minutes % 60;
-  const parts: string[] = [];
-  if (days) {
-    parts.push(`${days}d`);
-  }
-  if (hours) {
-    parts.push(`${hours}h`);
-  }
-  if (mins) {
-    parts.push(`${mins}m`);
-  }
-  return parts.join(" ") || "0";
 }

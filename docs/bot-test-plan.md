@@ -312,7 +312,7 @@ In an unlinked chat:
 ### 3.2 Bot wizard (DM only)
 
 1. DM bot as **place admin**: `/new_template`.
-2. Walk through: pick place → title → day (1–7) → time `HH:MM` → capacity (or
+2. Walk through: pick place → title → days (buttons, then Done) → time `HH:MM` → capacity (or
    `-`).
 3. **Expect:** confirmation with title + place.
 
@@ -320,8 +320,22 @@ In an unlinked chat:
 |------|--------|
 | Run in group chat | “DM only” message |
 | Non-admin user | “no places” |
-| Invalid day/time/capacity | Validation error, wizard stops |
+| Done with no day chosen | Alert, wizard keeps asking |
+| Invalid time/capacity | Validation error, wizard stops |
 | Send `/cancel` mid-wizard | “Cancelled.” |
+
+### 3.2a `/admin` menu (DM only)
+
+| Case | Expect |
+|------|--------|
+| Place admin | Own places only; no “Link a chat” button |
+| SUPERADMIN | All places; “Link a chat” sends a `/link` command |
+| Event → change number of places | Waitlist moves up; announcement updates |
+| Event → cancel, send a reason | Event cancelled; announcement marked |
+| Send `/cancel` instead of a reason | Event is kept |
+| Tap a template | Turns off (⏸) or on (✅) |
+| Invite an admin, open the link from another account | That account manages the place via `/admin` |
+| Open the same link from a third account | “Used or expired” |
 
 ### 3.3 `/templates` in linked chat
 
@@ -429,6 +443,12 @@ testing on a real phone.
 
 | Case | Expect |
 |------|--------|
+| `/calendar` in a private chat → **📅 Calendar** | events by day; tapping one opens it |
+| `/calendar` in a linked group | public calendar link, no button |
+| Edit an event as the place's admin | saved; the announcement and the calendar show it |
+| Cancel an event as the place's admin | the club's chats and everyone signed up get a message with the reason |
+| Change an event's start time | announcement shows the new time; the club's chats and everyone signed up get a message with the old and new time |
+| Open an event as a player or another place's admin | no Edit or Cancel buttons |
 | Open outside Telegram | initData missing → auth error |
 | Wrong/old initData | 401 |
 | Stale announcement | keyboard still has old tunnel URL → fix env, restart bot, post again |

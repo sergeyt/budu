@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Badge, Box, HStack, VStack } from "@chakra-ui/react";
 import { Button, Text } from "@/ui/index";
 import { RegistrationStatus } from "@/types/model";
@@ -41,6 +41,7 @@ export default function RegistrationCta({
 }: Props) {
   const t = useTranslations("register");
   const err = useTranslations("errors");
+  const locale = useLocale();
   const {
     myReg,
     canReg,
@@ -75,21 +76,14 @@ export default function RegistrationCta({
       return null;
     }
     const zoned = timezone ? openAt.setZone(timezone) : openAt;
-    return zoned.toLocaleString(DateTime.DATETIME_SHORT);
-  }, [startAt, timezone, canReg, myReg]);
+    return zoned.toLocaleString(DateTime.DATETIME_SHORT, { locale });
+  }, [startAt, timezone, canReg, myReg, locale]);
 
   if (signedOut) {
     return (
       <VStack align="stretch" gap={2} w="full">
-        <Button
-          w="full"
-          cta
-          data-testid="sign-in-to-register"
-          onClick={() => {
-            window.location.href = signInHref ?? "/";
-          }}
-        >
-          {t("sign_in_to_register")}
+        <Button w="full" cta asChild data-testid="sign-in-to-register">
+          <a href={signInHref ?? "/"}>{t("sign_in_to_register")}</a>
         </Button>
       </VStack>
     );

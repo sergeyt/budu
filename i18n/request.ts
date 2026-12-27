@@ -1,19 +1,17 @@
-import { auth } from "@/lib/auth";
+import { cookies } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
-import { locales, defaultLocale } from "./routing";
+import { auth } from "@/lib/auth";
+import { LOCALE_COOKIE, toLocale } from "./routing";
 
-export default getRequestConfig(async ({ locale: locale0 }) => {
+async function preferredLocale() {
   const session = await auth();
-  // TODO: add preferredLanguage prop to the user model + session and read it here
-  const preferred = (
-    session?.user as { preferredLanguage?: string } | undefined
-  )?.preferredLanguage;
+  return (
+    session?.user?.locale ?? (await cookies()).get(LOCALE_COOKIE)?.value ?? null
+  );
+}
 
-  const locale1 = locale0 || preferred || defaultLocale;
-  const locale = (locales as readonly string[]).includes(locale1)
-    ? (locale1 as (typeof locales)[number])
-    : defaultLocale;
-
+export default getRequestConfig(async ({ locale: explicit }) => {
+  const locale = toLocale(explicit ?? (await preferredLocale()));
   return {
     locale,
     messages: (await import(`../messages/${locale}.json`)).default,

@@ -1,36 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
-import { NextIntlClientProvider, useLocale, useTranslations } from "next-intl";
-import { Box, Spinner, VStack } from "@chakra-ui/react";
-import { ApiError } from "@budu/api-client";
-import { Heading, Text } from "@/ui/index";
+import { useEffect, useState, useTransition } from "react";
+import NextLink from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { Box, VStack } from "@chakra-ui/react";
+import { Heading, Link, Loading, Text } from "@/ui/index";
 import ParticipantLists from "@/components/ParticipantLists";
 import RegistrationCta from "@/components/RegistrationCta";
-import { createTgEventsApi, type TgEventState } from "@/lib/api";
+import TgEventAdmin from "@/components/TgEventAdmin";
+import TgShell, {
+  errorKey,
+  TgError,
+  type TgMessages,
+  useInitData,
+} from "@/components/TgShell";
+import { createTgApi, type TgEventState } from "@/lib/api";
 import { canRegisterNow } from "@/lib/util";
 import type { Registration } from "@/types/model";
 
-type TelegramWebApp = {
-  initData: string;
-  initDataUnsafe?: { user?: { language_code?: string } };
-  ready: () => void;
-  expand: () => void;
-  isVersionAtLeast?: (version: string) => boolean;
-  showConfirm?: (text: string, done: (ok: boolean) => void) => void;
-};
-
-declare global {
-  interface Window {
-    Telegram?: { WebApp?: TelegramWebApp };
-  }
-}
-
-type Locale = "ru" | "en";
-// biome-ignore lint/suspicious/noExplicitAny: next-intl message tree
-export type TgMessages = Record<Locale, any>;
-
-/** Picks the player's Telegram language, which only the client knows. */
 export default function TgEventPage({
   eventId,
   messages,
@@ -38,33 +25,10 @@ export default function TgEventPage({
   eventId: string;
   messages: TgMessages;
 }) {
-  const [locale, setLocale] = useState<Locale | null>(null);
-
-  useEffect(() => {
-    const tg = window.Telegram?.WebApp;
-    tg?.ready();
-    tg?.expand();
-    const code =
-      tg?.initDataUnsafe?.user?.language_code ?? navigator.language ?? "";
-    // Same rule as the bot (`bot/src/i18n.ts`).
-    setLocale(code.toLowerCase().startsWith("ru") ? "ru" : "en");
-  }, []);
-
-  if (!locale) {
-    return <Loading />;
-  }
   return (
-    <NextIntlClientProvider locale={locale} messages={messages[locale]}>
+    <TgShell messages={messages}>
       <TgEvent eventId={eventId} />
-    </NextIntlClientProvider>
-  );
-}
-
-function Loading() {
-  return (
-    <Box p={8} textAlign="center">
-      <Spinner />
-    </Box>
+    </TgShell>
   );
 }
 
@@ -76,45 +40,28 @@ function confirmInTelegram(text: string): Promise<boolean> {
   return new Promise((resolve) => tg.showConfirm?.(text, resolve));
 }
 
-const ERROR_KEYS: Record<string, string> = {
-  UNAUTHORIZED: "session_expired",
-  EVENT_NOT_FOUND: "not_found",
-  EVENT_CANCELLED: "cancelled",
-  REGISTRATION_WINDOW_CLOSED: "window_closed",
-  EVENT_AND_RESERVE_FULL: "full",
-};
-
 function TgEvent({ eventId }: { eventId: string }) {
   const t = useTranslations("mini_app");
   const locale = useLocale();
+  const { initData, missing } = useInitData();
   const [state, setState] = useState<TgEventState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(missing);
   const [isPending, startTransition] = useTransition();
-  const initData = window.Telegram?.WebApp?.initData ?? "";
-
-  const describe = useCallback(
-    (err: unknown, fallback: "load_failed" | "unconfirmed") => {
-      const key = err instanceof ApiError && err.code && ERROR_KEYS[err.code];
-      return t(key || fallback);
-    },
-    [t],
-  );
 
   useEffect(() => {
     if (!initData) {
-      setError(t("open_in_telegram"));
       return;
     }
-    createTgEventsApi(initData)
+    createTgApi(initData)
       .get(eventId)
-      .then(setState, (err) => setError(describe(err, "load_failed")));
-  }, [eventId, initData, t, describe]);
+      .then(setState, (err) => setError(t(errorKey(err, "load_failed"))));
+  }, [eventId, initData, t]);
 
   if (!state) {
-    return error ? <ErrorText>{error}</ErrorText> : <Loading />;
+    return error ? <TgError>{error}</TgError> : <Loading />;
   }
 
-  const { event, participants, userId, myStatus } = state;
+  const { event, participants, userId, myStatus, canEdit } = state;
   const count = (status: string) =>
     participants.filter((p) => p.status === status).length;
   const confirmedCount = count("CONFIRMED");
@@ -133,12 +80,12 @@ function TgEvent({ eventId }: { eventId: string }) {
       ) {
         return;
       }
-      const api = createTgEventsApi(initData);
+      const api = createTgApi(initData);
       setError(null);
       try {
         setState(await api[action](eventId));
       } catch (err) {
-        setError(describe(err, "unconfirmed"));
+        setError(t(errorKey(err, "unconfirmed")));
         // The change may have been saved, or someone else took the place.
         await api.get(eventId).then(setState, () => {});
       }
@@ -156,6 +103,14 @@ function TgEvent({ eventId }: { eventId: string }) {
   return (
     <Box p={4} maxW="md" mx="auto">
       <VStack align="stretch" gap={4}>
+        <Link asChild alignSelf="start">
+          <NextLink
+            href={`/tg/calendar?place=${event.placeId}`}
+            prefetch={false}
+          >
+            ← {t("calendar")}
+          </NextLink>
+        </Link>
         <Box>
           <Heading size="md">{event.title}</Heading>
           <Text muted fontSize="sm">
@@ -171,7 +126,13 @@ function TgEvent({ eventId }: { eventId: string }) {
           )}
         </Box>
 
-        {error && <ErrorText>{error}</ErrorText>}
+        {event.description && (
+          <Text whiteSpace="pre-wrap" wordBreak="break-word">
+            {event.description}
+          </Text>
+        )}
+
+        {error && <TgError>{error}</TgError>}
         {event.status === "CANCELLED" ? (
           <Text fontWeight="semibold" color="red.500">
             {t("cancelled")}
@@ -199,6 +160,18 @@ function TgEvent({ eventId }: { eventId: string }) {
           />
         )}
 
+        {canEdit && event.status !== "CANCELLED" && (
+          <TgEventAdmin
+            event={event}
+            onSave={async (changes) =>
+              setState(await createTgApi(initData).update(eventId, changes))
+            }
+            onCancelEvent={async (reason) =>
+              setState(await createTgApi(initData).cancelEvent(eventId, reason))
+            }
+          />
+        )}
+
         <ParticipantLists
           participants={regs}
           highlightUserId={userId ?? undefined}
@@ -206,13 +179,5 @@ function TgEvent({ eventId }: { eventId: string }) {
         />
       </VStack>
     </Box>
-  );
-}
-
-function ErrorText({ children }: { children: string }) {
-  return (
-    <Text color="red.500" p={2} role="alert" data-testid="mini-app-error">
-      {children}
-    </Text>
   );
 }

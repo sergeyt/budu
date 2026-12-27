@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { redirect, notFound } from "next/navigation";
-import { Box, Text } from "@chakra-ui/react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
 import AdminCalendarClient from "@/components/calendar/AdminCalendarClient";
+import { Loading } from "@/ui/index";
 
 export const dynamic = "force-dynamic";
 
@@ -34,13 +34,7 @@ export default async function AdminPlaceCalendarPage({
   }
 
   return (
-    <Suspense
-      fallback={
-        <Box p={6}>
-          <Text>…</Text>
-        </Box>
-      }
-    >
+    <Suspense fallback={<Loading minH="50dvh" />}>
       <AdminCalendarClient
         placeId={place.id}
         placeName={place.name}

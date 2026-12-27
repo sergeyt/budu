@@ -1,0 +1,193 @@
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@^1.0.0";
+
+Deno.env.set("TELEGRAM_BOT_TOKEN", "123:test-token");
+Deno.env.set("TELEGRAM_LINK_SECRET", "test-link-secret-0123456789");
+Deno.env.set("BOT_INTERNAL_TOKEN", "test-internal-token-0123456789");
+Deno.env.set("API_BASE_URL", "http://web.test");
+const { createBot } = await import("@/bot.ts");
+
+type Call = { method: string; path: string; body: Record<string, unknown> };
+
+const PLACE = { id: "p1", name: "Club" };
+const EVENT = {
+  id: "ev_1",
+  title: "Ladder",
+  startAt: "2027-01-06T16:00:00.000Z",
+  capacity: 10,
+  status: "SCHEDULED",
+  placeId: "p1",
+  placeName: "Club",
+  placeTimezone: "Europe/Moscow",
+};
+
+/** The real bot, with Telegram and the web app replaced by recorders. */
+function setup() {
+  const bot = createBot();
+  bot.botInfo = {
+    id: 1,
+    is_bot: true,
+    first_name: "b",
+    username: "b_bot",
+  } as typeof bot.botInfo;
+  const sent: Call[] = [];
+  const requests: Call[] = [];
+  bot.api.config.use((_prev, method, payload) => {
+    sent.push({
+      method,
+      path: "",
+      body: payload as Record<string, unknown>,
+    });
+    // deno-lint-ignore no-explicit-any
+    return Promise.resolve({ ok: true, result: { message_id: 1 } } as any);
+  });
+
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const path = String(input).replace("http://web.test/api/internal/bot", "");
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    requests.push({ method: init?.method ?? "GET", path, body });
+    const reply = path.endsWith("/admin-places")
+      ? [PLACE]
+      : path.endsWith("/admin-invite")
+      ? { token: "tok-en_1" }
+      : path.startsWith("/places/p1/admin")
+      ? { place: PLACE, isSuperAdmin: false, events: [EVENT], templates: [] }
+      : path === "/admin-invites/accept"
+      ? { placeName: "Club", alreadyAdmin: false }
+      : path.endsWith("/participants")
+      ? []
+      : path === "/events/ev_1"
+      ? EVENT
+      : { id: "t1", title: "Daily", ok: true };
+    return Promise.resolve(Response.json(reply));
+  };
+
+  let id = 0;
+  const from = { id: 7, is_bot: false, first_name: "A", language_code: "en" };
+  const chat = { id: 7, type: "private" as const, first_name: "A" };
+  const message = (text: string) => ({
+    message_id: ++id,
+    date: 0,
+    chat,
+    from,
+    text,
+    ...(text.startsWith("/") && {
+      entities: [{
+        type: "bot_command" as const,
+        offset: 0,
+        length: text.split(" ")[0].length,
+      }],
+    }),
+  });
+  return {
+    sent,
+    requests,
+    say: (text: string) =>
+      bot.handleUpdate({ update_id: ++id, message: message(text) }),
+    tap: (data: string) =>
+      bot.handleUpdate({
+        update_id: ++id,
+        callback_query: {
+          id: String(id),
+          from,
+          chat_instance: "c",
+          data,
+          message: message("menu"),
+        },
+      }),
+    lastText: () => String(sent.findLast((c) => c.body.text)?.body.text),
+    changes: () =>
+      requests.filter((r) => r.method === "PATCH" || r.method === "DELETE"),
+    restore: () => {
+      globalThis.fetch = realFetch;
+    },
+  };
+}
+
+Deno.test("/new_template: weekdays are chosen with buttons", async () => {
+  const t = setup();
+  try {
+    await t.say("/new_template");
+    await t.say("1");
+    await t.say("Daily");
+    await t.tap("day:done"); // nothing chosen yet, so it keeps asking
+    await t.tap("day:5");
+    await t.tap("day:1");
+    await t.tap("day:done");
+    await t.say("19:00");
+    await t.say("-");
+    const created = t.requests.find((r) => r.path === "/places/p1/templates");
+    assertEquals(created?.body.daysOfWeek, [1, 5]);
+    assertEquals(created?.body.localTime, "19:00");
+  } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/admin: menu leads to an event and changes its places", async () => {
+  const t = setup();
+  try {
+    await t.say("/admin");
+    await t.tap("adm:place:p1");
+    await t.tap("adm:events:p1");
+    await t.tap("adm:event:ev_1");
+    assertStringIncludes(t.lastText(), "Registered: 0 of 10");
+    await t.tap("adm:cap:ev_1");
+    await t.say("lots");
+    await t.say("12");
+    assertEquals(t.changes(), [{
+      method: "PATCH",
+      path: "/events/ev_1/admin",
+      body: { telegramUserId: 7, capacity: 12 },
+    }]);
+  } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/admin: a new question replaces the unanswered one", async () => {
+  const t = setup();
+  try {
+    await t.tap("adm:cap:ev_1");
+    await t.tap("adm:cancel:ev_1");
+    await t.say("No hall today");
+    assertEquals(t.changes(), [{
+      method: "DELETE",
+      path: "/events/ev_1/admin",
+      body: { telegramUserId: 7, reason: "No hall today" },
+    }]);
+  } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/admin: a command instead of a reason keeps the event", async () => {
+  const t = setup();
+  try {
+    await t.tap("adm:cancel:ev_1");
+    await t.say("/cancel");
+    await t.say("some text");
+    assertEquals(t.changes(), []);
+  } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/admin: an invite link carries its token back to the server", async () => {
+  const t = setup();
+  try {
+    await t.tap("adm:invite:p1");
+    const payload = t.lastText().match(/t\.me\/b_bot\?start=(\S+)/)?.[1];
+    assertEquals(payload, "adm_tok-en_1");
+    await t.say(`/start ${payload}`);
+    const accepted = t.requests.find((r) => r.path === "/admin-invites/accept");
+    assertEquals(accepted?.body, {
+      token: "tok-en_1",
+      telegramUserId: 7,
+      firstName: "A",
+    });
+    assertStringIncludes(t.lastText(), "now an admin of “Club”");
+  } finally {
+    t.restore();
+  }
+});

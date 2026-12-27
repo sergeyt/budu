@@ -1,0 +1,391 @@
+import { type Bot, type Context, InlineKeyboard } from "grammy";
+import { type Conversation, createConversation } from "@grammyjs/conversations";
+import { escapeHtml, formatEventWhen } from "@budu/api-client/announcement";
+import { api, ApiError, type EventRow } from "@/api/client.ts";
+import { webAppBaseUrl } from "@/config.ts";
+import type { BotContext } from "@/context.ts";
+import { localeFrom, tr } from "@/i18n.ts";
+import { readText } from "@/services/conversation.ts";
+import { formatDays } from "@/services/days.ts";
+
+/** `t.me/<bot>?start=adm_<token>` opens an admin invite. */
+const INVITE_PREFIX = "adm_";
+
+/**
+ * `/admin` — a menu for managing places from a private chat.
+ *
+ * Buttons carry `adm:<view>:<id>`. They are not signed: the server checks the
+ * rights of whoever taps, on every request.
+ */
+type View = { text: string; keyboard: InlineKeyboard };
+
+async function placesView(ctx: BotContext, userId: number): Promise<View> {
+  const places = await api.admin.listPlaces(userId);
+  const keyboard = new InlineKeyboard();
+  for (const place of places) {
+    keyboard.text(place.name, `adm:place:${place.id}`).row();
+  }
+  return {
+    text: tr(ctx, places.length > 0 ? "admin.pick_place" : "wizard.no_places"),
+    keyboard,
+  };
+}
+
+async function placeView(
+  ctx: BotContext,
+  userId: number,
+  placeId: string,
+): Promise<View> {
+  const { place, isSuperAdmin } = await api.admin.getPlace(placeId, userId);
+  const keyboard = new InlineKeyboard()
+    .text(tr(ctx, "admin.events"), `adm:events:${placeId}`)
+    .text(tr(ctx, "admin.templates"), `adm:tpls:${placeId}`)
+    .row()
+    .text(tr(ctx, "admin.invite"), `adm:invite:${placeId}`)
+    .row();
+  if (isSuperAdmin) {
+    keyboard.text(tr(ctx, "admin.link_chat"), `adm:link:${placeId}`).row();
+  }
+  const base = webAppBaseUrl();
+  // Telegram rejects the whole message when a button links to localhost.
+  if (base.startsWith("https://")) {
+    keyboard
+      .webApp(
+        tr(ctx, "admin.calendar"),
+        `${base}/tg/calendar?place=${placeId}`,
+      )
+      .row()
+      .url(tr(ctx, "admin.web"), `${base}/admin/places/${placeId}/calendar`)
+      .row();
+  }
+  return {
+    text: `📍 <b>${escapeHtml(place.name)}</b>`,
+    keyboard: keyboard.text(tr(ctx, "admin.back"), "adm:places:"),
+  };
+}
+
+async function eventsView(
+  ctx: BotContext,
+  userId: number,
+  placeId: string,
+): Promise<View> {
+  const { events } = await api.admin.getPlace(placeId, userId);
+  const keyboard = new InlineKeyboard();
+  for (const event of events) {
+    const when = formatEventWhen(
+      event.startAt,
+      event.placeTimezone,
+      localeFrom(ctx),
+    );
+    keyboard.text(`${when} · ${event.title}`, `adm:event:${event.id}`).row();
+  }
+  return {
+    text: tr(
+      ctx,
+      events.length > 0 ? "admin.events_title" : "admin.events_empty",
+    ),
+    keyboard: keyboard.text(tr(ctx, "admin.back"), `adm:place:${placeId}`),
+  };
+}
+
+async function eventText(ctx: BotContext, event: EventRow): Promise<string> {
+  const participants = await api.events.listParticipants(event.id);
+  const count = (status: string) =>
+    participants.filter((p) => p.status === status).length;
+  return [
+    `<b>${escapeHtml(event.title)}</b> — ${escapeHtml(event.placeName)}`,
+    `🗓 ${formatEventWhen(event.startAt, event.placeTimezone, localeFrom(ctx))}`,
+    tr(ctx, "admin.taken", {
+      confirmed: count("CONFIRMED"),
+      capacity: event.capacity ?? "∞",
+    }),
+    tr(ctx, "admin.waiting", { count: count("RESERVED") }),
+  ].join("\n");
+}
+
+async function eventView(ctx: BotContext, eventId: string): Promise<View> {
+  const event = await api.events.findById(eventId);
+  if (!event) {
+    return {
+      text: tr(ctx, "registration.event_not_found"),
+      keyboard: new InlineKeyboard().text(tr(ctx, "admin.back"), "adm:places:"),
+    };
+  }
+  const keyboard = new InlineKeyboard();
+  if (event.status !== "CANCELLED") {
+    keyboard
+      .text(tr(ctx, "admin.change_capacity"), `adm:cap:${eventId}`)
+      .row()
+      .text(tr(ctx, "admin.cancel_event"), `adm:cancel:${eventId}`)
+      .row();
+  }
+  return {
+    text: await eventText(ctx, event),
+    keyboard: keyboard.text(
+      tr(ctx, "admin.back"),
+      `adm:events:${event.placeId}`,
+    ),
+  };
+}
+
+async function templatesView(
+  ctx: BotContext,
+  userId: number,
+  placeId: string,
+): Promise<View> {
+  const { templates } = await api.admin.getPlace(placeId, userId);
+  const keyboard = new InlineKeyboard();
+  for (const tpl of templates) {
+    const days = formatDays(tpl.daysOfWeek, localeFrom(ctx));
+    keyboard
+      .text(
+        `${tpl.enabled ? "✅" : "⏸"} ${days} ${
+          tpl.localTime.slice(0, 5)
+        } · ${tpl.title}`,
+        `adm:${tpl.enabled ? "off" : "on"}:${tpl.id}:${placeId}`,
+      )
+      .row();
+  }
+  return {
+    text: tr(
+      ctx,
+      templates.length > 0 ? "admin.templates_title" : "admin.templates_empty",
+    ),
+    keyboard: keyboard.text(tr(ctx, "admin.back"), `adm:place:${placeId}`),
+  };
+}
+
+function errorText(ctx: BotContext, err: unknown): string {
+  const code = err instanceof ApiError ? err.code : undefined;
+  if (code === "FORBIDDEN") {
+    return tr(ctx, "admin.forbidden");
+  }
+  if (code === "EVENT_CANCELLED") {
+    return tr(ctx, "admin.event_cancelled");
+  }
+  console.error("[admin] action failed", err);
+  return tr(ctx, "admin.failed");
+}
+
+async function show(ctx: BotContext, view: View): Promise<void> {
+  await ctx.editMessageText(view.text, {
+    parse_mode: "HTML",
+    reply_markup: view.keyboard,
+  });
+}
+
+async function handleMenuTap(ctx: BotContext): Promise<void> {
+  const from = ctx.from;
+  const [, action, id = "", placeId = ""] =
+    ctx.callbackQuery?.data?.split(":") ?? [];
+  if (!from) {
+    return;
+  }
+
+  try {
+    switch (action) {
+      case "places":
+        await show(ctx, await placesView(ctx, from.id));
+        break;
+      case "place":
+        await show(ctx, await placeView(ctx, from.id, id));
+        break;
+      case "events":
+        await show(ctx, await eventsView(ctx, from.id, id));
+        break;
+      case "event":
+        await show(ctx, await eventView(ctx, id));
+        break;
+      case "tpls":
+        await show(ctx, await templatesView(ctx, from.id, id));
+        break;
+      case "on":
+      case "off":
+        await api.admin.setTemplateEnabled(id, from.id, action === "on");
+        await show(ctx, await templatesView(ctx, from.id, placeId));
+        break;
+      case "invite": {
+        const { token } = await api.admin.createInvite(id, from.id);
+        const { place } = await api.admin.getPlace(id, from.id);
+        await ctx.reply(
+          tr(ctx, "admin.invite_link", {
+            place: place.name,
+            link:
+              `https://t.me/${ctx.me.username}?start=${INVITE_PREFIX}${token}`,
+          }),
+          { link_preview_options: { is_disabled: true } },
+        );
+        break;
+      }
+      case "link": {
+        const { code } = await api.admin.mintLinkCode(id, from.id);
+        await ctx.reply(tr(ctx, "admin.link_code", { code }), {
+          parse_mode: "HTML",
+        });
+        break;
+      }
+      case "cap":
+      case "cancel":
+        // Drop a question left unanswered, or both would read the next reply.
+        await ctx.conversation.exit();
+        await ctx.conversation.enter(
+          action === "cap" ? "admin_capacity" : "admin_cancel",
+        );
+        break;
+    }
+    await ctx.answerCallbackQuery();
+  } catch (err) {
+    await ctx.answerCallbackQuery({
+      text: errorText(ctx, err),
+      show_alert: true,
+    });
+  }
+}
+
+/** Ask until `parse` accepts the reply; undefined when cancelled. */
+async function ask<T>(
+  conversation: Conversation<BotContext>,
+  ctx: BotContext,
+  keys: { prompt: string; invalid: string },
+  parse: (text: string) => { value: T } | null,
+): Promise<{ value: T } | undefined> {
+  await ctx.reply(tr(ctx, keys.prompt));
+  while (true) {
+    const text = await readText(conversation);
+    if (text === null) {
+      return undefined;
+    }
+    const parsed = parse(text);
+    if (parsed) {
+      return parsed;
+    }
+    await ctx.reply(tr(ctx, keys.invalid));
+  }
+}
+
+export function parseCapacity(text: string): { value: number | null } | null {
+  if (text === "-") {
+    return { value: null };
+  }
+  const value = Number(text);
+  // Postgres INTEGER limit.
+  return /^\d+$/.test(text) && value <= 2_147_483_647 ? { value } : null;
+}
+
+/** Run a change, then report the outcome in the chat. */
+async function runChange(
+  conversation: Conversation<BotContext>,
+  ctx: BotContext,
+  doneKey: string,
+  change: () => Promise<unknown>,
+): Promise<void> {
+  const text = await conversation.external(async () => {
+    try {
+      await change();
+      return tr(ctx, doneKey);
+    } catch (err) {
+      return errorText(ctx, err);
+    }
+  });
+  await ctx.reply(text);
+}
+
+async function capacityConversation(
+  conversation: Conversation<BotContext>,
+  ctx: BotContext,
+): Promise<void> {
+  const eventId = ctx.callbackQuery?.data?.split(":")[2];
+  const from = ctx.from;
+  if (!eventId || !from) {
+    return;
+  }
+  const answer = await ask(conversation, ctx, {
+    prompt: "admin.capacity_prompt",
+    invalid: "admin.capacity_invalid",
+  }, parseCapacity);
+  if (answer) {
+    await runChange(
+      conversation,
+      ctx,
+      "admin.capacity_saved",
+      () => api.admin.setCapacity(eventId, from.id, answer.value),
+    );
+  }
+}
+
+async function cancelConversation(
+  conversation: Conversation<BotContext>,
+  ctx: BotContext,
+): Promise<void> {
+  const eventId = ctx.callbackQuery?.data?.split(":")[2];
+  const from = ctx.from;
+  if (!eventId || !from) {
+    return;
+  }
+  const answer = await ask(
+    conversation,
+    ctx,
+    { prompt: "admin.cancel_prompt", invalid: "admin.cancel_invalid" },
+    (text) => text.length >= 3 && text.length <= 2000 ? { value: text } : null,
+  );
+  if (answer) {
+    await runChange(
+      conversation,
+      ctx,
+      "admin.cancel_done",
+      () => api.admin.cancelEvent(eventId, from.id, answer.value),
+    );
+  }
+}
+
+/** Token from an `adm_<token>` start payload. */
+export function parseInvitePayload(payload: string | null): string | null {
+  return payload?.startsWith(INVITE_PREFIX)
+    ? payload.slice(INVITE_PREFIX.length) || null
+    : null;
+}
+
+export async function handleAdminInvite(
+  ctx: Context,
+  token: string,
+): Promise<void> {
+  const from = ctx.from;
+  if (!from) {
+    return;
+  }
+  try {
+    const { placeName, alreadyAdmin } = await api.admin.acceptInvite(
+      token,
+      from.id,
+      { username: from.username, firstName: from.first_name },
+    );
+    await ctx.reply(
+      tr(ctx, alreadyAdmin ? "admin.invite_already" : "admin.invite_accepted", {
+        place: placeName,
+      }),
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "ADMIN_INVITE_INVALID") {
+      await ctx.reply(tr(ctx, "admin.invite_invalid"));
+      return;
+    }
+    console.error("[admin] accepting an invite failed", err);
+    await ctx.reply(tr(ctx, "admin.invite_failed"));
+  }
+}
+
+/** Requires the conversations plugin (see `registerTemplateWizard`). */
+export function registerAdminMenu(bot: Bot<BotContext>): void {
+  bot.use(createConversation(capacityConversation, "admin_capacity"));
+  bot.use(createConversation(cancelConversation, "admin_cancel"));
+
+  bot.command("admin", async (ctx) => {
+    if (ctx.chat.type !== "private" || !ctx.from) {
+      await ctx.reply(tr(ctx, "admin.dm_only"));
+      return;
+    }
+    const view = await placesView(ctx, ctx.from.id);
+    await ctx.reply(view.text, { reply_markup: view.keyboard });
+  });
+  bot.callbackQuery(/^adm:/, handleMenuTap);
+}

@@ -1,5 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { parseEventId } from "@/lib/signInReturn";
@@ -22,6 +23,7 @@ export default async function Home({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const t = await getTranslations("place_picker");
   const session = await auth();
   const user = session?.user;
   const params = await searchParams;
@@ -61,7 +63,7 @@ export default async function Home({
       );
     }
     if (!place) {
-      return <>Select place</>;
+      return <Box p={4}>{t("select")}</Box>;
     }
     return (
       <Box p={4}>
@@ -76,7 +78,7 @@ export default async function Home({
 
   return (
     <NarrowShell>
-      <Box w="full" as="main" display="grid" gap={4} bg="bg.page">
+      <Box w="full" as="main" id="main" display="grid" gap={4} bg="bg.page">
         <HomePromo />
         {user?.id && (
           <Box px={4}>

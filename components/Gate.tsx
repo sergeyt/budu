@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { Center } from "@chakra-ui/react";
 import { type User, UserRole } from "@/types/model";
 
@@ -10,11 +11,10 @@ export function SuperAdminGate({
   user: User;
   children: ReactNode;
 }) {
+  const t = useTranslations("super_admin");
   const allowed = user.role === UserRole.SUPERADMIN;
   if (!allowed) {
-    return (
-      <Center py={10}>Not authorized. Please contact application owner.</Center>
-    );
+    return <Center py={10}>{t("not_authorized")}</Center>;
   }
   return <>{children}</>;
 }

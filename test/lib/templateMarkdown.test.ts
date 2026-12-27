@@ -41,7 +41,7 @@ describe("parseTemplatesMarkdown", () => {
       id: "tpl_1",
       title: "Лесенка",
       description: "Открытая игра. Рейтинг не важен.",
-      dayOfWeek: 3,
+      daysOfWeek: [3],
       localTime: "19:00",
       durationMinutes: 60,
       capacity: 24,
@@ -53,7 +53,7 @@ describe("parseTemplatesMarkdown", () => {
     expect(result.templates[1]).toMatchObject({
       title: "Утренняя Заря",
       description: "Утренний слот.",
-      dayOfWeek: 6,
+      daysOfWeek: [6],
       localTime: "10:00",
       capacity: 4,
       announceOffsetMinutes: 48 * 60,
@@ -73,8 +73,27 @@ when: 1 07:30
     if (!result.ok) {
       return;
     }
-    expect(result.templates[0].dayOfWeek).toBe(1);
+    expect(result.templates[0].daysOfWeek).toEqual([1]);
     expect(result.templates[0].localTime).toBe("07:30");
+  });
+
+  it.each([
+    ["Mon, Wed,Fri", [1, 3, 5]],
+    ["вс пн", [1, 7]],
+    ["Wed, Wed", [3]],
+    ["Daily", [1, 2, 3, 4, 5, 6, 7]],
+    ["каждый день", [1, 2, 3, 4, 5, 6, 7]],
+  ])("reads several days from %j and writes them back", (days, expected) => {
+    const parsed = parseTemplatesMarkdown(
+      `# A\n\n\`\`\`meta\nwhen: ${days} 19:00\n\`\`\`\n`,
+    );
+    if (!parsed.ok) {
+      throw new Error(parsed.errors[0].message);
+    }
+    expect(parsed.templates[0].daysOfWeek).toEqual(expected);
+    expect(
+      parseTemplatesMarkdown(serializeTemplatesMarkdown(parsed.templates)),
+    ).toEqual(parsed);
   });
 
   it("returns line-oriented errors for bad meta", () => {

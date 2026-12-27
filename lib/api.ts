@@ -6,9 +6,11 @@ import type {
   CreateEvent,
   CreateEventTemplate,
   CreatePlace,
+  UpdateEvent,
   UpdateEventTemplate,
   UpdatePlace,
 } from "@/lib/validation";
+import type { loadTgCalendar } from "@/lib/tgCalendar";
 import type { EventDto, ParticipantDto } from "@/lib/bot/types";
 import type { Registration, RegistrationStatus } from "@/types/model";
 
@@ -38,13 +40,24 @@ export const api = {
 };
 
 /** Mini App client — identified by Telegram's signed initData. */
-export function createTgEventsApi(initData: string) {
+export function createTgApi(initData: string) {
   const tg = new ApiClient({
     auth: { kind: "headers", headers: { "x-telegram-init-data": initData } },
   });
   const path = (id: string) => `/api/tg/events/${encodeURIComponent(id)}`;
   return {
+    calendar: (placeId: string | null) =>
+      tg.fetch<TgCalendarState>(
+        `/api/tg/calendar${placeId ? `?place=${encodeURIComponent(placeId)}` : ""}`,
+      ),
     get: (id: string) => tg.fetch<TgEventState>(path(id)),
+    update: (id: string, body: UpdateTgEventBody) =>
+      tg.fetch<TgEventState>(path(id), { method: "PATCH", body }),
+    cancelEvent: (id: string, reason: string) =>
+      tg.fetch<TgEventState>(`${path(id)}/cancel`, {
+        method: "POST",
+        body: { reason },
+      }),
     register: (id: string) =>
       tg.fetch<TgEventState>(`${path(id)}/register`, { method: "POST" }),
     unregister: (id: string) =>
@@ -57,7 +70,15 @@ export type TgEventState = {
   participants: ParticipantDto[];
   userId: string | null;
   myStatus: ParticipantDto["status"] | null;
+  canEdit: boolean;
 };
+
+export type TgCalendarState = Awaited<ReturnType<typeof loadTgCalendar>>;
+
+export type UpdateTgEventBody = Pick<
+  z.infer<typeof UpdateEvent>,
+  "title" | "description" | "startAt" | "capacity"
+>;
 
 export type CreateEventBody = z.infer<typeof CreateEvent>;
 export type CreatePlaceBody = z.infer<typeof CreatePlace>;

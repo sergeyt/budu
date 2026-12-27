@@ -1,13 +1,10 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser, isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
 import { UpdateEvent } from "@/lib/validation";
-import { toDateTime } from "@/lib/util";
 import { errorMiddleware, errors } from "@/lib/error";
 import { getEventDetailForPlace } from "@/lib/calendar";
-import { updateEvent } from "@/lib/bot/registrations";
-import { notifyPromoted } from "@/lib/notifications/promotion";
-import { refreshAnnouncements } from "@/lib/notifications/announcements";
+import { changeEvent } from "@/lib/eventAdmin";
 
 type Params = { id?: string };
 
@@ -63,21 +60,5 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
     throw errors.invalidPayload("event", parsed.error.flatten());
   }
 
-  const data: Record<string, unknown> = { ...parsed.data };
-  if (parsed.data.startAt) {
-    const startDate = toDateTime(parsed.data.startAt);
-    if (!startDate.isValid) {
-      throw errors.invalidStartAt();
-    }
-    data.startAt = startDate.toJSDate();
-  }
-
-  const { event, promotedUserIds } = await updateEvent(eventId, data);
-  after(async () => {
-    for (const promotedId of promotedUserIds) {
-      await notifyPromoted({ req, eventId, userId: promotedId });
-    }
-    await refreshAnnouncements(eventId);
-  });
-  return NextResponse.json(event);
+  return NextResponse.json(await changeEvent(req, eventId, parsed.data));
 });

@@ -71,7 +71,14 @@ The bot must be a channel admin with **Post Messages** and **Edit Messages**.
 
 - Page: `/tg/events/[id]` — event, participants, sign-up and cancel (ru/en,
   from the player's Telegram language)
-- API, with header `X-Telegram-Init-Data`: `GET /api/tg/events/[id]`,
+- Page: `/tg/calendar?place=<id>` — a place's events from today on, by day.
+  `/calendar` in a private chat and the place menu in `/admin` open it
+- Admins of the event's place and super-admins can also edit the title,
+  description, start time and number of places, or cancel the event with a reason. They are
+  recognised by their Telegram account, so a website-only admin must run
+  `/link_account` first
+- API, with header `X-Telegram-Init-Data`: `GET /api/tg/calendar`,
+  `GET` and `PATCH /api/tg/events/[id]`, `POST /api/tg/events/[id]/cancel`,
   `POST` and `DELETE /api/tg/events/[id]/register`
 - Validation: [`lib/telegramInitData.ts`](../lib/telegramInitData.ts)
 
@@ -94,6 +101,13 @@ app can keep them. Other channels (MAX) get a new message per sign-up change.
 A player promoted from the waitlist also gets a private message
 ([`lib/notifications/promotion.ts`](../lib/notifications/promotion.ts)) if they
 have started the bot. Work runs after the response and never fails the user's request.
+
+When an admin changes the start time, the event's channels get a message with
+the old and new time, and so does everyone signed up or waiting who has started
+the bot ([`lib/notifications/moved.ts`](../lib/notifications/moved.ts)). Nothing
+is sent while nobody has signed up and nothing has been announced.
+
+A cancellation goes to the same people, with the reason.
 
 Legacy [`app/api/webhook/telegram`](../app/api/webhook/telegram/route.ts) may
 still exist for link/unlink during migration; the Deno bot is the primary

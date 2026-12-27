@@ -35,6 +35,36 @@ test("testuser can register and unregister on the home event card", async ({
   await page.getByTestId("registration-cta").click();
   await expect(page.getByTestId("registration-status")).toBeVisible();
 
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByTestId("registration-cta").click();
+  await expect(page.getByTestId("registration-status")).toBeVisible();
+
+  page.once("dialog", (dialog) => dialog.accept());
   await page.getByTestId("registration-cta").click();
   await expect(page.getByTestId("registration-status")).toHaveCount(0);
+});
+
+test("the participants sheet opens at once and shows a loader", async ({
+  page,
+  seed: _,
+}) => {
+  await loginAs(page, "testuser");
+  await page.getByTestId("registration-cta").click();
+  await expect(page.getByTestId("registration-status")).toBeVisible();
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/participants", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByTestId("participants-open").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByTestId("loading")).toBeVisible();
+
+  release();
+  await expect(sheet.getByText(/\(1\)/)).toBeVisible();
+  await expect(sheet.getByTestId("loading")).toHaveCount(0);
 });

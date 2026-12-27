@@ -116,7 +116,7 @@ async function main() {
     {
       placeId: crnt.id,
       title: "Лесенка (еженедельно)",
-      dayOfWeek: 3, // Wednesday
+      daysOfWeek: [3], // Wednesday
       localTime: time("19:00"),
       capacity: 24,
       reserveCapacity: 6,
@@ -125,7 +125,7 @@ async function main() {
     {
       placeId: dagomys.id,
       title: "Утренняя Заря (еженедельно)",
-      dayOfWeek: 6, // Saturday
+      daysOfWeek: [6], // Saturday
       localTime: time("10:00"),
       capacity: 4,
       reserveCapacity: 2,

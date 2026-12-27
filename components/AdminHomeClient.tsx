@@ -2,6 +2,7 @@
 
 import { Box, HStack, VStack } from "@chakra-ui/react";
 import { useTranslations } from "next-intl";
+import SettingsLink from "@/components/SettingsLink";
 import { Card, Heading, Link, Text } from "@/ui/index";
 
 export type AdminPlaceRow = {
@@ -18,23 +19,29 @@ export default function AdminHomeClient({
   isSuperAdmin: boolean;
 }) {
   const t = useTranslations("place_form");
+  const ta = useTranslations("admin");
+  const tc = useTranslations("calendar");
   return (
     <Box w="full" p={4}>
       <VStack align="stretch" gap={4}>
         <HStack justify="space-between">
-          <Heading size="lg">Admin</Heading>
-          {isSuperAdmin && (
-            <Link href="/admin/places/new" data-testid="admin-add-place">
-              {t("add")}
-            </Link>
-          )}
+          <Heading size="lg" as="h1">
+            {ta("title")}
+          </Heading>
+          <HStack>
+            {isSuperAdmin && (
+              <Link href="/admin/places/new" data-testid="admin-add-place">
+                {t("add")}
+              </Link>
+            )}
+            <SettingsLink />
+          </HStack>
         </HStack>
         {places.length === 0 ? (
           <Card.Root>
             <Card.Body>
               <Text muted fontSize="sm" data-testid="admin-empty">
-                You don't manage any places yet. Ask a super-admin to add you as
-                a PlaceAdmin.
+                {ta("empty")}
               </Text>
             </Card.Body>
           </Card.Root>
@@ -47,13 +54,13 @@ export default function AdminHomeClient({
                     href={`/admin/places/${p.id}/calendar`}
                     data-testid="admin-calendar-link"
                   >
-                    {p.name} — calendar
+                    {ta("calendar_link", { place: p.name })}
                   </Link>
                   <Link
                     href={`/admin/places/${p.id}/templates`}
                     data-testid="admin-templates-link"
                   >
-                    Templates
+                    {tc("templates_link")}
                   </Link>
                   {isSuperAdmin && (
                     <Link

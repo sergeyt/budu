@@ -10,7 +10,8 @@ import {
 } from "@chakra-ui/react";
 
 export const toast = createToaster({
-  placement: "bottom-end",
+  // At the top, so a toast never covers a form's buttons.
+  placement: "top-end",
   pauseOnPageIdle: true,
 });
 

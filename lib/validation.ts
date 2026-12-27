@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { locales } from "@/i18n/routing";
 import { ChannelType } from "@/types/model";
 
 // Opened as a link from the place picker.
@@ -54,7 +55,10 @@ const EventTemplateBase = z.object({
   description: z.string().nullish(),
   infoUrl: z.url().nullish(),
   // ISO 1 = Mon … 7 = Sun. Materializer + lib/templates.ts use the same.
-  dayOfWeek: z.number().int().min(1).max(7),
+  daysOfWeek: z
+    .array(z.number().int().min(1).max(7))
+    .min(1)
+    .transform((days) => [...new Set(days)].sort()),
   localTime,
   durationMinutes: z.number().int().min(1).nullish(),
   capacity: z.number().int().nonnegative().nullish(),
@@ -91,6 +95,10 @@ export const UpdateEvent = z.object({
 
 export const CancelEvent = z.object({
   reason: z.string().trim().min(3).max(2000),
+});
+
+export const UpdatePreferences = z.object({
+  locale: z.enum(locales),
 });
 
 export const PasswordLogin = z.object({
