@@ -64,6 +64,21 @@ const overlapping = (resourceIds: string[], start: Date, end: Date) => ({
   end_at: { gt: start },
 });
 
+/** Places whose online booking is on, with the first and last day offered. */
+export async function listBookablePlaces(now: Date = new Date()) {
+  const places = await prisma.place.findMany({
+    where: { booking_enabled: true },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, timezone: true, booking_days_ahead: true },
+  });
+  return places.map((p) => ({
+    id: p.id,
+    name: p.name,
+    first_date: lastBookableDate(p.timezone, 0, now),
+    last_date: lastBookableDate(p.timezone, p.booking_days_ahead, now),
+  }));
+}
+
 /** Slots of a day and what is free in each. Never says who booked. */
 export async function getDaySlots(
   placeId: string,

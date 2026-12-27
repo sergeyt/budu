@@ -35,8 +35,17 @@ import { GET as slots } from "@/app/api/places/[id]/slots/route";
 import { PATCH as setResource } from "@/app/api/resources/[id]/route";
 import { DELETE as tgCancel } from "@/app/api/tg/bookings/[id]/route";
 import { GET as tgMine, POST as tgBook } from "@/app/api/tg/bookings/route";
+import {
+  GET as botMine,
+  POST as botBook,
+} from "@/app/api/internal/bot/bookings/route";
+import { DELETE as botCancel } from "@/app/api/internal/bot/bookings/[id]/route";
+import { GET as botPlaces } from "@/app/api/internal/bot/bookings/places/route";
+import { GET as botSlots } from "@/app/api/internal/bot/bookings/slots/route";
 import { bookSlot } from "@/lib/bookings";
 import { materializeUpcoming } from "@/lib/bot/materialize";
+import { ApiClient } from "@budu/api-client";
+import { createBotApi } from "@budu/api-client/bot";
 import { flushAfter } from "./helpers/after";
 import { prisma } from "../helpers/db";
 import { makeEvent, makePlaceAdmin, makeUser } from "../helpers/factories";
@@ -284,6 +293,107 @@ describe("booking in the Mini App", () => {
 
     expect((await tg(tgCancel, NINO, booking.id)).status).toBe(200);
     expect((await tg(tgMine, NINO)).body.bookings).toEqual([]);
+  });
+});
+
+describe("booking in the bot", () => {
+  const TOKEN = "integration-bot-token";
+
+  /** The bot's own client, calling the routes without a network. */
+  const bot = (token = TOKEN) =>
+    createBotApi(
+      new ApiClient({
+        baseUrl: "http://localhost",
+        auth: { kind: "bearer", token },
+        fetch: async (input, init) => {
+          const url = new URL(String(input));
+          const path = url.pathname.replace("/api/internal/bot/bookings", "");
+          const id = path.slice(1);
+          const post = init?.method === "POST";
+          const route =
+            path === ""
+              ? post
+                ? botBook
+                : botMine
+              : path === "/places"
+                ? botPlaces
+                : path === "/slots"
+                  ? botSlots
+                  : botCancel;
+          return await (route as unknown as Handler)(
+            new NextRequest(url, {
+              method: init?.method,
+              headers: init?.headers,
+              body: init?.body as string,
+            }),
+            { params: Promise.resolve({ id }) },
+          );
+        },
+      }),
+    ).bookings;
+
+  beforeEach(() => {
+    vi.stubEnv("BOT_INTERNAL_TOKEN", TOKEN);
+  });
+
+  it("shows the website's slots and follows its rules", async () => {
+    const { place, first } = await openClub();
+    await prisma.place.create({ data: { name: "Booking is off here" } });
+    await call(setSettings, place.id, { max_bookings_per_user: 1 });
+    expect(await bot().places()).toEqual([
+      {
+        id: place.id,
+        name: "Club",
+        first_date: "2027-01-11",
+        last_date: "2027-01-25",
+      },
+    ]);
+
+    const web = await call(slots, place.id, undefined, "?date=2027-01-11");
+    const byPlace = await bot().slots({ place_id: place.id }, "2027-01-11");
+    expect(byPlace).toEqual({
+      place_id: place.id,
+      place_name: "Club",
+      ...web.body,
+    });
+    expect(await bot().slots({ resource_id: first }, "2027-01-11")).toEqual(
+      byPlace,
+    );
+
+    const player = await makeUser();
+    const booked = await bot().book(player.id, slot(first, 18));
+    expect((await bot().book(player.id, slot(first, 18))).id).toBe(booked.id);
+    await expect(bot().book(player.id, slot(first, 19))).rejects.toMatchObject({
+      code: "BOOKING_LIMIT_REACHED",
+      details: { limit: 1 },
+    });
+    signIn(player);
+    expect((await call(mine, "")).body).toEqual(await bot().mine(player.id));
+
+    const other = await makeUser();
+    await expect(bot().book(other.id, slot(first, 18))).rejects.toMatchObject({
+      code: "SLOT_TAKEN",
+    });
+    await expect(bot().cancel(other.id, booked.id)).rejects.toMatchObject({
+      code: "BOOKING_NOT_FOUND",
+    });
+    await bot().cancel(player.id, booked.id);
+    expect((await bot().mine(player.id)).bookings).toEqual([]);
+  });
+
+  it("is closed without the bot's token", async () => {
+    const { place, first } = await openClub();
+    const { id } = await makeUser();
+    const stranger = bot("wrong");
+    for (const request of [
+      () => stranger.places(),
+      () => stranger.slots({ place_id: place.id }, "2027-01-11"),
+      () => stranger.mine(id),
+      () => stranger.book(id, slot(first, 18)),
+      () => stranger.cancel(id, "x"),
+    ]) {
+      await expect(request()).rejects.toMatchObject({ status: 403 });
+    }
   });
 });
 

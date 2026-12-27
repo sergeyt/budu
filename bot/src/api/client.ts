@@ -6,6 +6,8 @@ export { ApiError };
 export type {
   AnnounceableEvent,
   AnnouncementRef,
+  BookablePlace,
+  BotDaySlots,
   BotPlace,
   BotUser,
   CancelOutcome,

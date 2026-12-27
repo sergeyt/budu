@@ -337,6 +337,23 @@ In an unlinked chat:
 | Invite an admin, open the link from another account | That account manages the place via `/admin` |
 | Open the same link from a third account | “Used or expired” |
 
+### 3.2b `/book` and `/my` (DM only)
+
+Turn on online booking for a place and add tables and hours first
+(`/admin/places/<id>/booking/settings`).
+
+| Case | Expect |
+|------|--------|
+| Run in group chat | "Private chat" message |
+| `/book` with one bookable place | Goes straight to the days |
+| Day → time → **Any free table** → **Book** | "Booked" with place, time and table; the website shows it |
+| Tap **Book** twice quickly | One booking |
+| Book the same table on the website, then tap **Book** in an old message | "Just been taken" and the fresh times |
+| Book more than the place allows | Refused, with the limit |
+| `/my` → tap a booking → **Yes, cancel** | Booking is gone here and on the website |
+| `/my` with a booking past the cancellation time | Listed without a button |
+| `/my` → cancel an event | Registration removed; announcement updates |
+
 ### 3.3 `/templates` in linked chat
 
 **Expect:** grouped by place, weekday/time, capacity, next 3 occurrence dates
