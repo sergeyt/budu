@@ -57,6 +57,11 @@ starts, `./dev.sh restart` also re-reads `deploy/.env`, and there are `stop`,
 super-admin, creating them if needed. `./dev.sh sql 'SELECT ...'` runs a query;
 without one it opens `psql`, or reads SQL from stdin.
 
+`./dev.sh prune` frees disk space, for example after a base image update. It
+removes every image no container uses and all build cache, for all projects on
+the host, so the next build is slower. Volumes, and so the data, are kept. Run
+it after `up`, while the containers exist.
+
 ## Update
 
 Take a backup first, because a new version may migrate the database.

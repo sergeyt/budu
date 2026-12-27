@@ -10,6 +10,7 @@
 #   ./dev.sh reset-db [--no-backup]  # back up, DELETE ALL DATA, start fresh
 #   ./dev.sh super-admin <telegram_user_id>  # make this player a super-admin
 #   ./dev.sh sql [query]        # run a query; without one, open psql (or pipe SQL in)
+#   ./dev.sh prune              # remove unused images and build cache, keep the data
 #
 # Services: caddy, web, db, bot
 
@@ -68,6 +69,13 @@ case "$cmd" in
       "${COMPOSE[@]}" exec -T db "${PSQL[@]}"
     fi
     ;;
+  prune)
+    # Affects every project on this Docker host. Volumes are never touched.
+    # The next build downloads base images again and starts without a cache.
+    docker image prune --all --force
+    docker builder prune --all --force
+    docker system df
+    ;;
   reset-db)
     if [[ $# -gt 0 && "$*" != "--no-backup" ]]; then
       echo "usage: ./dev.sh reset-db [--no-backup]" >&2
@@ -95,7 +103,7 @@ case "$cmd" in
     "${COMPOSE[@]}" ps
     ;;
   *)
-    sed -n '2,14p' "$(basename "$0")"
+    sed -n '2,15p' "$(basename "$0")"
     exit 1
     ;;
 esac
