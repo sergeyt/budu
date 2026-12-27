@@ -11,7 +11,10 @@ test("superadmin creates a place and edits it", async ({ page, seed: _ }) => {
   await page.getByRole("button", { name: "Сохранить" }).click();
   // The timezone has no default, so the form stays open.
   await expect(page).toHaveURL(/\/admin\/places\/new$/);
-  await main(page).getByLabel("Часовой пояс").selectOption("Asia/Tbilisi");
+  const timezone = main(page).getByRole("combobox", { name: "Часовой пояс" });
+  await timezone.fill("tbil");
+  await page.getByRole("option", { name: "Asia/Tbilisi" }).click();
+  await expect(timezone).toHaveValue("Asia/Tbilisi");
   await page.getByRole("button", { name: "Сохранить" }).click();
   await expect(page).toHaveURL(/\/admin$/);
 
@@ -21,6 +24,9 @@ test("superadmin creates a place and edits it", async ({ page, seed: _ }) => {
   expect(place.timezone).toBe("Asia/Tbilisi");
 
   await page.locator(`a[href="/admin/places/${place.id}/edit"]`).click();
+  await expect(
+    main(page).getByRole("combobox", { name: "Часовой пояс" }),
+  ).toHaveValue("Asia/Tbilisi");
   await main(page)
     .getByLabel("Ссылка на карту")
     .fill("https://maps.app.goo.gl/x");
@@ -41,7 +47,9 @@ test("the timezone is locked while events are upcoming", async ({
 }) => {
   await loginAs(page, "testsuperadmin");
   await page.goto(`/admin/places/${seed.place.id}/edit`);
-  await expect(main(page).getByLabel("Часовой пояс")).toBeDisabled();
+  await expect(
+    main(page).getByRole("combobox", { name: "Часовой пояс" }),
+  ).toBeDisabled();
 });
 
 test("a place admin cannot open the place form", async ({ page, seed }) => {
