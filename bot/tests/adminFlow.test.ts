@@ -22,25 +22,27 @@ const EVENT = {
 
 /** The real bot, with Telegram and the web app replaced by recorders. */
 function setup() {
-  const bot = createBot();
+  const sent: Call[] = [];
+  // Telegram is faked at the HTTP level: a conversation builds its own API
+  // client, which keeps these options but not the transformers on `bot.api`.
+  const telegram = (url: unknown, init?: { body?: unknown }) => {
+    sent.push({
+      method: String(url).split("/").pop() ?? "",
+      path: "",
+      body: JSON.parse(String(init?.body ?? "{}")),
+    });
+    return Promise.resolve(
+      Response.json({ ok: true, result: { message_id: 1 } }),
+    );
+  };
+  const bot = createBot({ client: { fetch: telegram as typeof fetch } });
   bot.botInfo = {
     id: 1,
     is_bot: true,
     first_name: "b",
     username: "b_bot",
   } as typeof bot.botInfo;
-  const sent: Call[] = [];
   const requests: Call[] = [];
-  bot.api.config.use((_prev, method, payload) => {
-    sent.push({
-      method,
-      path: "",
-      body: payload as Record<string, unknown>,
-    });
-    // deno-lint-ignore no-explicit-any
-    return Promise.resolve({ ok: true, result: { message_id: 1 } } as any);
-  });
-
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const path = String(input).replace("http://web.test/api/internal/bot", "");
@@ -187,6 +189,19 @@ Deno.test("/admin: an invite link carries its token back to the server", async (
       firstName: "A",
     });
     assertStringIncludes(t.lastText(), "now an admin of “Club”");
+  } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/new_template: replaces an unanswered admin question", async () => {
+  const t = setup();
+  try {
+    await t.tap("adm:cap:ev_1");
+    await t.say("/new_template");
+    assertStringIncludes(t.lastText(), "Pick a place");
+    await t.say("12");
+    assertEquals(t.changes(), []);
   } finally {
     t.restore();
   }

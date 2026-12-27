@@ -1,4 +1,4 @@
-import { Bot, session } from "grammy";
+import { Bot, type BotConfig, session } from "grammy";
 import { loadConfig } from "@/config.ts";
 import type { BotContext } from "@/context.ts";
 import { handleHelp, handleStart } from "@/handlers/start.ts";
@@ -13,8 +13,8 @@ import { registerAdminMenu } from "@/handlers/admin.ts";
 import { registerTemplateWizard } from "@/handlers/templateWizard.ts";
 import { commandDescriptions, type Locale } from "@/i18n.ts";
 
-export function createBot(): Bot<BotContext> {
-  const bot = new Bot<BotContext>(loadConfig().TELEGRAM_BOT_TOKEN);
+export function createBot(config?: BotConfig<BotContext>): Bot<BotContext> {
+  const bot = new Bot<BotContext>(loadConfig().TELEGRAM_BOT_TOKEN, config);
 
   bot.use(session({ initial: () => ({}) }));
   registerTemplateWizard(bot);
