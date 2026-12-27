@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -42,11 +42,19 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
   const [location, setLocation] = useState(place?.location ?? "");
   const [description, setDescription] = useState(place?.description ?? "");
   const [saving, setSaving] = useState(false);
+  const [timezoneText, setTimezoneText] = useState(timezone);
+  const timezoneInput = useRef<HTMLInputElement>(null);
   const { collection, filter } = useListCollection({
     initialItems: timezones,
     filter: (zone, query) =>
       searchable(zone).includes(searchable(query.trim())),
   });
+
+  // `required` only sees the typed text, which may not be a picked zone.
+  const timezoneError = timezoneText === timezone ? "" : t("timezone_choose");
+  useEffect(() => {
+    timezoneInput.current?.setCustomValidity(timezoneError);
+  }, [timezoneError]);
 
   const confirmDiscard = useUnsavedChanges(
     name !== (place?.name ?? "") ||
@@ -104,6 +112,7 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
             value={timezone ? [timezone] : []}
             onValueChange={(e) => setTimezone(e.value[0] ?? "")}
             onInputValueChange={(e) => {
+              setTimezoneText(e.inputValue);
               if (e.reason === "input-change") {
                 filter(e.inputValue);
               }
@@ -117,6 +126,7 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
           >
             <Combobox.Control>
               <Combobox.Input
+                ref={timezoneInput}
                 placeholder={t("timezone_choose")}
                 onFocus={(e) => e.target.select()}
               />
