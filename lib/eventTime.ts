@@ -6,6 +6,7 @@ import { nextOccurrencesUtc } from "@/lib/templates";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type TimeRange = { start: Date; end: Date };
+export type EventTime = TimeRange & { title: string };
 
 /** An event without a length counts as an hour, as in the calendar. */
 function eventRange(e: {
@@ -30,11 +31,11 @@ export async function getEventTimes(
   db: Prisma.TransactionClient,
   place: { id: string; timezone: string },
   range: TimeRange,
-): Promise<TimeRange[]> {
+): Promise<EventTime[]> {
   const events = await db.$queryRaw<
-    { start_at: Date; duration_minutes: number | null }[]
+    { title: string; start_at: Date; duration_minutes: number | null }[]
   >`
-    SELECT start_at, duration_minutes
+    SELECT title, start_at, duration_minutes
     FROM events
     WHERE place_id = ${place.id}
       AND status = 'SCHEDULED'
@@ -63,6 +64,7 @@ export async function getEventTimes(
         Math.ceil((range.end.getTime() - from.getTime()) / DAY_MS) + 1,
       ),
     }).map((start) => ({
+      title: tpl.title,
       template_id: tpl.id,
       template_slot: start,
       ...eventRange({
@@ -85,10 +87,10 @@ export async function getEventTimes(
   const done = new Set(created.map(key));
 
   return [
-    ...events.map(eventRange),
+    ...events.map((e) => ({ title: e.title, ...eventRange(e) })),
     ...planned
       .filter((p) => !done.has(key(p)))
-      .map(({ start, end }) => ({ start, end })),
+      .map(({ title, start, end }) => ({ title, start, end })),
   ].filter((busy) => overlaps(busy, range));
 }
 

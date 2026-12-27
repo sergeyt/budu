@@ -341,19 +341,36 @@ function toStaffBooking(
   };
 }
 
-/** Active bookings and blocks of a place, with names. Staff only. */
+/** Bookings and blocks of a place, with names, and its events. Staff only. */
 export async function listPlaceBookings(placeId: string, from: Date, to: Date) {
-  const bookings = await prisma.booking.findMany({
-    where: {
-      resource: { place_id: placeId },
-      status: "ACTIVE",
-      start_at: { lt: to },
-      end_at: { gt: from },
-    },
-    orderBy: [{ start_at: "asc" }, { resource: { sort_order: "asc" } }],
-    include: staffInclude,
+  const place = await prisma.place.findUnique({
+    where: { id: placeId },
+    select: { id: true, timezone: true },
   });
-  return bookings.map(toStaffBooking);
+  if (!place) {
+    throw errors.placeNotFound();
+  }
+  const [bookings, events] = await Promise.all([
+    prisma.booking.findMany({
+      where: {
+        resource: { place_id: placeId },
+        status: "ACTIVE",
+        start_at: { lt: to },
+        end_at: { gt: from },
+      },
+      orderBy: [{ start_at: "asc" }, { resource: { sort_order: "asc" } }],
+      include: staffInclude,
+    }),
+    getEventTimes(prisma, place, { start: from, end: to }),
+  ]);
+  return {
+    bookings: bookings.map(toStaffBooking),
+    events: events.map((e) => ({
+      title: e.title,
+      start_at: e.start.toISOString(),
+      end_at: e.end.toISOString(),
+    })),
+  };
 }
 
 /** Staff cancel bookings or lift blocks; players get a private message. */

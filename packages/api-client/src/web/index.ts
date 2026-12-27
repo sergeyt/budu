@@ -1,27 +1,35 @@
 import type { ApiClient } from "../client";
 import type {
   AddPlaceAdminBody,
+  BookingSettings,
+  CancelBookingsBody,
   CancelEventBody,
   CreateEventBody,
   CreateEventTemplateBody,
   CreatePlaceBody,
   ImportTemplatesMarkdownBody,
   ImportTemplatesMarkdownResult,
+  PlaceBookings,
   RegisterResponse,
+  ReserveBody,
+  StaffBooking,
   SuperAdminAction,
   TelegramLinkResponse,
   TemplateChannel,
   UnregisterResponse,
+  UpdateBookingSettingsBody,
   UpdateEventBody,
   UpdateEventTemplateBody,
   UpdatePlaceBody,
   UpdatePreferencesBody,
+  UpdateResourceBody,
   UpsertTemplateChannelBody,
   WebEvent,
   WebEventDetail,
   WebEventTemplate,
   WebPlace,
   WebRegistration,
+  WebResource,
 } from "../types/web";
 
 export function createWebMeApi(client: ApiClient) {
@@ -63,6 +71,42 @@ export function createWebPlacesApi(client: ApiClient) {
         method: "POST",
         body,
       }),
+  };
+}
+
+/** Table booking as managed by a place's admins. */
+export function createWebBookingAdminApi(client: ApiClient) {
+  const place = (id: string) => `/api/places/${id}`;
+  return {
+    updateSettings: (placeId: string, body: UpdateBookingSettingsBody) =>
+      client.fetch<BookingSettings>(`${place(placeId)}/booking`, {
+        method: "PATCH",
+        body,
+      }),
+    addResources: (placeId: string, names: string[]) =>
+      client.fetch<WebResource[]>(`${place(placeId)}/resources`, {
+        method: "POST",
+        body: { names },
+      }),
+    updateResource: (id: string, body: UpdateResourceBody) =>
+      client.fetch<WebResource>(`/api/resources/${id}`, {
+        method: "PATCH",
+        body,
+      }),
+    list: (placeId: string, range: { from: string; to: string }) =>
+      client.fetch<PlaceBookings>(
+        `${place(placeId)}/bookings?${new URLSearchParams(range)}`,
+      ),
+    reserve: (placeId: string, body: ReserveBody) =>
+      client.fetch<StaffBooking[]>(`${place(placeId)}/bookings`, {
+        method: "POST",
+        body,
+      }),
+    cancel: (placeId: string, body: CancelBookingsBody) =>
+      client.fetch<{ cancelled_ids: string[] }>(
+        `${place(placeId)}/bookings/cancel`,
+        { method: "POST", body },
+      ),
   };
 }
 
@@ -141,6 +185,7 @@ export function createWebApi(client: ApiClient) {
     places: createWebPlacesApi(client),
     events: createWebEventsApi(client),
     templates: createWebTemplatesApi(client),
+    bookingAdmin: createWebBookingAdminApi(client),
   };
 }
 
@@ -148,25 +193,33 @@ export type WebApi = ReturnType<typeof createWebApi>;
 
 export type {
   AddPlaceAdminBody,
+  BookingSettings,
+  CancelBookingsBody,
   CancelEventBody,
   CreateEventBody,
   CreateEventTemplateBody,
   CreatePlaceBody,
   ImportTemplatesMarkdownBody,
   ImportTemplatesMarkdownResult,
+  PlaceBookings,
   RegisterResponse,
+  ReserveBody,
+  StaffBooking,
   SuperAdminAction,
   TelegramLinkResponse,
   TemplateChannel,
   UnregisterResponse,
+  UpdateBookingSettingsBody,
   UpdateEventBody,
   UpdateEventTemplateBody,
   UpdatePlaceBody,
   UpdatePreferencesBody,
+  UpdateResourceBody,
   UpsertTemplateChannelBody,
   WebEvent,
   WebEventDetail,
   WebEventTemplate,
   WebPlace,
   WebRegistration,
+  WebResource,
 } from "../types/web";

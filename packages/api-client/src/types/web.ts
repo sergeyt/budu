@@ -114,6 +114,64 @@ export type TelegramLinkResponse = {
 
 export type UpdatePreferencesBody = { locale: "ru" | "en" };
 
+export type BookingHours = {
+  days_of_week: number[];
+  /** "HH:MM" at the place; closing at or before opening = the next day. */
+  opens_at: string;
+  closes_at: string;
+  slot_minutes: number;
+};
+
+export type WebResource = {
+  id: string;
+  name: string;
+  sort_order: number;
+  active: boolean;
+};
+
+export type BookingSettings = {
+  timezone: string;
+  booking_enabled: boolean;
+  booking_days_ahead: number;
+  max_bookings_per_user: number;
+  booking_cancel_cutoff_minutes: number;
+  booking_hours: BookingHours[];
+  resources: WebResource[];
+};
+
+export type UpdateBookingSettingsBody = Partial<
+  Omit<BookingSettings, "timezone" | "resources">
+>;
+
+export type UpdateResourceBody = Partial<Omit<WebResource, "id">>;
+
+/** A booking or block as staff see it. */
+export type StaffBooking = {
+  id: string;
+  resource_id: string;
+  resource_name: string;
+  start_at: string;
+  end_at: string;
+  type: "PLAYER" | "STAFF" | "BLOCK";
+  player_name: string | null;
+  note: string | null;
+};
+
+export type PlaceBookings = {
+  bookings: StaffBooking[];
+  events: { title: string; start_at: string; end_at: string }[];
+};
+
+export type ReserveBody = {
+  type: "STAFF" | "BLOCK";
+  resource_ids?: string[];
+  start_at: string;
+  end_at: string;
+  note: string;
+};
+
+export type CancelBookingsBody = { booking_ids: string[]; reason?: string };
+
 /** Request bodies — mirror `lib/validation` without a zod dependency here. */
 export type CreatePlaceBody = {
   name: string;

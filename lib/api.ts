@@ -24,6 +24,7 @@ export const api = {
   me: webApi.me,
   places: webApi.places,
   templates: webApi.templates,
+  bookingAdmin: webApi.bookingAdmin,
   events: {
     create: webApi.events.create,
     get: webApi.events.get,

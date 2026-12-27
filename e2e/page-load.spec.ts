@@ -16,6 +16,8 @@ test("pages load without browser errors", async ({ page, seed }) => {
     "/admin",
     `/admin/places/${place}/calendar`,
     `/admin/places/${place}/templates`,
+    `/admin/places/${place}/booking`,
+    `/admin/places/${place}/booking/settings`,
   ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

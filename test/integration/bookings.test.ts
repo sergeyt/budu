@@ -341,16 +341,24 @@ describe("staff", () => {
     signIn(await makeUser({ name: "Nino" }));
     await call(book, "", slot(first, 18));
     signIn(admin);
+    await makeEvent({
+      place_id: place.id,
+      title: "Cup",
+      start_at: new Date(at(20)),
+    });
     const day = await call(
       dayView,
       place.id,
       undefined,
       `?from=${at(0)}&to=${at(24)}`,
     );
-    expect(day.body).toMatchObject([
-      { type: "STAFF", note: "Dato, 555", player_name: null },
-      { type: "PLAYER", player_name: "Nino" },
-    ]);
+    expect(day.body).toMatchObject({
+      bookings: [
+        { type: "STAFF", note: "Dato, 555", player_name: null },
+        { type: "PLAYER", player_name: "Nino" },
+      ],
+      events: [{ title: "Cup", start_at: at(20), end_at: at(21) }],
+    });
   });
 
   it("refuses a backwards or finished range", async () => {

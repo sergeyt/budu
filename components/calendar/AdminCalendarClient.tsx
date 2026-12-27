@@ -71,6 +71,9 @@ export default function AdminCalendarClient({
           <Link href={`/admin/places/${placeId}/templates`}>
             {t("templates_link")}
           </Link>
+          <Link href={`/admin/places/${placeId}/booking`}>
+            {t("booking_link")}
+          </Link>
           <Link href="/admin">{t("admin_home")}</Link>
         </HStack>
       </HStack>
