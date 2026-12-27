@@ -62,6 +62,12 @@ export default function AdminHomeClient({
                   >
                     {tc("templates_link")}
                   </Link>
+                  <Link
+                    href={`/admin/places/${p.id}/booking`}
+                    data-testid="admin-booking-link"
+                  >
+                    {tc("booking_link")}
+                  </Link>
                   {isSuperAdmin && (
                     <Link
                       href={`/admin/places/${p.id}/edit`}

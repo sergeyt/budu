@@ -1,5 +1,6 @@
 import type { Event, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { rejectBookedEventTime } from "@/lib/eventTime";
 import { lockEventForRegistration } from "@/lib/locks";
 import {
   decideRegistrationStatus,
@@ -142,11 +143,18 @@ export async function updateEvent(
 ): Promise<{ event: Event; previousStartAt: Date; promotedUserIds: string[] }> {
   return await prisma.$transaction(async (tx) => {
     await lockEventForRegistration(tx, eventId);
-    const { start_at: previousStartAt } = await tx.event.findUniqueOrThrow({
+    const before = await tx.event.findUniqueOrThrow({
       where: { id: eventId },
-      select: { start_at: true },
+      select: { start_at: true, duration_minutes: true },
     });
+    const previousStartAt = before.start_at;
     const event = await tx.event.update({ where: { id: eventId }, data });
+    if (
+      event.start_at.getTime() !== before.start_at.getTime() ||
+      event.duration_minutes !== before.duration_minutes
+    ) {
+      await rejectBookedEventTime(tx, event, before);
+    }
     const promotedUserIds = await promoteWaitlist(tx, event);
     return { event, previousStartAt, promotedUserIds };
   });

@@ -8,6 +8,12 @@ export function parseEventId(value: unknown): string | null {
     : null;
 }
 
+/**
+ * Sign in and come back to an event or, given a place's id, to its booking
+ * page. The bot passes the id through as it is, so both use one parameter.
+ */
+export const signInHref = (id: string) => `/?event=${encodeURIComponent(id)}`;
+
 /** Home page URL; once signed in, it forwards to the event. */
 export function signInReturnUrl(
   origin: string,

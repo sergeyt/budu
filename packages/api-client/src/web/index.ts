@@ -1,27 +1,39 @@
 import type { ApiClient } from "../client";
 import type {
   AddPlaceAdminBody,
+  BookingSettings,
+  CancelBookingsBody,
   CancelEventBody,
+  CreateBookingBody,
   CreateEventBody,
   CreateEventTemplateBody,
   CreatePlaceBody,
+  DaySlots,
   ImportTemplatesMarkdownBody,
   ImportTemplatesMarkdownResult,
+  OwnPlans,
+  PlaceBookings,
+  PlayerBooking,
   RegisterResponse,
+  ReserveBody,
+  StaffBooking,
   SuperAdminAction,
   TelegramLinkResponse,
   TemplateChannel,
   UnregisterResponse,
+  UpdateBookingSettingsBody,
   UpdateEventBody,
   UpdateEventTemplateBody,
   UpdatePlaceBody,
   UpdatePreferencesBody,
+  UpdateResourceBody,
   UpsertTemplateChannelBody,
   WebEvent,
   WebEventDetail,
   WebEventTemplate,
   WebPlace,
   WebRegistration,
+  WebResource,
 } from "../types/web";
 
 export function createWebMeApi(client: ApiClient) {
@@ -58,11 +70,70 @@ export function createWebPlacesApi(client: ApiClient) {
           : "";
       return client.fetch<WebEvent[]>(`/api/places/${placeId}/events${q}`);
     },
+    slots: (placeId: string, date: string) =>
+      client.fetch<DaySlots>(
+        `/api/places/${encodeURIComponent(placeId)}/slots?date=${date}`,
+      ),
     action: <T = unknown>(placeId: string, body: SuperAdminAction) =>
       client.fetch<T>(`/api/places/${placeId}/action`, {
         method: "POST",
         body,
       }),
+  };
+}
+
+/**
+ * A player's own bookings. The paths differ because the website
+ * identifies the player by session, the Mini App by Telegram's signed initData.
+ */
+export function createBookingsApi(
+  client: ApiClient,
+  { bookings, mine }: { bookings: string; mine: string },
+) {
+  return {
+    book: (body: CreateBookingBody) =>
+      client.fetch<PlayerBooking>(bookings, { method: "POST", body }),
+    cancel: (id: string) =>
+      client.fetch<{ ok: true }>(`${bookings}/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }),
+    mine: () => client.fetch<OwnPlans>(mine),
+  };
+}
+
+/** Table booking as managed by a place's admins. */
+export function createWebBookingAdminApi(client: ApiClient) {
+  const place = (id: string) => `/api/places/${id}`;
+  return {
+    updateSettings: (placeId: string, body: UpdateBookingSettingsBody) =>
+      client.fetch<BookingSettings>(`${place(placeId)}/booking`, {
+        method: "PATCH",
+        body,
+      }),
+    addResources: (placeId: string, names: string[]) =>
+      client.fetch<WebResource[]>(`${place(placeId)}/resources`, {
+        method: "POST",
+        body: { names },
+      }),
+    updateResource: (id: string, body: UpdateResourceBody) =>
+      client.fetch<WebResource>(`/api/resources/${id}`, {
+        method: "PATCH",
+        body,
+      }),
+    list: (placeId: string, range: { from: string; to: string }) =>
+      client.fetch<PlaceBookings>(
+        `${place(placeId)}/bookings?${new URLSearchParams(range)}`,
+      ),
+    reserve: (placeId: string, body: ReserveBody) =>
+      client.fetch<StaffBooking[]>(`${place(placeId)}/bookings`, {
+        method: "POST",
+        body,
+      }),
+    cancel: (placeId: string, body: CancelBookingsBody) =>
+      client.fetch<{ cancelled_ids: string[] }>(
+        `${place(placeId)}/bookings/cancel`,
+        { method: "POST", body },
+      ),
   };
 }
 
@@ -141,6 +212,11 @@ export function createWebApi(client: ApiClient) {
     places: createWebPlacesApi(client),
     events: createWebEventsApi(client),
     templates: createWebTemplatesApi(client),
+    bookings: createBookingsApi(client, {
+      bookings: "/api/bookings",
+      mine: "/api/me/bookings",
+    }),
+    bookingAdmin: createWebBookingAdminApi(client),
   };
 }
 
@@ -148,25 +224,37 @@ export type WebApi = ReturnType<typeof createWebApi>;
 
 export type {
   AddPlaceAdminBody,
+  BookingSettings,
+  CancelBookingsBody,
   CancelEventBody,
+  CreateBookingBody,
   CreateEventBody,
   CreateEventTemplateBody,
   CreatePlaceBody,
+  DaySlots,
   ImportTemplatesMarkdownBody,
   ImportTemplatesMarkdownResult,
+  OwnPlans,
+  PlaceBookings,
+  PlayerBooking,
   RegisterResponse,
+  ReserveBody,
+  StaffBooking,
   SuperAdminAction,
   TelegramLinkResponse,
   TemplateChannel,
   UnregisterResponse,
+  UpdateBookingSettingsBody,
   UpdateEventBody,
   UpdateEventTemplateBody,
   UpdatePlaceBody,
   UpdatePreferencesBody,
+  UpdateResourceBody,
   UpsertTemplateChannelBody,
   WebEvent,
   WebEventDetail,
   WebEventTemplate,
   WebPlace,
   WebRegistration,
+  WebResource,
 } from "../types/web";

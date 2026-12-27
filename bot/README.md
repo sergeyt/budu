@@ -11,6 +11,7 @@ with a shared `BOT_INTERNAL_TOKEN`.
 - `/link` / `/unlink`, `/templates`, `/announce_next`
 - `/new_template` — DM wizard for place admins (grammy-conversations)
 - `/admin` — DM menu: cancel events, change places, turn templates on/off,
+  see today's table bookings, pause online booking,
   invite another admin with a single-use link;
   super-admins also get chat link codes
 - Scheduled cron: materialize templates + post due announcements
@@ -18,6 +19,8 @@ with a shared `BOT_INTERNAL_TOKEN`.
 - **📋 List** opens a Telegram Mini App (`/tg/events/[id]`, `initData` auth)
 - `/calendar` opens the Mini App calendar in a private chat, and sends the public
   calendar link in a group
+- `/book` — DM: choose a day, a time and a table; `/my` lists the player's
+  bookings and events, with cancel
 - Live announcement edits (debounced ≥5s)
 - ru/en command menus and user-facing strings (`bot/messages/`)
 - Optional Sentry (`SENTRY_DSN`)
@@ -83,6 +86,11 @@ Authorization: Bearer <BOT_INTERNAL_TOKEN>
 | `GET/PUT /events/:id/announcements` | live message refs |
 | `GET /events/:id/telegram-channels` | announce targets |
 | `POST/DELETE /events/:id/register` | register / cancel |
+| `GET/PATCH /places/:id/bookings` | today's bookings with names / pause booking (place admins) |
+| `GET /bookings/places` | places with online booking on |
+| `GET /bookings/slots?date=&place_id=` | free tables per slot (or `resource_id=`) |
+| `GET /bookings?user_id=`, `POST /bookings` | the player's plans / book a slot |
+| `DELETE /bookings/:id` | cancel the player's own booking |
 | `GET /templates/active` | enabled templates |
 | `GET /templates/by-chat/:chatId` | templates for linked chat |
 | `POST /cron/materialize` | materialize upcoming events |

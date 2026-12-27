@@ -1,5 +1,5 @@
 import { ApiClient } from "@budu/api-client";
-import { createWebApi } from "@budu/api-client/web";
+import { createBookingsApi, createWebApi } from "@budu/api-client/web";
 import type { z } from "zod";
 import type {
   AddPlaceAdmin,
@@ -24,6 +24,11 @@ export const api = {
   me: webApi.me,
   places: webApi.places,
   templates: webApi.templates,
+  bookings: {
+    ...webApi.bookings,
+    leaveEvent: (id: string): Promise<unknown> => webApi.events.unregister(id),
+  },
+  bookingAdmin: webApi.bookingAdmin,
   events: {
     create: webApi.events.create,
     get: webApi.events.get,
@@ -62,8 +67,19 @@ export function createTgApi(initData: string) {
       tg.fetch<TgEventState>(`${path(id)}/register`, { method: "POST" }),
     unregister: (id: string) =>
       tg.fetch<TgEventState>(`${path(id)}/register`, { method: "DELETE" }),
+    bookings: {
+      ...createBookingsApi(tg, {
+        bookings: "/api/tg/bookings",
+        mine: "/api/tg/bookings",
+      }),
+      leaveEvent: (id: string): Promise<unknown> =>
+        tg.fetch(`${path(id)}/register`, { method: "DELETE" }),
+    },
   };
 }
+
+/** What the booking screens need; the same on the website and in Telegram. */
+export type BookingsApi = typeof api.bookings;
 
 export type TgEventState = {
   event: EventDto;

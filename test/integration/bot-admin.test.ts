@@ -14,6 +14,10 @@ import {
   PATCH as changeEvent,
 } from "@/app/api/internal/bot/events/[id]/admin/route";
 import { GET as adminPlace } from "@/app/api/internal/bot/places/[id]/admin/route";
+import {
+  GET as todayBookings,
+  PATCH as setBooking,
+} from "@/app/api/internal/bot/places/[id]/bookings/route";
 import { POST as linkCode } from "@/app/api/internal/bot/places/[id]/link-code/route";
 import { POST as acceptInvite } from "@/app/api/internal/bot/admin-invites/accept/route";
 import { POST as createInvite } from "@/app/api/internal/bot/places/[id]/admin-invite/route";
@@ -99,6 +103,52 @@ describe("bot admin actions", () => {
       telegram_user_id: String(OTHER_ADMIN),
     });
     expect(denied.status).toBe(403);
+  });
+
+  it("shows today's bookings and pauses booking for its admin only", async () => {
+    const table = await prisma.resource.create({
+      data: { place_id: placeId, name: "Table 1" },
+    });
+    const now = Date.now();
+    const player = await makeUser({ name: "Nino" });
+    await prisma.booking.create({
+      data: {
+        resource_id: table.id,
+        type: "PLAYER",
+        user_id: player.id,
+        start_at: new Date(now - 60_000),
+        end_at: new Date(now + 60_000),
+      },
+    });
+
+    const seen = await call(todayBookings, placeId, "GET", {
+      telegram_user_id: String(OWNER),
+    });
+    expect(seen.body).toMatchObject({
+      booking_enabled: false,
+      has_tables: true,
+      has_hours: false,
+      bookings: [{ player_name: "Nino", resource_name: "Table 1" }],
+    });
+    const open = { telegram_user_id: OWNER, booking_enabled: true };
+    expect((await call(setBooking, placeId, "PATCH", open)).status).toBe(200);
+
+    const denied = await call(todayBookings, placeId, "GET", {
+      telegram_user_id: String(OTHER_ADMIN),
+    });
+    expect(denied.status).toBe(403);
+    expect(JSON.stringify(denied.body)).not.toContain("Nino");
+    expect(
+      (
+        await call(setBooking, placeId, "PATCH", {
+          telegram_user_id: OTHER_ADMIN,
+          booking_enabled: false,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      await prisma.place.findUniqueOrThrow({ where: { id: placeId } }),
+    ).toMatchObject({ booking_enabled: true });
   });
 
   it("lets the place's admin change places and cancel, once", async () => {

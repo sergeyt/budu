@@ -1,4 +1,5 @@
 import type { ApiClient } from "../client";
+import { createBotBookingsApi } from "./bookings";
 import { createBotEventsApi } from "./events";
 import { createBotPlacesApi } from "./places";
 import {
@@ -21,11 +22,18 @@ export function createBotApi(client: ApiClient) {
     admin: createBotAdminApi(client),
     materialize: createBotMaterializeApi(client),
     channels: createBotChannelsApi(client),
+    bookings: createBotBookingsApi(client),
   };
 }
 
 export type BotApi = ReturnType<typeof createBotApi>;
 
+export {
+  type BookablePlace,
+  type BotDaySlots,
+  createBotBookingsApi,
+} from "./bookings";
+export type { OwnPlans, PlayerBooking } from "../types/web";
 export { createBotPlacesApi } from "./places";
 export { createBotEventsApi } from "./events";
 export {
@@ -38,6 +46,7 @@ export {
 } from "./rest";
 
 export type {
+  AdminBookings,
   AdminPlace,
   AnnounceableEvent,
   AnnouncementRef,

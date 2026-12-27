@@ -15,6 +15,7 @@ import TgShell, {
   useInitData,
 } from "@/components/TgShell";
 import { createTgApi, type TgEventState } from "@/lib/api";
+import { confirmDialog } from "@/lib/confirmDialog";
 import { canRegisterNow } from "@/lib/util";
 import type { Registration } from "@/types/model";
 
@@ -30,14 +31,6 @@ export default function TgEventPage({
       <TgEvent eventId={eventId} />
     </TgShell>
   );
-}
-
-function confirmInTelegram(text: string): Promise<boolean> {
-  const tg = window.Telegram?.WebApp;
-  if (!tg?.showConfirm || !tg.isVersionAtLeast?.("6.2")) {
-    return Promise.resolve(window.confirm(text));
-  }
-  return new Promise((resolve) => tg.showConfirm?.(text, resolve));
 }
 
 function TgEvent({ eventId }: { eventId: string }) {
@@ -76,7 +69,7 @@ function TgEvent({ eventId }: { eventId: string }) {
     startTransition(async () => {
       if (
         action === "unregister" &&
-        !(await confirmInTelegram(t("confirm_cancel")))
+        !(await confirmDialog(t("confirm_cancel")))
       ) {
         return;
       }

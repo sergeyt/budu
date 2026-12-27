@@ -114,6 +114,111 @@ export type TelegramLinkResponse = {
 
 export type UpdatePreferencesBody = { locale: "ru" | "en" };
 
+export type BookingHours = {
+  days_of_week: number[];
+  /** "HH:MM" at the place; closing at or before opening = the next day. */
+  opens_at: string;
+  closes_at: string;
+  slot_minutes: number;
+};
+
+export type WebResource = {
+  id: string;
+  name: string;
+  sort_order: number;
+  active: boolean;
+};
+
+export type BookingSettings = {
+  timezone: string;
+  booking_enabled: boolean;
+  booking_days_ahead: number;
+  max_bookings_per_user: number;
+  booking_cancel_cutoff_minutes: number;
+  booking_hours: BookingHours[];
+  resources: WebResource[];
+};
+
+export type UpdateBookingSettingsBody = Partial<
+  Omit<BookingSettings, "timezone" | "resources">
+>;
+
+export type UpdateResourceBody = Partial<Omit<WebResource, "id">>;
+
+/** Free resources per slot of a day. Never says who booked the rest. */
+export type DaySlots = {
+  booking_enabled: boolean;
+  timezone: string;
+  /** Last "YYYY-MM-DD" players can book now. */
+  last_date: string;
+  resources: { id: string; name: string }[];
+  slots: { start_at: string; end_at: string; free_resource_ids: string[] }[];
+};
+
+export type CreateBookingBody = {
+  resource_id: string;
+  start_at: string;
+  note?: string | null;
+};
+
+/** A booking as its own player sees it. */
+export type PlayerBooking = {
+  id: string;
+  resource_id: string;
+  resource_name: string;
+  place_id: string;
+  place_name: string;
+  place_timezone: string;
+  start_at: string;
+  end_at: string;
+  /** Up to this moment the player can cancel. */
+  cancel_until: string;
+  status: "ACTIVE" | "CANCELLED";
+  note: string | null;
+  cancel_reason: string | null;
+};
+
+/** Everything the player has ahead. */
+export type OwnPlans = {
+  bookings: PlayerBooking[];
+  events: {
+    id: string;
+    title: string;
+    start_at: string;
+    place_id: string;
+    place_name: string;
+    place_timezone: string;
+    status: "CONFIRMED" | "RESERVED";
+  }[];
+};
+
+/** A booking or block as staff see it. */
+export type StaffBooking = {
+  id: string;
+  resource_id: string;
+  resource_name: string;
+  start_at: string;
+  end_at: string;
+  type: "PLAYER" | "STAFF" | "BLOCK";
+  player_name: string | null;
+  note: string | null;
+};
+
+export type PlaceBookings = {
+  bookings: StaffBooking[];
+  events: { title: string; start_at: string; end_at: string }[];
+};
+
+export type ReserveBody = {
+  type: "STAFF" | "BLOCK";
+  resource_ids?: string[];
+  start_at: string;
+  end_at: string;
+  note: string;
+};
+
+export type CancelBookingsBody = { booking_ids: string[]; reason?: string };
+
 /** Request bodies — mirror `lib/validation` without a zod dependency here. */
 export type CreatePlaceBody = {
   name: string;

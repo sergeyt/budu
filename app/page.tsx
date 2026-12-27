@@ -3,8 +3,10 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { placeTabHrefs } from "@/lib/placeTabs";
 import { parseEventId } from "@/lib/signInReturn";
 import PlacePicker from "@/components/PlacePicker";
+import PlaceTabs from "@/components/PlaceTabs";
 import RegisterPanel from "@/components/RegisterPanel";
 import SignIn from "@/components/SignIn";
 import HomePromo from "@/components/HomePromo";
@@ -35,6 +37,14 @@ export default async function Home({
     });
     if (event) {
       redirect(`/places/${event.place_id}/calendar?event=${returnEventId}`);
+    }
+    // `signInHref` of a place puts the place's id here.
+    const place = await prisma.place.findUnique({
+      where: { id: returnEventId },
+      select: { id: true },
+    });
+    if (place) {
+      redirect(`/places/${place.id}/booking`);
     }
   }
   const places = await prisma.place.findMany({ orderBy: { name: "asc" } });
@@ -83,6 +93,11 @@ export default async function Home({
         {user?.id && (
           <Box px={4}>
             <PlacePicker places={places} currentId={place?.id ?? ""} />
+            {place && (
+              <Box pt={2}>
+                <PlaceTabs hrefs={placeTabHrefs(place, true)} />
+              </Box>
+            )}
           </Box>
         )}
         {renderContent()}

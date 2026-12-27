@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/api-auth";
 import { UpdatePlace } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
-import { hasUpcomingEvents, rejectTakenName } from "@/lib/places";
+import { hasUpcoming, rejectTakenName } from "@/lib/places";
 import { isValidIanaZone } from "@/lib/templates";
 
 type Params = { id?: string };
@@ -31,7 +31,7 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
   if (
     parsed.data.timezone &&
     parsed.data.timezone !== existing.timezone &&
-    (await hasUpcomingEvents(placeId))
+    (await hasUpcoming(placeId))
   ) {
     throw errors.timezoneLocked();
   }

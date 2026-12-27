@@ -121,6 +121,8 @@ export function handleStart(bot: Bot<BotContext>) {
         tr(ctx, "start.cmd_announce"),
         tr(ctx, "start.cmd_templates"),
         tr(ctx, "start.cmd_calendar"),
+        tr(ctx, "start.cmd_book"),
+        tr(ctx, "start.cmd_my"),
         tr(ctx, "start.cmd_new_template"),
         tr(ctx, "start.cmd_admin"),
         tr(ctx, "start.cmd_help"),

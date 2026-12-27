@@ -49,6 +49,7 @@ export type EventDetailData = {
 const START_ERRORS: Record<string, string> = {
   START_IN_PAST: "start_in_past",
   EVENT_TIME_TAKEN: "time_taken",
+  EVENT_TIME_BOOKED: "time_booked",
 };
 
 type Props = {

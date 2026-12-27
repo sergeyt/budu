@@ -8,6 +8,32 @@ const { createBot } = await import("@/bot.ts");
 
 type Call = { method: string; path: string; body: Record<string, unknown> };
 
+const TODAY = {
+  date: "2099-01-06",
+  timezone: "Europe/Moscow",
+  has_tables: true,
+  has_hours: true,
+  events: [{
+    title: "Cup",
+    start_at: "2099-01-06T17:00:00.000Z",
+    end_at: "2099-01-06T19:00:00.000Z",
+  }],
+  bookings: [
+    ["PLAYER", "Table 1", "09", "10", "Nino <3", "with Gio"],
+    ["BLOCK", "Table 1", "11", "12", null, "Repair"],
+    ["BLOCK", "Table 2", "11", "12", null, "Repair"],
+  ].map(([type, table, from, to, player, note], i) => ({
+    id: `b${i}`,
+    type,
+    resource_id: String(table),
+    resource_name: table,
+    start_at: `2099-01-06T${from}:00:00.000Z`,
+    end_at: `2099-01-06T${to}:00:00.000Z`,
+    player_name: player,
+    note,
+  })),
+};
+
 const PLACE = { id: "p1", name: "Club" };
 const EVENT = {
   id: "ev_1",
@@ -43,12 +69,18 @@ function setup() {
     username: "b_bot",
   } as typeof bot.botInfo;
   const requests: Call[] = [];
+  let bookingEnabled = true;
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const path = String(input).replace("http://web.test/api/internal/bot", "");
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     requests.push({ method: init?.method ?? "GET", path, body });
-    const reply = path.endsWith("/admin-places")
+    if (path === "/places/p1/bookings") {
+      bookingEnabled = body.booking_enabled;
+    }
+    const reply = path.startsWith("/places/p1/bookings")
+      ? { ...TODAY, booking_enabled: bookingEnabled }
+      : path.endsWith("/admin-places")
       ? [PLACE]
       : path.endsWith("/admin-invite")
       ? { token: "tok-en_1" }
@@ -143,6 +175,50 @@ Deno.test("/admin: menu leads to an event and changes its places", async () => {
       body: { telegram_user_id: 7, capacity: 12 },
     }]);
   } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/admin: today's bookings, and pausing booking", async () => {
+  const t = setup();
+  try {
+    await t.say("/admin");
+    await t.tap("adm:place:p1");
+    await t.tap("adm:bookings:p1");
+    assertStringIncludes(
+      t.lastText(),
+      [
+        "12:00–13:00 · Nino &lt;3, with Gio · Table 1",
+        "14:00–15:00 · ⛔ Repair · Table 1, Table 2",
+        "20:00–22:00 · 🏆 Cup",
+      ].join("\n"),
+    );
+    assertStringIncludes(t.lastText(), "booking is open");
+    await t.tap("adm:pause:p1");
+    assertStringIncludes(t.lastText(), "booking is paused");
+    assertEquals(t.changes(), [{
+      method: "PATCH",
+      path: "/places/p1/bookings",
+      body: { telegram_user_id: 7, booking_enabled: false },
+    }]);
+  } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/admin: a very busy day still fits one message", async () => {
+  const t = setup();
+  const one = TODAY.bookings[0];
+  TODAY.bookings = Array.from({ length: 200 }, (_, i) => ({
+    ...one,
+    player_name: `Player ${i}`,
+  }));
+  try {
+    await t.tap("adm:bookings:p1");
+    assertEquals(t.lastText().length < 4096, true);
+    assertStringIncludes(t.lastText(), "more on the website");
+  } finally {
+    TODAY.bookings = [one];
     t.restore();
   }
 });

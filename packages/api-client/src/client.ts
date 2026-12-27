@@ -17,12 +17,19 @@ export type ApiClientOptions = {
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  readonly details?: unknown;
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    details?: unknown,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -54,16 +61,22 @@ export class ApiClient {
     if (!res.ok) {
       let message = res.statusText;
       let code: string | undefined;
+      let details: unknown;
       try {
-        const err = (await res.json()) as { error?: string; code?: string };
+        const err = (await res.json()) as {
+          error?: string;
+          code?: string;
+          details?: unknown;
+        };
         if (err.error) {
           message = err.error;
         }
         code = err.code;
+        details = err.details;
       } catch {
         // non-JSON error body
       }
-      throw new ApiError(res.status, message, code);
+      throw new ApiError(res.status, message, code, details);
     }
 
     if (res.status === 204) {

@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { PlaceForm } from "@/components/PlaceForm";
 import { auth } from "@/lib/auth";
-import { hasUpcomingEvents } from "@/lib/places";
+import { hasUpcoming } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 import { UserRole } from "@/types/model";
 
@@ -35,7 +35,7 @@ export default async function EditPlacePage({
       timezones={
         zones.includes(place.timezone) ? zones : [place.timezone, ...zones]
       }
-      timezoneLocked={await hasUpcomingEvents(id)}
+      timezoneLocked={await hasUpcoming(id)}
     />
   );
 }

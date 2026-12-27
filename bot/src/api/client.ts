@@ -4,8 +4,11 @@ import { loadConfig } from "@/config.ts";
 
 export { ApiError };
 export type {
+  AdminBookings,
   AnnounceableEvent,
   AnnouncementRef,
+  BookablePlace,
+  BotDaySlots,
   BotPlace,
   BotUser,
   CancelOutcome,

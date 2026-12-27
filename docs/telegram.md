@@ -51,6 +51,8 @@ database access goes through the Next internal API — see
 | Register from announcement | Tap ✅ / ⏳ under the live message |
 | Register from DM | `t.me/<bot>?start=ev_<eventId>` |
 | Full participant list | Tap **📋 List** (Telegram Mini App) |
+| Book a table | `/book` in a private chat, or **Booking** in the Mini App |
+| Own bookings and events | `/my` in a private chat, or **My bookings** in the Mini App |
 | Read templates | `/templates` in a linked chat |
 | Place calendar (public web page) | `/calendar` in a linked chat → `/places/<id>/calendar` |
 | Unlink chat | `/unlink <code>` |

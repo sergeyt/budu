@@ -13,9 +13,13 @@ test("pages load without browser errors", async ({ page, seed }) => {
     "/settings",
     `/places/${place}/calendar`,
     `/places/${place}/calendar?event=${seed.event.id}`,
+    `/places/${place}/booking`,
+    `/places/${place}/my`,
     "/admin",
     `/admin/places/${place}/calendar`,
     `/admin/places/${place}/templates`,
+    `/admin/places/${place}/booking`,
+    `/admin/places/${place}/booking/settings`,
   ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

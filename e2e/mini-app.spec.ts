@@ -1,37 +1,8 @@
-import type { Page } from "@playwright/test";
-import { signInitData } from "../test/helpers/initData";
 import { expect, test } from "./fixtures";
 import { prisma } from "./helpers/db";
+import { openInTelegram } from "./helpers/telegram";
 
 test.use({ viewport: { width: 390, height: 844 } });
-
-const BOT_TOKEN = "123:e2e";
-
-async function openInTelegram(page: Page, path: string, language: string) {
-  const user = { id: 7000000009, first_name: "Nino", language_code: language };
-  await page.route("https://telegram.org/js/telegram-web-app.js", (route) =>
-    route.fulfill({ contentType: "text/javascript", body: "" }),
-  );
-  await page.addInitScript(
-    ({ initData, user }) => {
-      Object.assign(window, {
-        Telegram: {
-          WebApp: {
-            initData,
-            initDataUnsafe: { user },
-            ready() {},
-            expand() {},
-            isVersionAtLeast: () => true,
-            showConfirm: (_text: string, done: (ok: boolean) => void) =>
-              done(true),
-          },
-        },
-      });
-    },
-    { initData: signInitData(BOT_TOKEN, user), user },
-  );
-  await page.goto(path);
-}
 
 /** Makes the person `openInTelegram` signs in an admin of the place. */
 async function makeAdmin(placeId: string) {

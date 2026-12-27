@@ -142,6 +142,11 @@ export const errors = {
       code: "EVENT_TIME_TAKEN",
     }),
 
+  eventTimeBooked: () =>
+    new ConflictError("People have booked the place at that time", {
+      code: "EVENT_TIME_BOOKED",
+    }),
+
   // ===== Events =====
   eventNotFound: () =>
     new NotFoundError("Event not found", { code: "EVENT_NOT_FOUND" }),
@@ -182,8 +187,54 @@ export const errors = {
       code: "PLACE_NAME_TAKEN",
     }),
   timezoneLocked: () =>
-    new ConflictError("The place has upcoming events", {
+    new ConflictError("The place has upcoming events or bookings", {
       code: "TIMEZONE_LOCKED",
+    }),
+
+  // ===== Booking =====
+  resourceNotFound: () =>
+    new NotFoundError("Resource not found", { code: "RESOURCE_NOT_FOUND" }),
+  resourceNameTaken: () =>
+    new ConflictError("The place already has a resource with this name", {
+      code: "RESOURCE_NAME_TAKEN",
+    }),
+  bookingHoursOverlap: () =>
+    new BadRequestError("Booking hours overlap", {
+      code: "BOOKING_HOURS_OVERLAP",
+    }),
+  bookingClosed: () =>
+    new ConflictError("Booking is closed", { code: "BOOKING_CLOSED" }),
+  slotNotOffered: () =>
+    new BadRequestError("This time can't be booked", {
+      code: "SLOT_NOT_OFFERED",
+    }),
+  slotTaken: () =>
+    new ConflictError("This time is already taken", { code: "SLOT_TAKEN" }),
+  bookingLimitReached: (limit: number) =>
+    new ConflictError("Too many upcoming bookings", {
+      code: "BOOKING_LIMIT_REACHED",
+      details: { limit },
+    }),
+  bookingNotFound: () =>
+    new NotFoundError("Booking not found", { code: "BOOKING_NOT_FOUND" }),
+  bookingCancelTooLate: (cutoffMinutes: number) =>
+    new ConflictError("It is too late to cancel", {
+      code: "BOOKING_CANCEL_TOO_LATE",
+      details: { cutoff_minutes: cutoffMinutes },
+    }),
+  invalidBookingRange: () =>
+    new BadRequestError("The end must be after the start and in the future", {
+      code: "INVALID_BOOKING_RANGE",
+    }),
+  eventAtThatTime: () =>
+    new ConflictError("An event uses the place at that time", {
+      code: "EVENT_AT_THAT_TIME",
+    }),
+  /** Staff only: `bookings` carries player names. */
+  bookingConflict: (bookings: unknown[]) =>
+    new ConflictError("Something is already booked in that time", {
+      code: "BOOKING_CONFLICT",
+      details: { bookings },
     }),
 
   // ===== Templates =====

@@ -42,3 +42,23 @@ export function lockEventForRegistration(
 ): Promise<void> {
   return acquireAdvisoryLock(tx, `event:register:${eventId}`);
 }
+
+/** Serialize a player's bookings at a place, so their limit can be counted. */
+export function lockUserForBooking(
+  tx: Prisma.TransactionClient,
+  placeId: string,
+  userId: string,
+): Promise<void> {
+  return acquireAdvisoryLock(tx, `booking:user:${placeId}:${userId}`);
+}
+
+/**
+ * Serialize bookings of a resource, so the loser of a race gets a clear
+ * answer. The `bookings_no_overlap` constraint is the final guard.
+ */
+export function lockResourceForBooking(
+  tx: Prisma.TransactionClient,
+  resourceId: string,
+): Promise<void> {
+  return acquireAdvisoryLock(tx, `booking:resource:${resourceId}`);
+}

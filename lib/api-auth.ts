@@ -30,3 +30,12 @@ export async function isPlaceAdmin(userId: string, placeId: string) {
   });
   return !!admin;
 }
+
+/** The signed-in user, if they may manage this place. */
+export async function requirePlaceManager(placeId: string) {
+  const { userId } = await requireUser();
+  if (!(await isSuperAdmin(userId)) && !(await isPlaceAdmin(userId, placeId))) {
+    throw errors.forbidden();
+  }
+  return { userId };
+}
