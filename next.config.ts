@@ -33,6 +33,8 @@ const securityHeaders: { key: string; value: string }[] = [
 ];
 
 const nextConfig: NextConfig = {
+  // Only the Docker image runs the standalone server; `next start` does not.
+  output: process.env.NEXT_STANDALONE ? "standalone" : undefined,
   transpilePackages: ["@budu/api-client"],
   async headers() {
     return [
