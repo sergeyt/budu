@@ -1,11 +1,7 @@
-import { type Bot, InlineKeyboard } from "grammy";
-import {
-  type Conversation,
-  conversations,
-  createConversation,
-} from "@grammyjs/conversations";
+import { type Bot, type Context, InlineKeyboard } from "grammy";
+import { conversations, createConversation } from "@grammyjs/conversations";
 import { api, type BotPlace } from "@/api/client.ts";
-import type { BotContext } from "@/context.ts";
+import type { BotContext, BotConversation } from "@/context.ts";
 import { type Locale, localeFrom, t, tr } from "@/i18n.ts";
 import { readText } from "@/services/conversation.ts";
 import {
@@ -39,8 +35,8 @@ function daysKeyboard(selected: number[], locale: Locale): InlineKeyboard {
 
 /** Let the user tap weekdays on and off; null when cancelled. */
 async function readDays(
-  conversation: Conversation<BotContext>,
-  ctx: BotContext,
+  conversation: BotConversation,
+  ctx: Context,
 ): Promise<number[] | null> {
   const locale = localeFrom(ctx);
   let selected: number[] = [];
@@ -49,9 +45,11 @@ async function readDays(
   });
 
   while (true) {
-    const next = await conversation.waitUntil((c) =>
-      c.message?.text !== undefined ||
-      !!c.callbackQuery?.data?.startsWith("day:")
+    const next = await conversation.waitUntil(
+      (c) =>
+        c.message?.text !== undefined ||
+        !!c.callbackQuery?.data?.startsWith("day:"),
+      { next: true },
     );
     const text = next.message?.text;
     if (text !== undefined) {
@@ -87,8 +85,8 @@ async function readDays(
 }
 
 async function newTemplateConversation(
-  conversation: Conversation<BotContext>,
-  ctx: BotContext,
+  conversation: BotConversation,
+  ctx: Context,
 ): Promise<void> {
   if (ctx.chat?.type !== "private") {
     await ctx.reply(tr(ctx, "wizard.dm_only"));
@@ -189,6 +187,8 @@ export function registerTemplateWizard(bot: Bot<BotContext>): void {
   bot.use(conversations());
   bot.use(createConversation(newTemplateConversation, "new_template"));
   bot.command("new_template", async (ctx) => {
+    // A second conversation cannot start while another is waiting.
+    await ctx.conversation.exitAll();
     await ctx.conversation.enter("new_template");
   });
 }

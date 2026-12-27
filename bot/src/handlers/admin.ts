@@ -1,9 +1,9 @@
 import { type Bot, type Context, InlineKeyboard } from "grammy";
-import { type Conversation, createConversation } from "@grammyjs/conversations";
+import { createConversation } from "@grammyjs/conversations";
 import { escapeHtml, formatEventWhen } from "@budu/api-client/announcement";
 import { api, ApiError, type EventRow } from "@/api/client.ts";
 import { webAppBaseUrl } from "@/config.ts";
-import type { BotContext } from "@/context.ts";
+import type { BotContext, BotConversation } from "@/context.ts";
 import { localeFrom, tr } from "@/i18n.ts";
 import { readText } from "@/services/conversation.ts";
 import { formatDays } from "@/services/days.ts";
@@ -155,7 +155,7 @@ async function templatesView(
   };
 }
 
-function errorText(ctx: BotContext, err: unknown): string {
+function errorText(ctx: Context, err: unknown): string {
   const code = err instanceof ApiError ? err.code : undefined;
   if (code === "FORBIDDEN") {
     return tr(ctx, "admin.forbidden");
@@ -227,7 +227,7 @@ async function handleMenuTap(ctx: BotContext): Promise<void> {
       case "cap":
       case "cancel":
         // Drop a question left unanswered, or both would read the next reply.
-        await ctx.conversation.exit();
+        await ctx.conversation.exitAll();
         await ctx.conversation.enter(
           action === "cap" ? "admin_capacity" : "admin_cancel",
         );
@@ -244,8 +244,8 @@ async function handleMenuTap(ctx: BotContext): Promise<void> {
 
 /** Ask until `parse` accepts the reply; undefined when cancelled. */
 async function ask<T>(
-  conversation: Conversation<BotContext>,
-  ctx: BotContext,
+  conversation: BotConversation,
+  ctx: Context,
   keys: { prompt: string; invalid: string },
   parse: (text: string) => { value: T } | null,
 ): Promise<{ value: T } | undefined> {
@@ -274,8 +274,8 @@ export function parseCapacity(text: string): { value: number | null } | null {
 
 /** Run a change, then report the outcome in the chat. */
 async function runChange(
-  conversation: Conversation<BotContext>,
-  ctx: BotContext,
+  conversation: BotConversation,
+  ctx: Context,
   doneKey: string,
   change: () => Promise<unknown>,
 ): Promise<void> {
@@ -291,8 +291,8 @@ async function runChange(
 }
 
 async function capacityConversation(
-  conversation: Conversation<BotContext>,
-  ctx: BotContext,
+  conversation: BotConversation,
+  ctx: Context,
 ): Promise<void> {
   const eventId = ctx.callbackQuery?.data?.split(":")[2];
   const from = ctx.from;
@@ -314,8 +314,8 @@ async function capacityConversation(
 }
 
 async function cancelConversation(
-  conversation: Conversation<BotContext>,
-  ctx: BotContext,
+  conversation: BotConversation,
+  ctx: Context,
 ): Promise<void> {
   const eventId = ctx.callbackQuery?.data?.split(":")[2];
   const from = ctx.from;

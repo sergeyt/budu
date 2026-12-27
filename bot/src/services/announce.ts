@@ -100,7 +100,7 @@ export async function postAnnouncement(
 ): Promise<AnnouncementRef> {
   const payload = await buildAnnouncement(event, {
     chatId,
-    botUsername: bot.botInfo.username,
+    botUsername: bot.botInfo.username!,
   });
   const sent = await bot.api.sendMessage(chatId, payload.text, {
     parse_mode: "HTML",
@@ -157,7 +157,7 @@ export async function refreshAnnouncements(
     keyboard: async (ref) => ({
       ...await buildKeyboard(eventId, {
         chatId: ref.chatId,
-        botUsername: bot.botInfo.username,
+        botUsername: bot.botInfo.username!,
       }),
     }),
     edit: (ref, text, replyMarkup) =>

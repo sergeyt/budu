@@ -56,7 +56,7 @@ async function handleEventDeepLink(
 
   const payload = await buildAnnouncement(event, {
     chatId: ctx.chat?.id ?? from.id,
-    botUsername: bot.botInfo.username,
+    botUsername: bot.botInfo.username!,
   });
   const hint = event.status === "CANCELLED"
     ? tr(ctx, "registration.event_cancelled")
@@ -125,7 +125,7 @@ export function handleStart(bot: Bot<BotContext>) {
         tr(ctx, "start.cmd_admin"),
         tr(ctx, "start.cmd_help"),
         "",
-        tr(ctx, "start.deep_link_hint", { bot: bot.botInfo.username }),
+        tr(ctx, "start.deep_link_hint", { bot: bot.botInfo.username! }),
       ].join("\n"),
       { parse_mode: "HTML", link_preview_options: { is_disabled: true } },
     );
