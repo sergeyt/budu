@@ -65,6 +65,7 @@ export async function placesLinkedToChat(chatId: number): Promise<PlaceDto[]> {
   const target = String(chatId);
   const rows = await prisma.place.findMany({
     where: {
+      archived_at: null,
       channels: {
         some: { type: "TELEGRAM", target },
       },

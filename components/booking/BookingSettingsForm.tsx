@@ -7,15 +7,16 @@ import { HStack, Switch, VStack } from "@chakra-ui/react";
 import { ApiError } from "@budu/api-client";
 import type { BookingSettings, WebResource } from "@budu/api-client/web";
 import { Button, Card, Heading, Input, Text, toast } from "@/ui/index";
-import { DaysField, EVERY_DAY, LabeledField } from "@/components/fields";
+import WeekHours from "@/components/booking/WeekHours";
+import { EVERY_DAY, LabeledField } from "@/components/fields";
 import type { Locale } from "@/i18n/routing";
 import { api } from "@/lib/api";
+import { rowsToWeek, weekToRows } from "@/lib/bookingWeek";
 import { formatDuration, parseDuration } from "@/lib/duration";
 import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
 
 type Props = { placeId: string; settings: BookingSettings };
 
-const SLOT_MINUTES = [30, 60, 90, 120];
 const MAX_CUTOFF_MINUTES = 30 * 24 * 60;
 
 const inRange = (raw: string, min: number, max: number) =>
@@ -250,8 +251,7 @@ function toDraft(settings: BookingSettings, locale: Locale) {
           },
         ];
   return {
-    // Rows need a stable key: any of them can be removed.
-    hours: hours.map((h, key) => ({ ...h, key })),
+    week: rowsToWeek(hours),
     daysAhead: String(settings.booking_days_ahead),
     maxPerPlayer: String(settings.max_bookings_per_user),
     cutoff: formatDuration(settings.booking_cancel_cutoff_minutes, locale),
@@ -272,10 +272,6 @@ function HoursAndLimits({ placeId, settings }: Props) {
 
   const set = (change: Partial<Draft>) =>
     setDraft((d) => ({ ...d, ...change }));
-  const setRow = (key: number, change: Partial<Draft["hours"][number]>) =>
-    set({
-      hours: draft.hours.map((h) => (h.key === key ? { ...h, ...change } : h)),
-    });
 
   const cutoff = parseDuration(draft.cutoff);
   const daysAheadValid = inRange(draft.daysAhead, 0, 365);
@@ -283,17 +279,13 @@ function HoursAndLimits({ placeId, settings }: Props) {
   const cutoffValid = cutoff !== null && cutoff <= MAX_CUTOFF_MINUTES;
 
   const submit = () => {
-    const problem = draft.hours.some(
-      (h) => h.days_of_week.length === 0 || !h.opens_at || !h.closes_at,
-    )
-      ? t("hours_invalid")
-      : !daysAheadValid
-        ? `${t("days_ahead")}: ${t("days_ahead_hint")}`
-        : !maxValid
-          ? `${t("max_per_player")}: ${t("max_per_player_hint")}`
-          : !cutoffValid
-            ? `${t("cutoff")}: ${t("cutoff_hint")}`
-            : null;
+    const problem = !daysAheadValid
+      ? `${t("days_ahead")}: ${t("days_ahead_hint")}`
+      : !maxValid
+        ? `${t("max_per_player")}: ${t("max_per_player_hint")}`
+        : !cutoffValid
+          ? `${t("cutoff")}: ${t("cutoff_hint")}`
+          : null;
     setError(problem);
     if (problem || cutoff === null) {
       return;
@@ -301,7 +293,7 @@ function HoursAndLimits({ placeId, settings }: Props) {
     startTransition(async () => {
       try {
         await api.bookingAdmin.updateSettings(placeId, {
-          booking_hours: draft.hours.map(({ key: _, ...hours }) => hours),
+          booking_hours: weekToRows(draft.week),
           booking_days_ahead: Number(draft.daysAhead),
           max_bookings_per_user: Number(draft.maxPerPlayer),
           booking_cancel_cutoff_minutes: cutoff,
@@ -330,86 +322,7 @@ function HoursAndLimits({ placeId, settings }: Props) {
             {t("hours_hint")}
           </Text>
         </VStack>
-        {draft.hours.map((h) => (
-          <VStack
-            key={h.key}
-            align="stretch"
-            gap={3}
-            borderWidth="1px"
-            rounded="md"
-            p={3}
-          >
-            <DaysField
-              value={h.days_of_week}
-              onChange={(days) => setRow(h.key, { days_of_week: days })}
-            />
-            <HStack gap={3} align="start" maxW="360px">
-              <LabeledField label={t("opens")}>
-                <Input
-                  type="time"
-                  value={h.opens_at}
-                  onChange={(e) => setRow(h.key, { opens_at: e.target.value })}
-                />
-              </LabeledField>
-              <LabeledField label={t("closes")}>
-                <Input
-                  type="time"
-                  value={h.closes_at}
-                  onChange={(e) => setRow(h.key, { closes_at: e.target.value })}
-                />
-              </LabeledField>
-            </HStack>
-            <VStack align="stretch" gap={1} role="group" aria-label={t("slot")}>
-              <Text fontSize="xs" muted>
-                {t("slot")}
-              </Text>
-              <HStack gap={1} wrap="wrap">
-                {SLOT_MINUTES.map((minutes) => (
-                  <Button
-                    key={minutes}
-                    size="sm"
-                    variant={h.slot_minutes === minutes ? "solid" : "outline"}
-                    aria-pressed={h.slot_minutes === minutes}
-                    onClick={() => setRow(h.key, { slot_minutes: minutes })}
-                  >
-                    {t("minutes", { count: minutes })}
-                  </Button>
-                ))}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  colorPalette="red"
-                  ml="auto"
-                  onClick={() =>
-                    set({ hours: draft.hours.filter((o) => o.key !== h.key) })
-                  }
-                >
-                  {t("remove_hours")}
-                </Button>
-              </HStack>
-            </VStack>
-          </VStack>
-        ))}
-        <Button
-          alignSelf="start"
-          variant="outline"
-          onClick={() =>
-            set({
-              hours: [
-                ...draft.hours,
-                {
-                  days_of_week: [],
-                  opens_at: "10:00",
-                  closes_at: "22:00",
-                  slot_minutes: 60,
-                  key: Math.max(-1, ...draft.hours.map((h) => h.key)) + 1,
-                },
-              ],
-            })
-          }
-        >
-          {t("add_hours")}
-        </Button>
+        <WeekHours week={draft.week} onChange={(week) => set({ week })} />
 
         <Heading size="sm" as="h2">
           {t("limits")}

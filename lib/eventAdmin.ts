@@ -65,10 +65,16 @@ export async function changeEvent(
 async function parseStartAt(eventId: string, raw: string): Promise<Date> {
   const current = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { start_at: true, place: { select: { timezone: true } } },
+    select: {
+      start_at: true,
+      place: { select: { timezone: true, archived_at: true } },
+    },
   });
   if (!current) {
     throw errors.eventNotFound();
+  }
+  if (current.place.archived_at) {
+    throw errors.placeArchived();
   }
   const next = DateTime.fromISO(raw, { zone: current.place.timezone });
   if (!next.isValid) {

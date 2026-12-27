@@ -16,7 +16,7 @@ export default async function BookingSettingsPage({
   const { id: placeId } = await params;
   await requirePlaceManagerPage(placeId);
   const place = await prisma.place.findUnique({
-    where: { id: placeId },
+    where: { id: placeId, archived_at: null },
     select: { name: true },
   });
   if (!place) {

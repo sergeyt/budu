@@ -1,4 +1,5 @@
 import { loginAs } from "./helpers/auth";
+import { main } from "./helpers/main";
 import { expect, test } from "./fixtures";
 
 test("language and theme choices apply and survive a reload", async ({
@@ -36,5 +37,5 @@ test("a signed-in user's language follows the account", async ({
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await loginAs(page, "testadmin");
   await page.goto("/admin");
-  await expect(page.getByText("E2E Club — calendar")).toBeVisible();
+  await expect(main(page).getByText("E2E Club — calendar")).toBeVisible();
 });

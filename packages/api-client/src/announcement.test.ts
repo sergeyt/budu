@@ -73,6 +73,28 @@ describe("renderAnnouncement", () => {
   });
 });
 
+describe("description", () => {
+  const withText = (description: string | null) => ({ ...event, description });
+
+  it("is shown escaped, with its line breaks", () => {
+    expect(
+      renderAnnouncement(withText(" Bring <shoes>\nFee 10 "), []),
+    ).toContain("\n\nBring &lt;shoes&gt;\nFee 10\n\n");
+  });
+
+  it("is cut so that Telegram accepts the message", () => {
+    const text = renderAnnouncement(withText("я".repeat(5000)), []);
+    expect(text).toContain("я…");
+    expect(text.length).toBeLessThan(1300);
+  });
+
+  it("changes the signature only when there is something to show", () => {
+    const none = announcementSignature(event, []);
+    expect(announcementSignature(withText("  "), [])).toBe(none);
+    expect(announcementSignature(withText("Bring shoes"), [])).not.toBe(none);
+  });
+});
+
 describe("announcementSignature", () => {
   it("notices a waitlist swap behind a long confirmed list", () => {
     const confirmed = Array.from({ length: 15 }, (_, i) => person(`c${i}`));

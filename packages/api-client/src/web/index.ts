@@ -58,6 +58,18 @@ export function createWebPlacesApi(client: ApiClient) {
       client.fetch<WebPlace>("/api/places", { method: "POST", body }),
     update: (id: string, body: UpdatePlaceBody) =>
       client.fetch<WebPlace>(`/api/places/${id}`, { method: "PATCH", body }),
+    /** A place with events or bookings also needs its name. */
+    remove: (id: string, confirmName?: string) =>
+      client.fetch<{ ok: true }>(`/api/places/${id}`, {
+        method: "DELETE",
+        body: { confirm_name: confirmName },
+      }),
+    archive: (id: string) =>
+      client.fetch<WebPlace>(`/api/places/${id}/archive`, { method: "POST" }),
+    restore: (id: string) =>
+      client.fetch<WebPlace>(`/api/places/${id}/archive`, {
+        method: "DELETE",
+      }),
     addAdmin: (placeId: string, body: AddPlaceAdminBody) =>
       client.fetch<{ id: string; user_id: string; place_id: string }>(
         `/api/places/${placeId}/admins`,

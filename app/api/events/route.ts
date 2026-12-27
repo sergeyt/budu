@@ -4,6 +4,7 @@ import { requireUser, isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
 import { CreateEvent } from "@/lib/validation";
 import { toDateTime } from "@/lib/util";
 import { errorMiddleware, errors } from "@/lib/error";
+import { rejectArchived } from "@/lib/places";
 import { rejectBookedEventTime } from "@/lib/eventTime";
 
 export const POST = errorMiddleware(async (req) => {
@@ -19,6 +20,7 @@ export const POST = errorMiddleware(async (req) => {
   if (!allowed) {
     throw errors.forbidden();
   }
+  await rejectArchived(placeId);
   const startDate = toDateTime(parsed.data.start_at);
   if (!startDate.isValid) {
     throw errors.invalidStartAt();

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { isPlaceAdmin, isSuperAdmin, requireUser } from "@/lib/api-auth";
 import { errorMiddleware, errors } from "@/lib/error";
+import { rejectArchived } from "@/lib/places";
 import { importTemplatesMarkdown } from "@/lib/templateImport";
 
 type Params = { id?: string };
@@ -28,6 +29,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
   if (!allowed) {
     throw errors.forbidden();
   }
+  await rejectArchived(placeId);
 
   const place = await prisma.place.findUnique({ where: { id: placeId } });
   if (!place) {

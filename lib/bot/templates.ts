@@ -56,6 +56,7 @@ export async function listTemplatesForChat(
   const rows = await prisma.eventTemplate.findMany({
     where: {
       place: {
+        archived_at: null,
         channels: {
           some: { type: "TELEGRAM", target },
         },

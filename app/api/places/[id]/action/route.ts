@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 import { requireUser } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import { errorMiddleware, errors } from "@/lib/error";
+import { rejectArchived } from "@/lib/places";
 import { rejectBookedEventTime } from "@/lib/eventTime";
 import { createLinkCode } from "@/lib/telegramLinkCode";
 import { SuperAdminAction } from "@/lib/validation";
@@ -14,6 +15,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
     throw errors.missingParam("placeId");
   }
   await requireUser({ isSuperAdmin: true });
+  await rejectArchived(placeId);
 
   const body = await req.json();
   const parsed = SuperAdminAction.safeParse(body);

@@ -16,7 +16,7 @@ export default async function BookingPage({
   const [session, place] = await Promise.all([
     auth(),
     prisma.place.findUnique({
-      where: { id },
+      where: { id, archived_at: null },
       select: { id: true, name: true, timezone: true, booking_enabled: true },
     }),
   ]);

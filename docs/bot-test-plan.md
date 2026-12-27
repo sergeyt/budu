@@ -313,7 +313,7 @@ In an unlinked chat:
 
 1. DM bot as **place admin**: `/new_template`.
 2. Walk through: pick place → title → days (buttons, then Done) → time `HH:MM` → capacity (or
-   `-`).
+   `-`) → announcement text (or `-`).
 3. **Expect:** confirmation with title + place.
 
 | Case | Expect |

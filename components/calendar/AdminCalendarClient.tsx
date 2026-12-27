@@ -3,7 +3,9 @@
 import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Box, HStack } from "@chakra-ui/react";
-import { Heading, Link, Text, toast } from "@/ui/index";
+import { LuArrowLeft, LuCalendarClock, LuRepeat } from "react-icons/lu";
+import IconAction from "@/components/IconAction";
+import { Heading, Text, toast } from "@/ui/index";
 import PlaceCalendar, {
   type CalendarEventItem,
 } from "@/components/calendar/PlaceCalendar";
@@ -67,14 +69,22 @@ export default function AdminCalendarClient({
         <Heading size="lg" as="h1">
           {placeName} — {t("admin_title")}
         </Heading>
-        <HStack gap={3}>
-          <Link href={`/admin/places/${placeId}/templates`}>
-            {t("templates_link")}
-          </Link>
-          <Link href={`/admin/places/${placeId}/booking`}>
-            {t("booking_link")}
-          </Link>
-          <Link href="/admin">{t("admin_home")}</Link>
+        <HStack gap={1}>
+          <IconAction
+            label={t("templates_link")}
+            href={`/admin/places/${placeId}/templates`}
+          >
+            <LuRepeat />
+          </IconAction>
+          <IconAction
+            label={t("booking_link")}
+            href={`/admin/places/${placeId}/booking`}
+          >
+            <LuCalendarClock />
+          </IconAction>
+          <IconAction label={t("admin_home")} href="/admin">
+            <LuArrowLeft />
+          </IconAction>
         </HStack>
       </HStack>
       <Text fontSize="sm" muted mb={2}>

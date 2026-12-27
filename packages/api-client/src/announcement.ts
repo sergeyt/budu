@@ -5,6 +5,8 @@
 import type { AnnouncementRef, EventRow, ParticipantRow } from "./types/bot";
 
 const PARTICIPANT_LIST_LIMIT = 12;
+// Telegram refuses messages over 4096 characters.
+const DESCRIPTION_LIMIT = 1000;
 const MAX_EDITS_PER_SYNC = 5;
 const MAX_RETRY_AFTER_SEC = 30;
 
@@ -13,6 +15,13 @@ function byStatus(participants: ParticipantRow[]) {
     confirmed: participants.filter((p) => p.status === "CONFIRMED"),
     reserved: participants.filter((p) => p.status === "RESERVED"),
   };
+}
+
+function shownDescription(event: EventRow): string {
+  const chars = Array.from(event.description?.trim() ?? "");
+  return chars.length > DESCRIPTION_LIMIT
+    ? `${chars.slice(0, DESCRIPTION_LIMIT).join("").trimEnd()}…`
+    : chars.join("");
 }
 
 export function announcementSignature(
@@ -25,6 +34,7 @@ export function announcementSignature(
       .slice(0, PARTICIPANT_LIST_LIMIT)
       .map((p) => p.user_id)
       .join(",");
+  const description = shownDescription(event);
   return [
     event.status,
     event.title,
@@ -33,6 +43,7 @@ export function announcementSignature(
     event.reserve_capacity ?? "∞",
     `c${confirmed.length}:${ids(confirmed)}`,
     `r${reserved.length}:${ids(reserved)}`,
+    ...(description ? [description] : []),
   ].join("|");
 }
 
@@ -111,6 +122,11 @@ export function renderAnnouncement(
           : ""
       }`,
     );
+  }
+
+  const description = shownDescription(event);
+  if (description) {
+    lines.push("", escapeHtml(description));
   }
 
   lines.push("");

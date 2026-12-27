@@ -9,6 +9,8 @@ import {
   type CreateEventTemplateBody,
   type TemplateChannel,
 } from "@/lib/api";
+import { LuPencil, LuTrash2 } from "react-icons/lu";
+import IconAction from "@/components/IconAction";
 import {
   Button,
   Card,
@@ -33,6 +35,7 @@ import type { EventTemplate, Place } from "@/types/model";
 
 type Draft = {
   title: string;
+  description: string;
   days_of_week: number[];
   local_time: string;
   duration: string;
@@ -46,6 +49,7 @@ const MAX_ANNOUNCE_MINUTES = 30 * 24 * 60;
 function emptyDraft(locale: Locale): Draft {
   return {
     title: "",
+    description: "",
     days_of_week: [3],
     local_time: "19:00",
     duration: formatDuration(60, locale),
@@ -58,6 +62,7 @@ function emptyDraft(locale: Locale): Draft {
 function templateToDraft(t: EventTemplate, locale: Locale): Draft {
   return {
     title: t.title,
+    description: t.description ?? "",
     days_of_week: t.days_of_week,
     local_time: dateToLocalTime(new Date(t.local_time)),
     duration:
@@ -114,6 +119,7 @@ function draftError(d: Draft) {
 function draftToBody(d: Draft): CreateEventTemplateBody {
   return {
     title: d.title.trim(),
+    description: d.description.trim() || null,
     days_of_week: d.days_of_week,
     local_time: d.local_time,
     duration_minutes: d.duration.trim() ? parseDuration(d.duration) : null,
@@ -497,6 +503,15 @@ function DraftForm({
         />
       </LabeledField>
 
+      <LabeledField label={t("description")} hint={t("description_hint")}>
+        <Textarea
+          name="description"
+          rows={4}
+          value={draft.description}
+          onChange={(e) => set("description", e.target.value)}
+        />
+      </LabeledField>
+
       <DaysField
         value={draft.days_of_week}
         onChange={(days) => set("days_of_week", days)}
@@ -650,23 +665,21 @@ function TemplateRow({
             <Switch.HiddenInput aria-label={t("enabled")} />
             <Switch.Control />
           </Switch.Root>
-          <Button
-            size="xs"
-            variant="ghost"
+          <IconAction
+            label={t("edit")}
             onClick={() => setEditing(true)}
             disabled={pending}
           >
-            {t("edit")}
-          </Button>
-          <Button
-            size="xs"
-            variant="ghost"
+            <LuPencil />
+          </IconAction>
+          <IconAction
+            label={t("delete")}
             colorPalette="red"
             onClick={remove}
             disabled={pending}
           >
-            {t("delete")}
-          </Button>
+            <LuTrash2 />
+          </IconAction>
         </HStack>
       </HStack>
       <TemplateChannels templateId={template.id} />
@@ -762,15 +775,14 @@ function TemplateChannels({ templateId }: { templateId: string }) {
               {ch.label ? `${ch.label} · ` : ""}
               <code>{ch.target}</code>
             </Text>
-            <Button
-              size="xs"
-              variant="ghost"
+            <IconAction
+              label={t("channel_remove")}
               colorPalette="red"
               onClick={() => removeChannel(ch)}
               disabled={pending}
             >
-              {t("channel_remove")}
-            </Button>
+              <LuTrash2 />
+            </IconAction>
           </HStack>
         ))
       )}

@@ -29,12 +29,20 @@ async function userIdForTelegram(
   return row?.id ?? null;
 }
 
+/** Nobody manages an archived place from Telegram. */
 export async function isTelegramUserPlaceAdmin(
   telegramUserId: number,
   placeId: string,
 ): Promise<boolean> {
   const userId = await userIdForTelegram(telegramUserId);
   if (!userId) {
+    return false;
+  }
+  const archived = await prisma.place.findFirst({
+    where: { id: placeId, archived_at: { not: null } },
+    select: { id: true },
+  });
+  if (archived) {
     return false;
   }
   const user = await prisma.user.findUnique({
@@ -63,11 +71,14 @@ export async function listAdminPlacesForTelegramUser(
     select: { role: true },
   });
   if (user?.role === UserRole.SUPERADMIN) {
-    const rows = await prisma.place.findMany({ orderBy: { name: "asc" } });
+    const rows = await prisma.place.findMany({
+      where: { archived_at: null },
+      orderBy: { name: "asc" },
+    });
     return rows.map(toPlaceDto);
   }
   const rows = await prisma.place.findMany({
-    where: { admins: { some: { user_id: userId } } },
+    where: { archived_at: null, admins: { some: { user_id: userId } } },
     orderBy: { name: "asc" },
   });
   return rows.map(toPlaceDto);

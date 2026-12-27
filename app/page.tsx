@@ -47,10 +47,15 @@ export default async function Home({
       redirect(`/places/${place.id}/booking`);
     }
   }
-  const places = await prisma.place.findMany({ orderBy: { name: "asc" } });
+  const places = await prisma.place.findMany({
+    where: { archived_at: null },
+    orderBy: { name: "asc" },
+  });
   const placeId = params.place ?? places[0]?.id;
   const place = placeId
-    ? await prisma.place.findUnique({ where: { id: placeId } })
+    ? await prisma.place.findUnique({
+        where: { id: placeId, archived_at: null },
+      })
     : null;
   const upcomingEvent = place
     ? await prisma.event.findFirst({

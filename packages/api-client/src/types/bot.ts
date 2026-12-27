@@ -113,6 +113,7 @@ export type MaterializeResult = {
 
 export type CreateTemplateBody = {
   title: string;
+  description?: string | null;
   days_of_week: number[];
   local_time: string;
   duration_minutes?: number | null;

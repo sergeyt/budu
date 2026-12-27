@@ -145,6 +145,16 @@ describe("serializeTemplatesMarkdown", () => {
     expect(again.templates).toEqual(parsed.templates);
   });
 
+  it("keeps description lines that look like the format itself", () => {
+    const description = "Правила:\n# 1 форма\n\\# два\n```meta\nконец";
+    const md = serializeTemplatesMarkdown([
+      { title: "Лесенка", description, days_of_week: [3], local_time: "19:00" },
+    ]);
+    const parsed = parseTemplatesMarkdown(md);
+    expect(parsed).toMatchObject({ ok: true, templates: [{ description }] });
+    expect(parsed.ok && parsed.templates).toHaveLength(1);
+  });
+
   it("emits a starter example when there are no templates", () => {
     const md = serializeTemplatesMarkdown([]);
     const parsed = parseTemplatesMarkdown(md);

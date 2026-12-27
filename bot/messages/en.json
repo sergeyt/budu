@@ -196,6 +196,7 @@
     "time_invalid": "Expected HH:MM.",
     "capacity_prompt": "Capacity? (number, or - for unlimited)",
     "capacity_invalid": "Expected a non-negative integer or -.",
+    "description_prompt": "Announcement text? (or - for none)",
     "created": "✅ Created template <b>{title}</b> for {place}."
   }
 }

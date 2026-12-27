@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { isPlaceAdmin, isSuperAdmin, requireUser } from "@/lib/api-auth";
 import { UpdateEventTemplate } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
+import { rejectArchived } from "@/lib/places";
 import { localTimeToDate } from "@/lib/templates";
 
 type Params = { id?: string };
@@ -36,7 +37,8 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
   if (!id) {
     throw errors.missingParam("id");
   }
-  await loadAndAuthorize(id, userId);
+  const { place_id: placeId } = await loadAndAuthorize(id, userId);
+  await rejectArchived(placeId);
 
   const body = await req.json();
   const parsed = UpdateEventTemplate.safeParse(body);

@@ -150,9 +150,29 @@ Deno.test("/new_template: weekdays are chosen with buttons", async () => {
     await t.tap("day:done");
     await t.say("19:00");
     await t.say("-");
+    await t.say("Bring indoor shoes");
     const created = t.requests.find((r) => r.path === "/places/p1/templates");
+    assertEquals(created?.body.description, "Bring indoor shoes");
     assertEquals(created?.body.days_of_week, [1, 5]);
     assertEquals(created?.body.local_time, "19:00");
+  } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/new_template: the announcement text can be skipped", async () => {
+  const t = setup();
+  try {
+    await t.say("/new_template");
+    await t.say("1");
+    await t.say("Daily");
+    await t.tap("day:1");
+    await t.tap("day:done");
+    await t.say("19:00");
+    await t.say("-");
+    await t.say("-");
+    const created = t.requests.find((r) => r.path === "/places/p1/templates");
+    assertEquals(created?.body.description, null);
   } finally {
     t.restore();
   }

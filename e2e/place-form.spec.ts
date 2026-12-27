@@ -96,3 +96,50 @@ test("a place admin cannot open the place form", async ({ page, seed }) => {
   await expect(main(page).getByTestId("admin-add-place")).toHaveCount(0);
   await expect(main(page).getByTestId("admin-edit-place")).toHaveCount(0);
 });
+
+test("a super-admin archives, restores and deletes places", async ({
+  page,
+  seed,
+}) => {
+  await prisma.place.create({ data: { name: "Mistake" } });
+  let typed = "";
+  page.on("dialog", (dialog) => dialog.accept(typed));
+  await loginAs(page, "testsuperadmin");
+  await page.goto("/admin");
+  const archive = main(page).getByRole("button", {
+    name: "Убрать место в архив",
+  });
+  const remove = main(page).getByRole("button", { name: "Удалить место" });
+
+  await expect(remove).toHaveCount(2);
+  await remove.last().click();
+  await expect(main(page).getByText("Mistake")).toHaveCount(0);
+
+  await archive.click();
+  await expect(page.getByText(/Сначала выключите шаблоны/)).toBeVisible();
+  await prisma.event.updateMany({ data: { status: "CANCELLED" } });
+  await prisma.eventTemplate.updateMany({ data: { enabled: false } });
+  await archive.click();
+  const archived = main(page).getByRole("region", { name: "В архиве" });
+  await expect(archived.getByText(seed.place.name)).toBeVisible();
+  const calendar = await page.request.get(`/places/${seed.place.id}/calendar`);
+  expect(calendar.status()).toBe(404);
+
+  await archived
+    .getByRole("button", { name: "Вернуть место из архива" })
+    .click();
+  await expect(main(page).getByTestId("admin-calendar-link")).toContainText(
+    seed.place.name,
+  );
+
+  // It has events, so deleting it takes its name. Notifications may cover
+  // the button by now, so press it from the keyboard.
+  typed = "Other";
+  await remove.press("Enter");
+  await expect(page.getByText(/Название не совпадает/)).toBeVisible();
+  expect(await prisma.place.count()).toBe(1);
+  typed = seed.place.name;
+  await remove.press("Enter");
+  await expect(main(page).getByTestId("admin-empty")).toBeVisible();
+  expect(await prisma.place.count()).toBe(0);
+});

@@ -16,7 +16,7 @@ export default async function EditPlacePage({
   }
   const { id } = await params;
   const place = await prisma.place.findUnique({
-    where: { id },
+    where: { id, archived_at: null },
     select: {
       id: true,
       name: true,

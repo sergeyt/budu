@@ -1,0 +1,119 @@
+import type { BookingSettings } from "@budu/api-client/web";
+import { hoursOverlap } from "@/lib/bookingSlots";
+import { localTimeToDate } from "@/lib/templates";
+
+type BookingHours = BookingSettings["booking_hours"][number];
+
+export type BlockHours = Omit<BookingHours, "days_of_week">;
+
+/** Opening hours that start on one weekday (ISO, 1 = Monday). */
+export type WeekBlock = BlockHours & { day: number };
+
+/** The part of a block inside one day, in minutes from midnight. */
+export type Segment = {
+  block: WeekBlock;
+  day: number;
+  from: number;
+  to: number;
+};
+
+const DAY = 24 * 60;
+
+const hoursKey = (h: BlockHours) =>
+  [h.opens_at, h.closes_at, h.slot_minutes].join("|");
+
+const sortWeek = (week: WeekBlock[]) =>
+  [...week].sort(
+    (a, b) => a.day - b.day || a.opens_at.localeCompare(b.opens_at),
+  );
+
+export function toMinutes(time: string): number {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+/** "HH:MM"; the end of the day is "00:00". */
+export function toTime(minutes: number): string {
+  const inDay = minutes % DAY;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(inDay / 60))}:${pad(inDay % 60)}`;
+}
+
+export function rowsToWeek(rows: BookingHours[]): WeekBlock[] {
+  return sortWeek(
+    rows.flatMap(({ days_of_week: days, ...hours }) =>
+      days.map((day) => ({ ...hours, day })),
+    ),
+  );
+}
+
+/** Days with the same hours share a row. */
+export function weekToRows(week: WeekBlock[]): BookingHours[] {
+  const rows = new Map<string, BookingHours>();
+  for (const { day, ...hours } of sortWeek(week)) {
+    const row = rows.get(hoursKey(hours));
+    if (row) {
+      row.days_of_week.push(day);
+    } else {
+      rows.set(hoursKey(hours), { ...hours, days_of_week: [day] });
+    }
+  }
+  return [...rows.values()];
+}
+
+/**
+ * Which days a change to this block can apply to, smallest first: its day, the
+ * weekdays or the weekend, every day. Only days that have the same block.
+ */
+export function blockScopes(week: WeekBlock[], block: WeekBlock): number[][] {
+  const all = sortWeek(week)
+    .filter((b) => hoursKey(b) === hoursKey(block))
+    .map((b) => b.day);
+  const isWeekend = (day: number) => day >= 6;
+  const half = all.filter((day) => isWeekend(day) === isWeekend(block.day));
+  return [[block.day], half, all].filter(
+    (days, i, scopes) => days.length !== scopes[i - 1]?.length,
+  );
+}
+
+/** Put `hours` on these days, in place of `replaced` when it is given. */
+export function changeWeek(
+  week: WeekBlock[],
+  days: number[],
+  replaced: WeekBlock | null,
+  hours: BlockHours | null,
+): WeekBlock[] {
+  const kept = week.filter(
+    (b) =>
+      !replaced || !days.includes(b.day) || hoursKey(b) !== hoursKey(replaced),
+  );
+  return sortWeek([
+    ...kept,
+    ...(hours ? days.map((day) => ({ ...hours, day })) : []),
+  ]);
+}
+
+export function weekOverlaps(week: WeekBlock[]): boolean {
+  return hoursOverlap(
+    weekToRows(week).map((row) => ({
+      ...row,
+      opens_at: localTimeToDate(row.opens_at),
+      closes_at: localTimeToDate(row.closes_at),
+    })),
+  );
+}
+
+/** Hours past midnight continue at the top of the next day. */
+export function weekSegments(week: WeekBlock[]): Segment[] {
+  return week.flatMap((block) => {
+    const from = toMinutes(block.opens_at);
+    const closes = toMinutes(block.closes_at);
+    if (closes > from) {
+      return [{ block, day: block.day, from, to: closes }];
+    }
+    const evening = { block, day: block.day, from, to: DAY };
+    return closes === 0
+      ? [evening]
+      : [evening, { block, day: (block.day % 7) + 1, from: 0, to: closes }];
+  });
+}

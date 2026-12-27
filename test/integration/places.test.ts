@@ -6,13 +6,21 @@ const session = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth", () => ({ auth: async () => session }));
 
-import { PATCH } from "@/app/api/places/[id]/route";
-import { POST } from "@/app/api/places/route";
+import { POST as createEvent } from "@/app/api/events/route";
+import {
+  DELETE as restore,
+  POST as archive,
+} from "@/app/api/places/[id]/archive/route";
+import { DELETE, PATCH } from "@/app/api/places/[id]/route";
+import { GET as list, POST } from "@/app/api/places/route";
+import { isTelegramUserPlaceAdmin } from "@/lib/bot/admin";
+import { UserRole } from "@/types/model";
 import { prisma } from "../helpers/db";
 import {
   makeEvent,
   makePlace,
   makePlaceAdmin,
+  makeResource,
   makeUser,
 } from "../helpers/factories";
 
@@ -105,4 +113,115 @@ it("refuses anyone but a super-admin", async () => {
   expect(await prisma.place.findMany({ select: { name: true } })).toEqual([
     { name: "Club" },
   ]);
+});
+
+describe("archiving and deleting a place", () => {
+  async function act(handler: typeof archive, id: string, body = {}) {
+    const res = await handler(request("POST", body), {
+      params: Promise.resolve({ id }),
+    });
+    return { status: res.status, code: (await res.json()).code };
+  }
+  const listed = async () =>
+    (await (
+      await list(new NextRequest("http://localhost/x"), {
+        params: Promise.resolve({}),
+      })
+    ).json()) as { id: string }[];
+
+  it("refuses while something is planned, then hides and restores", async () => {
+    const place = await makePlace();
+    const event = await makeEvent({ place_id: place.id });
+    const template = await prisma.eventTemplate.create({
+      data: {
+        place_id: place.id,
+        title: "Weekly",
+        days_of_week: [1],
+        local_time: new Date("1970-01-01T19:00Z"),
+      },
+    });
+    const refused = { status: 409, code: "PLACE_IN_USE" };
+    expect(await act(archive, place.id)).toEqual(refused);
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { status: "CANCELLED" },
+    });
+    expect(await act(archive, place.id)).toEqual(refused);
+    await prisma.eventTemplate.update({
+      where: { id: template.id },
+      data: { enabled: false },
+    });
+    expect((await act(archive, place.id)).status).toBe(200);
+    expect(await listed()).toEqual([]);
+
+    expect((await act(restore, place.id)).status).toBe(200);
+    expect(await listed()).toHaveLength(1);
+    expect(await prisma.event.count()).toBe(1);
+  });
+
+  it("takes no new events and has no admins in Telegram", async () => {
+    const place = await makePlace();
+    const admin = await makeUser({ role: UserRole.SUPERADMIN });
+    await prisma.user.update({
+      where: { id: admin.id },
+      data: { telegram_user_id: 7_400_000_001n },
+    });
+    session.user = { id: admin.id, role: "SUPERADMIN" };
+    expect(await isTelegramUserPlaceAdmin(7_400_000_001, place.id)).toBe(true);
+    await act(archive, place.id);
+    expect(await isTelegramUserPlaceAdmin(7_400_000_001, place.id)).toBe(false);
+    const res = await createEvent(
+      request("POST", {
+        place_id: place.id,
+        title: "Late",
+        description: null,
+        start_at: "2030-01-01T10:00",
+      }),
+      { params: Promise.resolve({}) },
+    );
+    expect(res.status).toBe(409);
+    expect(await prisma.event.count()).toBe(0);
+  });
+
+  it("deletes a place with history only when its name is given", async () => {
+    const empty = await makePlace();
+    const used = await makePlace();
+    await makeEvent({ place_id: used.id, start_at: new Date("2020-01-01") });
+    expect((await act(DELETE, empty.id)).status).toBe(200);
+    expect(await act(DELETE, used.id)).toEqual({
+      status: 409,
+      code: "PLACE_HAS_HISTORY",
+    });
+    expect((await act(DELETE, used.id, { confirm_name: "x" })).status).toBe(
+      409,
+    );
+    expect(await prisma.place.count()).toBe(1);
+
+    const table = await makeResource({ place_id: used.id });
+    await prisma.booking.create({
+      data: {
+        resource_id: table.id,
+        type: "BLOCK",
+        start_at: new Date("2030-01-01T10:00Z"),
+        end_at: new Date("2030-01-01T11:00Z"),
+      },
+    });
+    const kept = await makeEvent();
+    const named = { confirm_name: used.name };
+    expect((await act(DELETE, used.id, named)).status).toBe(200);
+    expect(await prisma.booking.count()).toBe(0);
+    expect(await prisma.event.findMany({ select: { id: true } })).toEqual([
+      { id: kept.id },
+    ]);
+  });
+
+  it("is only for super-admins, not the place's own admin", async () => {
+    const place = await makePlace();
+    const admin = await makeUser();
+    await makePlaceAdmin(admin.id, place.id);
+    session.user = { id: admin.id, role: "USER" };
+    for (const handler of [archive, restore, DELETE]) {
+      expect((await act(handler, place.id)).status).toBe(401);
+    }
+  });
 });
