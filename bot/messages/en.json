@@ -8,7 +8,7 @@
     "link_account": "Link Telegram to web account",
     "announce_next": "Post next event announcement",
     "templates": "Templates for linked place",
-    "calendar": "Place calendar link",
+    "calendar": "Calendar of events",
     "new_template": "Create a weekly template (DM)",
     "admin": "Manage your places (DM)"
   },
@@ -22,7 +22,7 @@
     "cmd_link_account": "• <code>/link_account &lt;code&gt;</code> — link Telegram to your web account (DM)",
     "cmd_announce": "• <code>/announce_next</code> — post the next event announcement",
     "cmd_templates": "• <code>/templates</code> — templates for the linked place",
-    "cmd_calendar": "• <code>/calendar</code> — public calendar link for the linked place",
+    "cmd_calendar": "• <code>/calendar</code> — open the calendar (in a group: its public link)",
     "cmd_new_template": "• <code>/new_template</code> — create a template (DM, admins only)",
     "cmd_admin": "• <code>/admin</code> — events and templates of your places (DM, admins only)",
     "cmd_help": "• <code>/help</code> — help",
@@ -64,6 +64,8 @@
     "caps": "seats {capacity}, reserve {reserve}"
   },
   "calendar": {
+    "open": "📅 Calendar",
+    "open_intro": "Upcoming events and sign-up:",
     "not_linked": "This chat is not linked to any place. Use /link.",
     "header": "📅 Public calendar:"
   },
@@ -98,6 +100,7 @@
   "admin": {
     "dm_only": "Run /admin in a private chat with the bot.",
     "pick_place": "Which place do you want to manage?",
+    "calendar": "📅 Calendar",
     "events": "📅 Events",
     "templates": "🗓 Templates",
     "invite": "👤 Invite an admin",

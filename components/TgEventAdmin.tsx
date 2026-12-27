@@ -1,0 +1,153 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
+import { Field, HStack, VStack } from "@chakra-ui/react";
+import { errorKey, TgError } from "@/components/TgShell";
+import type { TgEventState, UpdateTgEventBody } from "@/lib/api";
+import { Button, Input, Textarea } from "@/ui/index";
+
+/** Edit and cancel, for admins of the event's place. */
+export default function TgEventAdmin({
+  event,
+  onSave,
+  onCancelEvent,
+}: {
+  event: TgEventState["event"];
+  onSave: (changes: UpdateTgEventBody) => Promise<void>;
+  onCancelEvent: (reason: string) => Promise<void>;
+}) {
+  const t = useTranslations("calendar");
+  const tm = useTranslations("mini_app");
+  const [mode, setMode] = useState<"edit" | "cancel" | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [capacity, setCapacity] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const open = (next: "edit" | "cancel") => {
+    setTitle(event.title);
+    setDescription(event.description ?? "");
+    setCapacity(event.capacity?.toString() ?? "");
+    setReason("");
+    setError(null);
+    setMode(next);
+  };
+
+  const submit = (action: () => Promise<void>) =>
+    startTransition(async () => {
+      setError(null);
+      try {
+        await action();
+        setMode(null);
+      } catch (err) {
+        setError(tm(errorKey(err, "change_failed")));
+      }
+    });
+
+  const save = () => {
+    const next = {
+      title: title.trim(),
+      description: description.trim() || null,
+      capacity: capacity === "" ? null : Number(capacity),
+    };
+    // Only what was edited, so it can't undo another admin's change.
+    const changes: UpdateTgEventBody = {
+      ...(next.title !== event.title && { title: next.title }),
+      ...(next.description !== event.description && {
+        description: next.description,
+      }),
+      ...(next.capacity !== event.capacity && { capacity: next.capacity }),
+    };
+    submit(() => onSave(changes));
+  };
+
+  if (!mode) {
+    return (
+      <HStack>
+        <Button flex={1} variant="outline" onClick={() => open("edit")}>
+          {t("edit")}
+        </Button>
+        <Button flex={1} variant="danger" onClick={() => open("cancel")}>
+          {t("cancel_event")}
+        </Button>
+      </HStack>
+    );
+  }
+
+  return (
+    <VStack align="stretch" gap={3}>
+      {mode === "edit" ? (
+        <>
+          <Field.Root>
+            <Field.Label>{t("field_title")}</Field.Label>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field.Root>
+          <Field.Root>
+            <Field.Label>{t("description")}</Field.Label>
+            <Textarea
+              rows={4}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </Field.Root>
+          <Field.Root>
+            <Field.Label>{t("capacity")}</Field.Label>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              placeholder="∞"
+              value={capacity}
+              onChange={(e) => setCapacity(e.target.value)}
+            />
+          </Field.Root>
+        </>
+      ) : (
+        <Field.Root>
+          <Field.Label>{t("cancel_reason_title")}</Field.Label>
+          <Textarea
+            rows={3}
+            placeholder={t("cancel_reason_placeholder")}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field.Root>
+      )}
+      {error && <TgError>{error}</TgError>}
+      <HStack>
+        {mode === "edit" ? (
+          <Button
+            flex={1}
+            loading={pending}
+            disabled={!title.trim()}
+            onClick={save}
+          >
+            {t("save")}
+          </Button>
+        ) : (
+          <Button
+            flex={1}
+            variant="danger"
+            loading={pending}
+            disabled={reason.trim().length < 3}
+            onClick={() => submit(() => onCancelEvent(reason.trim()))}
+          >
+            {t("confirm_cancel")}
+          </Button>
+        )}
+        <Button
+          flex={1}
+          variant="outline"
+          disabled={pending}
+          onClick={() => setMode(null)}
+        >
+          {tm("back")}
+        </Button>
+      </HStack>
+    </VStack>
+  );
+}

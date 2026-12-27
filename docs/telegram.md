@@ -71,7 +71,14 @@ The bot must be a channel admin with **Post Messages** and **Edit Messages**.
 
 - Page: `/tg/events/[id]` — event, participants, sign-up and cancel (ru/en,
   from the player's Telegram language)
-- API, with header `X-Telegram-Init-Data`: `GET /api/tg/events/[id]`,
+- Page: `/tg/calendar?place=<id>` — a place's events from today on, by day.
+  `/calendar` in a private chat and the place menu in `/admin` open it
+- Admins of the event's place and super-admins can also edit the title,
+  description and number of places, or cancel the event with a reason. They are
+  recognised by their Telegram account, so a website-only admin must run
+  `/link_account` first
+- API, with header `X-Telegram-Init-Data`: `GET /api/tg/calendar`,
+  `GET` and `PATCH /api/tg/events/[id]`, `POST /api/tg/events/[id]/cancel`,
   `POST` and `DELETE /api/tg/events/[id]/register`
 - Validation: [`lib/telegramInitData.ts`](../lib/telegramInitData.ts)
 

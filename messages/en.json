@@ -260,6 +260,15 @@
   },
 
   "mini_app": {
+    "calendar": "Calendar",
+    "place": "Place",
+    "no_events": "No upcoming events.",
+    "calendar_failed": "Couldn't load the calendar. Check your connection and open it again.",
+    "cancelled_badge": "Cancelled",
+    "forbidden": "You can no longer manage this place.",
+    "place_not_found": "Place not found.",
+    "change_failed": "We couldn't confirm the change. Check your connection and try again.",
+    "back": "Back",
     "open_in_telegram": "Open this page from Telegram.",
     "load_failed": "Couldn't load the event. Check your connection and open it again.",
     "unconfirmed": "We couldn't confirm the change. Check your status below and try again.",

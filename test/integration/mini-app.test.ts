@@ -13,12 +13,20 @@ vi.mock("@/lib/api-auth", async () => {
 
 import { DELETE as webDELETE } from "@/app/api/events/[id]/register/route";
 import { DELETE as botDELETE } from "@/app/api/internal/bot/events/[id]/register/route";
-import { GET } from "@/app/api/tg/events/[id]/route";
+import { GET as calendarGET } from "@/app/api/tg/calendar/route";
+import { POST as cancelPOST } from "@/app/api/tg/events/[id]/cancel/route";
+import { GET, PATCH } from "@/app/api/tg/events/[id]/route";
 import { DELETE, POST } from "@/app/api/tg/events/[id]/register/route";
+import { UserRole } from "@/types/model";
 import { flushAfter } from "./helpers/after";
 import { withUser } from "./helpers/auth";
 import { prisma } from "../helpers/db";
-import { makeEvent, makeUser } from "../helpers/factories";
+import {
+  makeEvent,
+  makePlace,
+  makePlaceAdmin,
+  makeUser,
+} from "../helpers/factories";
 import { signInitData } from "../helpers/initData";
 
 vi.mock("@/lib/locale", async () => {
@@ -112,6 +120,155 @@ describe("Mini App registration", () => {
     const res = await POST(as("POST", NINO), ctx(event.id));
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("EVENT_AND_RESERVE_FULL");
+  });
+});
+
+/** A user with this Telegram account; an admin of `placeId` when given. */
+async function telegramUser(
+  user: typeof NINO,
+  { placeId, role }: { placeId?: string; role?: UserRole } = {},
+) {
+  const { id } = await makeUser({ name: user.first_name, role });
+  await prisma.user.update({
+    where: { id },
+    data: { telegramUserId: BigInt(user.id) },
+  });
+  if (placeId) {
+    await makePlaceAdmin(id, placeId);
+  }
+}
+
+describe("Mini App editing", () => {
+  const send = (method: string, user: typeof NINO, body: object) =>
+    new NextRequest("http://localhost/x", {
+      method,
+      headers: { "x-telegram-init-data": signInitData(TOKEN, user) },
+      body: JSON.stringify(body),
+    });
+  const edit = (id: string, user: typeof NINO, body: object) =>
+    PATCH(send("PATCH", user, body), ctx(id));
+  const cancel = (id: string, user: typeof NINO) =>
+    cancelPOST(send("POST", user, { reason: "No hall" }), ctx(id));
+
+  it("lets the place's admin edit and cancel, once", async () => {
+    const event = await makeEvent({ title: "Old", capacity: 1 });
+    await telegramUser(NINO, { placeId: event.placeId });
+
+    const seen = await (await GET(as("GET", NINO), ctx(event.id))).json();
+    expect(seen.canEdit).toBe(true);
+
+    const startAt = "2030-01-01T00:00:00Z";
+    const edited = await edit(event.id, NINO, { title: "New", startAt });
+    expect(edited.status).toBe(200);
+    expect((await edited.json()).event).toMatchObject({
+      title: "New",
+      capacity: 1,
+      startAt: event.startAt.toISOString(),
+    });
+
+    const cancelled = await cancel(event.id, NINO);
+    expect((await cancelled.json()).event.status).toBe("CANCELLED");
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toEqual(
+      expect.objectContaining({ cancelReason: "No hall" }),
+    );
+    expect((await cancel(event.id, NINO)).status).not.toBe(200);
+    expect((await edit(event.id, NINO, { title: "X" })).status).not.toBe(200);
+  });
+
+  it("lets a super-admin edit any place's event", async () => {
+    const event = await makeEvent();
+    await telegramUser(NINO, { role: UserRole.SUPERADMIN });
+    expect((await edit(event.id, NINO, { capacity: 4 })).status).toBe(200);
+  });
+
+  it("refuses players and another place's admin", async () => {
+    const event = await makeEvent({ title: "Mine" });
+    await telegramUser(GIO, { placeId: (await makePlace()).id });
+
+    // Nino has no account at all.
+    for (const user of [NINO, GIO]) {
+      const seen = await (await GET(as("GET", user), ctx(event.id))).json();
+      expect(seen.canEdit).toBe(false);
+      expect((await edit(event.id, user, { title: "Theirs" })).status).toBe(
+        403,
+      );
+      expect((await cancel(event.id, user)).status).toBe(403);
+    }
+    const forged = new NextRequest("http://localhost/x", {
+      method: "PATCH",
+      headers: { "x-telegram-init-data": signInitData("999:other", GIO) },
+      body: JSON.stringify({ title: "Theirs" }),
+    });
+    expect((await PATCH(forged, ctx(event.id))).status).toBe(401);
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toEqual(
+      expect.objectContaining({ title: "Mine", status: "SCHEDULED" }),
+    );
+  });
+
+  it("gives a new place to the first player waiting", async () => {
+    const event = await makeEvent({ capacity: 1, reserveCapacity: 2 });
+    await telegramUser(NINO, { placeId: event.placeId });
+    await POST(as("POST", NINO), ctx(event.id));
+    await POST(as("POST", GIO), ctx(event.id));
+    const { participants } = await (
+      await edit(event.id, NINO, { capacity: 2 })
+    ).json();
+    expect(participants.map((p: { status: string }) => p.status)).toEqual([
+      "CONFIRMED",
+      "CONFIRMED",
+    ]);
+  });
+});
+
+describe("Mini App calendar", () => {
+  const calendar = async (user: typeof NINO, placeId?: string) => {
+    const res = await calendarGET(
+      new NextRequest(
+        `http://localhost/x${placeId ? `?place=${placeId}` : ""}`,
+        { headers: { "x-telegram-init-data": signInitData(TOKEN, user) } },
+      ),
+      { params: Promise.resolve({}) },
+    );
+    return { status: res.status, body: await res.json() };
+  };
+
+  it("lists the place's coming events; cancelled ones only for its admin", async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const a = await makePlace({ name: "A club" });
+    const b = await makePlace({ name: "B club" });
+    const later = await makeEvent({
+      placeId: b.id,
+      startAt: new Date(Date.now() + 3 * day),
+    });
+    const soon = await makeEvent({ placeId: b.id });
+    const off = await makeEvent({
+      placeId: b.id,
+      startAt: new Date(Date.now() + 2 * day),
+    });
+    await prisma.event.update({
+      where: { id: off.id },
+      data: { status: "CANCELLED" },
+    });
+    await makeEvent({
+      placeId: b.id,
+      startAt: new Date(Date.now() - 2 * day),
+    });
+    await telegramUser(NINO, { placeId: b.id });
+    await telegramUser(GIO, { placeId: a.id });
+    const ids = (r: { body: { events: { id: string }[] } }) =>
+      r.body.events.map((e) => e.id);
+
+    expect(ids(await calendar(NINO, b.id))).toEqual([
+      soon.id,
+      off.id,
+      later.id,
+    ]);
+    expect(ids(await calendar(GIO, b.id))).toEqual([soon.id, later.id]);
+
+    const first = await calendar(GIO);
+    expect(first.body.place.name).toBe("A club");
+    expect(first.body.places).toHaveLength(2);
+    expect((await calendar(GIO, "missing")).status).toBe(404);
   });
 });
 

@@ -50,6 +50,11 @@ async function placeView(
   // Telegram rejects the whole message when a button links to localhost.
   if (base.startsWith("https://")) {
     keyboard
+      .webApp(
+        tr(ctx, "admin.calendar"),
+        `${base}/tg/calendar?place=${placeId}`,
+      )
+      .row()
       .url(tr(ctx, "admin.web"), `${base}/admin/places/${placeId}/calendar`)
       .row();
   }

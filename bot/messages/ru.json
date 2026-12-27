@@ -8,7 +8,7 @@
     "link_account": "Привязать Telegram к веб-аккаунту",
     "announce_next": "Анонс ближайшего события",
     "templates": "Шаблоны привязанного места",
-    "calendar": "Ссылка на календарь места",
+    "calendar": "Календарь событий",
     "new_template": "Создать шаблон (личка)",
     "admin": "Управление местами (личка)"
   },
@@ -22,7 +22,7 @@
     "cmd_link_account": "• <code>/link_account &lt;код&gt;</code> — привязать Telegram к веб-аккаунту (личка)",
     "cmd_announce": "• <code>/announce_next</code> — опубликовать анонс ближайшего события",
     "cmd_templates": "• <code>/templates</code> — шаблоны привязанного места",
-    "cmd_calendar": "• <code>/calendar</code> — публичная ссылка на календарь места",
+    "cmd_calendar": "• <code>/calendar</code> — открыть календарь (в группе — публичная ссылка)",
     "cmd_new_template": "• <code>/new_template</code> — создать шаблон (личка, для админов)",
     "cmd_admin": "• <code>/admin</code> — события и шаблоны ваших мест (личка, для админов)",
     "cmd_help": "• <code>/help</code> — помощь",
@@ -64,6 +64,8 @@
     "caps": "мест {capacity}, резерв {reserve}"
   },
   "calendar": {
+    "open": "📅 Календарь",
+    "open_intro": "Ближайшие события и запись:",
     "not_linked": "Этот чат не привязан ни к одному месту. Используйте /link.",
     "header": "📅 Публичный календарь:"
   },
@@ -98,6 +100,7 @@
   "admin": {
     "dm_only": "Команду /admin нужно вызывать в личке с ботом.",
     "pick_place": "Каким местом управлять?",
+    "calendar": "📅 Календарь",
     "events": "📅 События",
     "templates": "🗓 Шаблоны",
     "invite": "👤 Пригласить админа",
