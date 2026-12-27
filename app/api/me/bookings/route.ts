@@ -1,8 +1,9 @@
 import { requireUser } from "@/lib/api-auth";
-import { listOwnBookings } from "@/lib/bookings";
+import { listOwnPlans } from "@/lib/bookings";
 import { errorMiddleware } from "@/lib/error";
 
+/** The player's bookings and events ahead. */
 export const GET = errorMiddleware(async () => {
   const { userId } = await requireUser();
-  return await listOwnBookings(userId);
+  return await listOwnPlans(userId);
 });

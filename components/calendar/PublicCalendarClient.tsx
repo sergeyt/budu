@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { type ComponentProps, useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Box, HStack } from "@chakra-ui/react";
 import { Heading, Text } from "@/ui/index";
+import PlaceTabs from "@/components/PlaceTabs";
 import SettingsLink from "@/components/SettingsLink";
 import PlaceCalendar, {
   type CalendarEventItem,
@@ -18,9 +19,11 @@ type PlaceInfo = { id: string; name: string; timezone: string };
 export default function PublicCalendarClient({
   placeId,
   initialPlace,
+  tabs,
 }: {
   placeId: string;
   initialPlace: PlaceInfo;
+  tabs: ComponentProps<typeof PlaceTabs>["hrefs"];
 }) {
   const t = useTranslations("calendar");
   const [events, setEvents] = useState<CalendarEventItem[]>([]);
@@ -82,6 +85,9 @@ export default function PublicCalendarClient({
           <SettingsLink />
         </HStack>
       </HStack>
+      <Box mb={2}>
+        <PlaceTabs hrefs={tabs} current="calendar" />
+      </Box>
       {rangeError && (
         <Text color="red.500" mb={2}>
           {rangeError}

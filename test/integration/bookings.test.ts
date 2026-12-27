@@ -33,11 +33,14 @@ import { POST as addResources } from "@/app/api/places/[id]/resources/route";
 import { PATCH as setPlace } from "@/app/api/places/[id]/route";
 import { GET as slots } from "@/app/api/places/[id]/slots/route";
 import { PATCH as setResource } from "@/app/api/resources/[id]/route";
+import { DELETE as tgCancel } from "@/app/api/tg/bookings/[id]/route";
+import { GET as tgMine, POST as tgBook } from "@/app/api/tg/bookings/route";
 import { bookSlot } from "@/lib/bookings";
 import { materializeUpcoming } from "@/lib/bot/materialize";
 import { flushAfter } from "./helpers/after";
 import { prisma } from "../helpers/db";
 import { makeEvent, makePlaceAdmin, makeUser } from "../helpers/factories";
+import { signInitData } from "../helpers/initData";
 
 // Monday, 12:00 in Tbilisi.
 const NOW = new Date("2027-01-11T08:00:00Z");
@@ -197,6 +200,93 @@ describe("booking a slot", () => {
   });
 });
 
+describe("booking in the Mini App", () => {
+  const TOKEN = "123:integration";
+  const NINO = { id: 7000000001, first_name: "Nino" };
+  const GIO = { id: 7000000002, first_name: "Gio" };
+
+  async function tg(
+    handler: unknown,
+    user: typeof NINO | null,
+    id = "",
+    body?: object,
+  ) {
+    const res = await (handler as Handler)(
+      new NextRequest("http://localhost/x", {
+        method: body ? "POST" : "GET",
+        body: body && JSON.stringify(body),
+        headers: user
+          ? { "x-telegram-init-data": signInitData(TOKEN, user) }
+          : {},
+      }),
+      { params: Promise.resolve({ id }) },
+    );
+    return { status: res.status, body: await res.json() };
+  }
+
+  beforeEach(() => {
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", TOKEN);
+  });
+
+  it("follows the website's rules for the same player", async () => {
+    const { place, first } = await openClub();
+    await call(setSettings, place.id, { max_bookings_per_user: 1 });
+    const booked = await tg(tgBook, NINO, "", slot(first, 18));
+    expect(booked.status).toBe(200);
+    expect(booked.body.cancel_until).toBe(at(16));
+
+    const player = await prisma.user.findUniqueOrThrow({
+      where: { telegram_user_id: BigInt(NINO.id) },
+    });
+    signIn(player);
+    // A repeated tap on the other surface returns the same booking.
+    expect((await call(book, "", slot(first, 18))).body.id).toBe(
+      booked.body.id,
+    );
+    expect((await call(book, "", slot(first, 19))).body.code).toBe(
+      "BOOKING_LIMIT_REACHED",
+    );
+    expect((await tg(tgBook, NINO, "", slot(first, 19))).body.code).toBe(
+      "BOOKING_LIMIT_REACHED",
+    );
+
+    const event = await makeEvent({
+      place_id: place.id,
+      title: "Cup",
+      start_at: new Date(at(20)),
+    });
+    await prisma.registration.create({
+      data: { user_id: player.id, event_id: event.id, status: "RESERVED" },
+    });
+    const plans = await tg(tgMine, NINO);
+    expect(plans.body).toMatchObject({
+      bookings: [{ id: booked.body.id }],
+      events: [{ id: event.id, title: "Cup", status: "RESERVED" }],
+    });
+    expect((await call(mine, "")).body).toEqual(plans.body);
+  });
+
+  it("lets only the player see and cancel a booking", async () => {
+    const { first } = await openClub();
+    const { body: booking } = await tg(tgBook, NINO, "", slot(first, 18));
+
+    expect((await tg(tgCancel, GIO, booking.id)).body.code).toBe(
+      "BOOKING_NOT_FOUND",
+    );
+    expect((await tg(tgMine, GIO)).body).toEqual({ bookings: [], events: [] });
+    for (const denied of [
+      await tg(tgMine, null),
+      await tg(tgBook, null, "", slot(first, 19)),
+      await tg(tgCancel, null, booking.id),
+    ]) {
+      expect(denied.status).toBe(401);
+    }
+
+    expect((await tg(tgCancel, NINO, booking.id)).status).toBe(200);
+    expect((await tg(tgMine, NINO)).body.bookings).toEqual([]);
+  });
+});
+
 describe("cancelling one's own booking", () => {
   it("frees the slot, repeats safely, and stops at the cutoff", async () => {
     const { first } = await openClub();
@@ -208,7 +298,9 @@ describe("cancelling one's own booking", () => {
     expect(refused.body.code).toBe("BOOKING_CANCEL_TOO_LATE");
     expect((await call(cancelOwn, early.body.id)).status).toBe(200);
     expect((await call(cancelOwn, early.body.id)).status).toBe(200);
-    expect((await call(mine, "")).body).toMatchObject([{ id: late.body.id }]);
+    expect((await call(mine, "")).body.bookings).toMatchObject([
+      { id: late.body.id },
+    ]);
 
     signIn(await makeUser());
     expect((await call(book, "", slot(first, 14))).status).toBe(200);
@@ -510,7 +602,7 @@ describe("events", () => {
     expect(
       (await call(editEvent, event.id, { duration_minutes: 150 })).status,
     ).toBe(200);
-    expect((await call(mine, "")).body).toHaveLength(1);
+    expect((await call(mine, "")).body.bookings).toHaveLength(1);
   });
 
   it("never end up at the same time as a booking made just then", async () => {

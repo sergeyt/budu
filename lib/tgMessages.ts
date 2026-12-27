@@ -3,6 +3,7 @@ import en from "@/messages/en.json";
 import ru from "@/messages/ru.json";
 
 const pick = ({
+  booking,
   calendar,
   common,
   mini_app,
@@ -10,6 +11,7 @@ const pick = ({
   errors,
   participants,
 }: typeof en) => ({
+  booking,
   calendar,
   common,
   mini_app,

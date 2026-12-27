@@ -145,6 +145,53 @@ export type UpdateBookingSettingsBody = Partial<
 
 export type UpdateResourceBody = Partial<Omit<WebResource, "id">>;
 
+/** Free resources per slot of a day. Never says who booked the rest. */
+export type DaySlots = {
+  booking_enabled: boolean;
+  timezone: string;
+  /** Last "YYYY-MM-DD" players can book now. */
+  last_date: string;
+  resources: { id: string; name: string }[];
+  slots: { start_at: string; end_at: string; free_resource_ids: string[] }[];
+};
+
+export type CreateBookingBody = {
+  resource_id: string;
+  start_at: string;
+  note?: string | null;
+};
+
+/** A booking as its own player sees it. */
+export type PlayerBooking = {
+  id: string;
+  resource_id: string;
+  resource_name: string;
+  place_id: string;
+  place_name: string;
+  place_timezone: string;
+  start_at: string;
+  end_at: string;
+  /** Up to this moment the player can cancel. */
+  cancel_until: string;
+  status: "ACTIVE" | "CANCELLED";
+  note: string | null;
+  cancel_reason: string | null;
+};
+
+/** Everything the player has ahead. */
+export type OwnPlans = {
+  bookings: PlayerBooking[];
+  events: {
+    id: string;
+    title: string;
+    start_at: string;
+    place_id: string;
+    place_name: string;
+    place_timezone: string;
+    status: "CONFIRMED" | "RESERVED";
+  }[];
+};
+
 /** A booking or block as staff see it. */
 export type StaffBooking = {
   id: string;

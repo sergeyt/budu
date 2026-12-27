@@ -4,12 +4,16 @@ import type {
   BookingSettings,
   CancelBookingsBody,
   CancelEventBody,
+  CreateBookingBody,
   CreateEventBody,
   CreateEventTemplateBody,
   CreatePlaceBody,
+  DaySlots,
   ImportTemplatesMarkdownBody,
   ImportTemplatesMarkdownResult,
+  OwnPlans,
   PlaceBookings,
+  PlayerBooking,
   RegisterResponse,
   ReserveBody,
   StaffBooking,
@@ -66,11 +70,34 @@ export function createWebPlacesApi(client: ApiClient) {
           : "";
       return client.fetch<WebEvent[]>(`/api/places/${placeId}/events${q}`);
     },
+    slots: (placeId: string, date: string) =>
+      client.fetch<DaySlots>(
+        `/api/places/${encodeURIComponent(placeId)}/slots?date=${date}`,
+      ),
     action: <T = unknown>(placeId: string, body: SuperAdminAction) =>
       client.fetch<T>(`/api/places/${placeId}/action`, {
         method: "POST",
         body,
       }),
+  };
+}
+
+/**
+ * A player's own bookings. The paths differ because the website
+ * identifies the player by session, the Mini App by Telegram's signed initData.
+ */
+export function createBookingsApi(
+  client: ApiClient,
+  { bookings, mine }: { bookings: string; mine: string },
+) {
+  return {
+    book: (body: CreateBookingBody) =>
+      client.fetch<PlayerBooking>(bookings, { method: "POST", body }),
+    cancel: (id: string) =>
+      client.fetch<{ ok: true }>(`${bookings}/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }),
+    mine: () => client.fetch<OwnPlans>(mine),
   };
 }
 
@@ -185,6 +212,10 @@ export function createWebApi(client: ApiClient) {
     places: createWebPlacesApi(client),
     events: createWebEventsApi(client),
     templates: createWebTemplatesApi(client),
+    bookings: createBookingsApi(client, {
+      bookings: "/api/bookings",
+      mine: "/api/me/bookings",
+    }),
     bookingAdmin: createWebBookingAdminApi(client),
   };
 }
@@ -196,12 +227,16 @@ export type {
   BookingSettings,
   CancelBookingsBody,
   CancelEventBody,
+  CreateBookingBody,
   CreateEventBody,
   CreateEventTemplateBody,
   CreatePlaceBody,
+  DaySlots,
   ImportTemplatesMarkdownBody,
   ImportTemplatesMarkdownResult,
+  OwnPlans,
   PlaceBookings,
+  PlayerBooking,
   RegisterResponse,
   ReserveBody,
   StaffBooking,

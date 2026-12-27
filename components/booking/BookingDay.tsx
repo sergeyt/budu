@@ -10,8 +10,9 @@ import type {
   StaffBooking,
   WebResource,
 } from "@budu/api-client/web";
-import { Button, Card, Heading, Input, Link, Text } from "@/ui/index";
+import { Button, Card, Heading, Link, Text } from "@/ui/index";
 import CancelBookingDrawer from "@/components/booking/CancelBookingDrawer";
+import DayNav from "@/components/booking/DayNav";
 import ReserveDrawer, {
   type ReserveDraft,
 } from "@/components/booking/ReserveDrawer";
@@ -65,8 +66,6 @@ export default function BookingDay({
   const day = DateTime.fromISO(date, { zone: timezone });
   const range = (r: Range) => formatRange(r, { timezone, locale, date });
   const goTo = (next: string) => router.push(`?date=${next}`);
-  const shift = (days: number) =>
-    goTo(day.plus({ days }).toFormat("yyyy-MM-dd"));
 
   const active = resources.filter((r) => r.active);
   const shown = resources.filter(
@@ -91,34 +90,7 @@ export default function BookingDay({
   return (
     <VStack align="stretch" gap={4}>
       <HStack justify="space-between" wrap="wrap" gap={2}>
-        <HStack gap={2} wrap="wrap">
-          <Button
-            variant="outline"
-            aria-label={t("previous_day")}
-            onClick={() => shift(-1)}
-          >
-            ←
-          </Button>
-          <Input
-            type="date"
-            w="auto"
-            aria-label={t("day")}
-            value={date}
-            onChange={(e) => e.target.value && goTo(e.target.value)}
-          />
-          <Button
-            variant="outline"
-            aria-label={t("next_day")}
-            onClick={() => shift(1)}
-          >
-            →
-          </Button>
-          {date !== today && (
-            <Button variant="ghost" onClick={() => goTo(today)}>
-              {t("today")}
-            </Button>
-          )}
-        </HStack>
+        <DayNav date={date} today={today} onChange={goTo} />
         <Button onClick={() => startReserving()}>{t("add")}</Button>
       </HStack>
 

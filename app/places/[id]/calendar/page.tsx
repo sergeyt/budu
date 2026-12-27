@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { auth } from "@/lib/auth";
+import { placeTabHrefs } from "@/lib/placeTabs";
 import { prisma } from "@/lib/prisma";
 import PublicCalendarClient from "@/components/calendar/PublicCalendarClient";
 import { Loading } from "@/ui/index";
@@ -14,17 +16,24 @@ export default async function PublicPlaceCalendarPage({
   params: Promise<Params>;
 }) {
   const { id: placeId } = await params;
-  const place = await prisma.place.findUnique({
-    where: { id: placeId },
-    select: { id: true, name: true, timezone: true },
-  });
+  const [session, place] = await Promise.all([
+    auth(),
+    prisma.place.findUnique({
+      where: { id: placeId },
+      select: { id: true, name: true, timezone: true, booking_enabled: true },
+    }),
+  ]);
   if (!place) {
     notFound();
   }
 
   return (
     <Suspense fallback={<Loading minH="50dvh" />}>
-      <PublicCalendarClient placeId={place.id} initialPlace={place} />
+      <PublicCalendarClient
+        placeId={place.id}
+        initialPlace={place}
+        tabs={placeTabHrefs(place, !!session?.user?.id)}
+      />
     </Suspense>
   );
 }

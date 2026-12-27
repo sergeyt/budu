@@ -2,43 +2,12 @@ import type { Page } from "@playwright/test";
 import { makeEvent, makeUser } from "../test/helpers/factories";
 import { expect, test } from "./fixtures";
 import { loginAs } from "./helpers/auth";
+import { addTables, dayAhead } from "./helpers/booking";
 import { prisma } from "./helpers/db";
 import { main } from "./helpers/main";
 
-const PLACE_ZONE = "Europe/Moscow";
-
-/** A day no weekly seed data touches, "YYYY-MM-DD" at the place. */
-const dayAhead = (days: number) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: PLACE_ZONE }).format(
-    Date.now() + days * 86_400_000,
-  );
-
 const table = (page: Page, name: string) =>
   main(page).getByRole("group", { name, exact: true });
-
-async function addTables(placeId: string, count: number) {
-  await prisma.place.update({
-    where: { id: placeId },
-    data: {
-      timezone: PLACE_ZONE,
-      booking_hours: {
-        create: {
-          days_of_week: [1, 2, 3, 4, 5, 6, 7],
-          opens_at: new Date("1970-01-01T10:00Z"),
-          closes_at: new Date("1970-01-01T14:00Z"),
-          slot_minutes: 60,
-        },
-      },
-    },
-  });
-  return await prisma.resource.createManyAndReturn({
-    data: Array.from({ length: count }, (_, i) => ({
-      place_id: placeId,
-      name: `Стол ${i + 1}`,
-      sort_order: i + 1,
-    })),
-  });
-}
 
 test("an admin sets up tables, hours and limits", async ({ page, seed }) => {
   await loginAs(page, "testadmin");

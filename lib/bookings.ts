@@ -18,12 +18,22 @@ const bookingInclude = {
   resource: {
     select: {
       name: true,
-      place: { select: { id: true, name: true, timezone: true } },
+      place: {
+        select: {
+          id: true,
+          name: true,
+          timezone: true,
+          booking_cancel_cutoff_minutes: true,
+        },
+      },
     },
   },
 } satisfies Prisma.BookingInclude;
 
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
+
+const cancelUntil = (start: Date, cutoffMinutes: number) =>
+  new Date(start.getTime() - cutoffMinutes * 60_000);
 
 /** A booking as its own player sees it. */
 function toPlayerBooking(b: BookingRow) {
@@ -36,6 +46,10 @@ function toPlayerBooking(b: BookingRow) {
     place_timezone: b.resource.place.timezone,
     start_at: b.start_at.toISOString(),
     end_at: b.end_at.toISOString(),
+    cancel_until: cancelUntil(
+      b.start_at,
+      b.resource.place.booking_cancel_cutoff_minutes,
+    ).toISOString(),
     status: b.status,
     note: b.note,
     cancel_reason: b.cancel_reason,
@@ -204,13 +218,53 @@ export async function bookSlot(
 }
 
 /** Bookings the player still has ahead, or is playing now. */
-export async function listOwnBookings(userId: string) {
+async function listOwnBookings(userId: string) {
   const bookings = await prisma.booking.findMany({
     where: { user_id: userId, status: "ACTIVE", end_at: { gt: new Date() } },
     orderBy: { start_at: "asc" },
     include: bookingInclude,
   });
   return bookings.map(toPlayerBooking);
+}
+
+/** Events ahead that the player is signed up for. */
+async function listOwnEvents(userId: string) {
+  const regs = await prisma.registration.findMany({
+    where: {
+      user_id: userId,
+      event: { status: "SCHEDULED", start_at: { gt: new Date() } },
+    },
+    orderBy: { event: { start_at: "asc" } },
+    select: {
+      status: true,
+      event: {
+        select: {
+          id: true,
+          title: true,
+          start_at: true,
+          place: { select: { id: true, name: true, timezone: true } },
+        },
+      },
+    },
+  });
+  return regs.map(({ status, event }) => ({
+    id: event.id,
+    title: event.title,
+    start_at: event.start_at.toISOString(),
+    place_id: event.place.id,
+    place_name: event.place.name,
+    place_timezone: event.place.timezone,
+    status,
+  }));
+}
+
+/** Everything the player has ahead: table bookings and events. */
+export async function listOwnPlans(userId: string) {
+  const [bookings, events] = await Promise.all([
+    listOwnBookings(userId),
+    listOwnEvents(userId),
+  ]);
+  return { bookings, events };
 }
 
 /** A player cancels their own booking. Repeating it changes nothing. */
@@ -232,7 +286,7 @@ export async function cancelOwnBooking(userId: string, bookingId: string) {
   const now = new Date();
   if (
     booking.status === "ACTIVE" &&
-    now.getTime() > booking.start_at.getTime() - cutoff * 60_000
+    now > cancelUntil(booking.start_at, cutoff)
   ) {
     throw errors.bookingCancelTooLate(cutoff);
   }
