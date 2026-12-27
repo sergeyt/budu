@@ -7,7 +7,8 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 FROM base AS pnpm
-ARG PNPM_VERSION=10.34.10
+# Keep in step with packageManager in package.json.
+ARG PNPM_VERSION=12.31.0
 RUN npm install -g "pnpm@${PNPM_VERSION}"
 
 FROM pnpm AS deps
@@ -17,7 +18,9 @@ COPY prisma prisma
 COPY prisma.config.ts ./
 # prisma.config.ts requires DATABASE_URL at load time; unused during generate.
 ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
-RUN pnpm install --frozen-lockfile
+# The cache mounts survive between builds, so a redeploy reuses earlier work.
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+  pnpm install --frozen-lockfile --store-dir=/pnpm/store
 
 FROM pnpm AS builder
 COPY --from=deps /app/node_modules ./node_modules
@@ -29,7 +32,8 @@ ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
 ARG NEXT_PUBLIC_PASSWORD_LOGIN
 ARG NEXT_PUBLIC_TELEGRAM_BOT_USERNAME
 ENV NEXT_STANDALONE=1
-RUN pnpm exec prisma generate && pnpm build
+RUN --mount=type=cache,id=next-cache,target=/app/.next/cache \
+  pnpm exec prisma generate && pnpm build
 
 # The standalone server has no Prisma CLI, so migrations get their own install,
 # at the versions the app was built with.

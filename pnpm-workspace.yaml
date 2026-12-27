@@ -1,2 +1,10 @@
 packages:
   - "packages/*"
+
+# Install scripts that stay skipped. pnpm fails on any it was not told about.
+allowBuilds:
+  "@parcel/watcher": false
+  "@prisma/engines": false
+  "@swc/core": false
+  esbuild: false
+  prisma: false

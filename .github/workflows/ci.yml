@@ -25,9 +25,8 @@ jobs:
         uses: actions/checkout@v4
 
       - name: setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
-          version: 10
           run_install: false
 
       - name: setup nodejs
@@ -111,9 +110,8 @@ jobs:
         uses: actions/checkout@v4
 
       - name: setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
-          version: 10
           run_install: false
 
       - name: setup nodejs
@@ -146,9 +144,8 @@ jobs:
         uses: actions/checkout@v4
 
       - name: setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
-          version: 10
           run_install: false
 
       - name: setup nodejs

@@ -16,7 +16,7 @@ return 404 from outside. A 2 vCPU / 4 GB server is the intended size.
 3. Install Docker and add swap, which `next build` may need on 4 GB:
 
    ```bash
-   sudo apt update && sudo apt install -y git docker.io docker-compose-v2
+   sudo apt update && sudo apt install -y git docker.io docker-compose-v2 docker-buildx
    sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
    sudo mkswap /swapfile && sudo swapon /swapfile
    echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
