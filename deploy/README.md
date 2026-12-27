@@ -13,21 +13,22 @@ return 404 from outside. A 2 vCPU / 4 GB server is the intended size.
    IPv6 address. If you enable the Cloudflare proxy later, set the SSL/TLS mode
    to **Full (strict)**.
 2. Allow inbound TCP 22, 80, 443 and UDP 443.
-3. Install Docker and add swap, which `next build` may need on 4 GB:
+3. Install git and add swap, which `next build` may need on 4 GB:
 
    ```bash
-   sudo apt update && sudo apt install -y git docker.io docker-compose-v2 docker-buildx
+   sudo apt update && sudo apt install -y git
    sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
    sudo mkswap /swapfile && sudo swapon /swapfile
    echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
    ```
 
 4. Clone the repository. `scripts/deploy.sh` expects `/root/budu`; check
-   out the branch you want to run.
+   out the branch you want to run. Then install Docker.
 
    ```bash
    git clone https://github.com/sergeyt/budu.git /root/budu
    cd /root/budu
+   ./dev.sh install-docker
    ```
 
 5. Configure and start. Stop any other copy of the bot that uses the same
@@ -61,6 +62,12 @@ without one it opens `psql`, or reads SQL from stdin.
 removes every image no container uses and all build cache, for all projects on
 the host, so the next build is slower. Volumes, and so the data, are kept. Run
 it after `up`, while the containers exist.
+
+## Update Docker
+
+`./dev.sh install-docker` also updates Docker Engine, Compose and Buildx. The
+update can restart Docker, so expect a short outage, and check `./dev.sh status`
+afterwards.
 
 ## Update
 

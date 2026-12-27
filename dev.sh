@@ -11,6 +11,7 @@
 #   ./dev.sh super-admin <telegram_user_id>  # make this player a super-admin
 #   ./dev.sh sql [query]        # run a query; without one, open psql (or pipe SQL in)
 #   ./dev.sh prune              # remove unused images and build cache, keep the data
+#   ./dev.sh install-docker     # install or update Docker Engine (Ubuntu)
 #
 # Services: caddy, web, db, bot
 
@@ -18,7 +19,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-if [[ ! -f deploy/.env ]]; then
+# A new server installs Docker before it has a deploy/.env.
+if [[ "${1:-}" != "install-docker" && ! -f deploy/.env ]]; then
   echo "Missing deploy/.env — copy deploy/.env.example and fill it in." >&2
   exit 1
 fi
@@ -76,6 +78,27 @@ case "$cmd" in
     docker builder prune --all --force
     docker system df
     ;;
+  install-docker)
+    if ! command -v apt-get >/dev/null 2>&1; then
+      echo "install-docker needs apt-get, so run it on the server." >&2
+      exit 1
+    fi
+    SUDO=()
+    if [[ $EUID -ne 0 ]]; then
+      SUDO=(sudo)
+    fi
+    # Stay with Docker's own packages if the server already has them.
+    if dpkg -s docker-ce >/dev/null 2>&1; then
+      packages=(docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin)
+    else
+      packages=(docker.io docker-buildx docker-compose-v2)
+    fi
+    "${SUDO[@]+"${SUDO[@]}"}" apt-get update
+    "${SUDO[@]+"${SUDO[@]}"}" apt-get install -y --no-remove "${packages[@]}"
+    docker --version
+    docker buildx version
+    docker compose version
+    ;;
   reset-db)
     if [[ $# -gt 0 && "$*" != "--no-backup" ]]; then
       echo "usage: ./dev.sh reset-db [--no-backup]" >&2
@@ -103,7 +126,7 @@ case "$cmd" in
     "${COMPOSE[@]}" ps
     ;;
   *)
-    sed -n '2,15p' "$(basename "$0")"
+    sed -n '2,16p' "$(basename "$0")"
     exit 1
     ;;
 esac
