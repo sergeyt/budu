@@ -41,6 +41,40 @@ test("superadmin creates a place and edits it", async ({ page, seed: _ }) => {
     .toBe("https://maps.app.goo.gl/x");
 });
 
+test("typed timezone text that was not picked blocks saving", async ({
+  page,
+  seed: _,
+}) => {
+  await loginAs(page, "testsuperadmin");
+  await page.goto("/admin/places/new");
+  await main(page).getByLabel("Название").fill("New Club");
+  const timezone = main(page).getByRole("combobox", { name: "Часовой пояс" });
+  const save = page.getByRole("button", { name: "Сохранить" });
+
+  // Nothing picked yet.
+  await timezone.pressSequentially("tbil");
+  await save.click();
+  await expect(page.locator("input:invalid")).toHaveAccessibleName(
+    "Часовой пояс",
+  );
+  await expect(page).toHaveURL(/\/admin\/places\/new$/);
+
+  // A picked zone, then other text typed over it.
+  await main(page).getByLabel("Название").click();
+  await timezone.fill("Tbilisi");
+  await page.getByRole("option", { name: "Asia/Tbilisi" }).click();
+  await timezone.fill("Europe/Moscow");
+  await save.click();
+  await expect(page).toHaveURL(/\/admin\/places\/new$/);
+  expect(await prisma.place.count({ where: { name: "New Club" } })).toBe(0);
+
+  // Leaving the field restores the picked zone, which can be saved.
+  await main(page).getByLabel("Название").click();
+  await expect(timezone).toHaveValue("Asia/Tbilisi");
+  await save.click();
+  await expect(page).toHaveURL(/\/admin$/);
+});
+
 test("the timezone is locked while events are upcoming", async ({
   page,
   seed,
