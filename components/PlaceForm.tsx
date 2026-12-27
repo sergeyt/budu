@@ -118,7 +118,8 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
               }
             }}
             onOpenChange={(e) => {
-              if (e.open) {
+              // Typing can open the list: keep the search then.
+              if (e.open && e.reason !== "input-change") {
                 filter("");
               }
             }}
