@@ -81,6 +81,7 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   view = "month",
   date,
   dayStart = "09:00",
+  onDateChange,
   onRangeChange,
   refreshKey = 0,
   onItemClick,
@@ -94,6 +95,8 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   date?: string;
   /** "HH:mm" that a day is scrolled to. */
   dayStart?: string;
+  /** Another day was selected, also by moving to another week or month. */
+  onDateChange?: (date: string) => void;
   /** `isLatest` turns false once another range is requested. */
   onRangeChange?: (
     from: Date,
@@ -112,7 +115,9 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   const onRangeChangeRef = useRef(onRangeChange);
   const onItemClickRef = useRef((_id: string) => {});
   const onTimeClickRef = useRef(onTimeClick);
+  const onDateChangeRef = useRef(onDateChange);
   onRangeChangeRef.current = onRangeChange;
+  onDateChangeRef.current = onDateChange;
   onTimeClickRef.current = onTimeClick;
   onItemClickRef.current = (id) => {
     const item = items.find((i) => i.id === id);
@@ -196,6 +201,9 @@ export default function PlaceCalendar<Item extends CalendarItem>({
       callbacks: {
         onEventClick(calendarEvent) {
           onItemClickRef.current(String(calendarEvent.id));
+        },
+        onSelectedDateUpdate(day) {
+          onDateChangeRef.current?.(day.toString());
         },
         onClickDateTime(time) {
           onTimeClickRef.current?.(new Date(time.epochMilliseconds));

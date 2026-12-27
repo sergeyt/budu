@@ -64,6 +64,7 @@ export default function AdminCalendarClient({
   const [items, setItems] = useState<(CalendarItem | BookingItem)[]>([]);
   const [reserving, setReserving] = useState<ReserveDraft | null>(null);
   const [cancelling, setCancelling] = useState<BookingItem | null>(null);
+  const [shownDate, setShownDate] = useState(date ?? today);
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = () => setRefreshKey((key) => key + 1);
   const selected = useSelectedEvent(loadEvent);
@@ -198,6 +199,7 @@ export default function AdminCalendarClient({
           view={date ? "day" : "week"}
           date={date}
           dayStart={hours.map((h) => h.opens_at).sort()[0]}
+          onDateChange={setShownDate}
           onRangeChange={loadRange}
           refreshKey={refreshKey}
           onItemClick={openItem}
@@ -219,7 +221,7 @@ export default function AdminCalendarClient({
         <ReserveDrawer
           placeId={placeId}
           timezone={timezone}
-          date={reserving.start_at.slice(0, 10) || date || today}
+          date={reserving.start_at.slice(0, 10) || shownDate}
           resources={tables}
           initial={reserving}
           onClose={() => setReserving(null)}

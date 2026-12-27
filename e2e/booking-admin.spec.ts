@@ -206,6 +206,25 @@ test("an admin writes down a phone booking and cancels a player's", async ({
   ).toMatchObject({ status: "CANCELLED", cancel_reason: "Протечка" });
 });
 
+test("a new booking starts on the day the calendar shows", async ({
+  page,
+  seed,
+}) => {
+  await addTables(seed.place.id, 1);
+  await loginAs(page, "testadmin");
+  await page.goto(
+    `/admin/places/${seed.place.id}/calendar?date=${dayAhead(3)}`,
+  );
+  await page.locator(".sx__forward-backward-navigation button").last().click();
+  await expect(
+    page.locator(`[data-time-grid-date="${dayAhead(4)}"]`),
+  ).toBeVisible();
+  await main(page).getByRole("button", { name: "+ Добавить бронь" }).click();
+  await expect(
+    page.getByRole("dialog").getByLabel("С", { exact: true }),
+  ).toHaveValue(`${dayAhead(4)}T12:00`);
+});
+
 test("an admin closes all tables and opens them one by one", async ({
   page,
   seed,
