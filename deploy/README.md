@@ -53,6 +53,10 @@ return 404 from outside. A 2 vCPU / 4 GB server is the intended size.
 starts, `./dev.sh restart` also re-reads `deploy/.env`, and there are `stop`,
 `status` and `logs [service]`.
 
+`./dev.sh super-admin <telegram_user_id>` makes that Telegram player a
+super-admin, creating them if needed. `./dev.sh sql 'SELECT ...'` runs a query;
+without one it opens `psql`, or reads SQL from stdin.
+
 ## Update
 
 Take a backup first, because a new version may migrate the database.

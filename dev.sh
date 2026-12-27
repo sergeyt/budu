@@ -8,6 +8,8 @@
 #   ./dev.sh status
 #   ./dev.sh logs [service]
 #   ./dev.sh reset-db [--no-backup]  # back up, DELETE ALL DATA, start fresh
+#   ./dev.sh super-admin <telegram_user_id>  # make this player a super-admin
+#   ./dev.sh sql [query]        # run a query; without one, open psql (or pipe SQL in)
 #
 # Services: caddy, web, db, bot
 
@@ -21,6 +23,7 @@ if [[ ! -f deploy/.env ]]; then
 fi
 
 COMPOSE=(docker compose -f deploy/compose.yml)
+PSQL=(psql -U budu -d budu -v ON_ERROR_STOP=1)
 cmd="${1:-up}"
 if [[ $# -gt 0 ]]; then
   shift
@@ -38,6 +41,33 @@ case "$cmd" in
   stop) "${COMPOSE[@]}" stop "$@" ;;
   status) "${COMPOSE[@]}" ps "$@" ;;
   logs) "${COMPOSE[@]}" logs -f --tail=100 "$@" ;;
+  super-admin)
+    if [[ $# -ne 1 || ! "$1" =~ ^[1-9][0-9]{0,17}$ ]]; then
+      echo "usage: ./dev.sh super-admin <telegram_user_id>" >&2
+      exit 1
+    fi
+    # Creates the user if they have never talked to the bot. The bot fills in
+    # their name on first contact.
+    "${COMPOSE[@]}" exec -T db "${PSQL[@]}" -c "
+      INSERT INTO users (id, telegram_user_id, role)
+      VALUES ('tg_$1_' || substr(md5(random()::text), 1, 12), $1, 'SUPERADMIN')
+      ON CONFLICT (telegram_user_id)
+        DO UPDATE SET role = 'SUPERADMIN', updated_at = now()
+      RETURNING id, name, telegram_username, role;"
+    ;;
+  sql)
+    if [[ $# -gt 1 ]]; then
+      echo "usage: ./dev.sh sql ['query']" >&2
+      exit 1
+    fi
+    if [[ $# -eq 1 ]]; then
+      "${COMPOSE[@]}" exec -T db "${PSQL[@]}" -c "$1"
+    elif [[ -t 0 ]]; then
+      "${COMPOSE[@]}" exec db "${PSQL[@]}"
+    else
+      "${COMPOSE[@]}" exec -T db "${PSQL[@]}"
+    fi
+    ;;
   reset-db)
     if [[ $# -gt 0 && "$*" != "--no-backup" ]]; then
       echo "usage: ./dev.sh reset-db [--no-backup]" >&2
@@ -65,7 +95,7 @@ case "$cmd" in
     "${COMPOSE[@]}" ps
     ;;
   *)
-    sed -n '2,12p' "$(basename "$0")"
+    sed -n '2,14p' "$(basename "$0")"
     exit 1
     ;;
 esac
