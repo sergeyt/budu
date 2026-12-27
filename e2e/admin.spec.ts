@@ -181,3 +181,23 @@ test("the calendar shows an event's new title and cancellation at once", async (
   await expect(drawer).toBeHidden();
   await expect.poll(color).not.toBe(scheduled);
 });
+
+test("an admin moves an event to another time", async ({ page, seed }) => {
+  await loginAs(page, "testadmin");
+  await page.goto(
+    `/admin/places/${seed.place.id}/calendar?event=${seed.event.id}`,
+  );
+  const drawer = page.getByTestId("event-drawer");
+  await drawer.getByRole("button", { name: "Изменить" }).click();
+  await drawer.getByLabel("Начало").fill("2020-01-01T19:00");
+  await drawer.getByRole("button", { name: "Сохранить" }).click();
+  await expect(page.getByText("Выберите время в будущем.")).toBeVisible();
+
+  await drawer.getByLabel("Начало").fill("2030-01-02T19:30");
+  await drawer.getByRole("button", { name: "Сохранить" }).click();
+  await expect(drawer.getByText(/2 янв.*2030.*19:30/)).toBeVisible();
+  const event = await prisma.event.findUniqueOrThrow({
+    where: { id: seed.event.id },
+  });
+  expect(event.startAt.toISOString()).toBe("2030-01-02T16:30:00.000Z");
+});

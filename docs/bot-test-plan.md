@@ -446,7 +446,8 @@ testing on a real phone.
 | `/calendar` in a private chat → **📅 Calendar** | events by day; tapping one opens it |
 | `/calendar` in a linked group | public calendar link, no button |
 | Edit an event as the place's admin | saved; the announcement and the calendar show it |
-| Cancel an event as the place's admin | players get the usual message with the reason |
+| Cancel an event as the place's admin | the club's chats get a message with the reason |
+| Change an event's start time | announcement shows the new time; the club's chats and everyone signed up get a message with the old and new time |
 | Open an event as a player or another place's admin | no Edit or Cancel buttons |
 | Open outside Telegram | initData missing → auth error |
 | Wrong/old initData | 401 |

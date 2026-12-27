@@ -117,12 +117,17 @@ test("an admin edits and cancels an event in the Mini App", async ({
   await page.getByLabel("Title").fill("Evening Session");
   await page.getByLabel("Description").fill("Bring indoor shoes");
   await page.getByLabel("Number of places").fill("12");
+  await page.getByLabel("Start").fill("2020-01-01T19:00");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("mini-app-error")).toContainText("future");
+  await page.getByLabel("Start").fill("2030-01-02T19:30");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(
     page.getByRole("heading", { name: "Evening Session" }),
   ).toBeVisible();
   await expect(page.getByText("Bring indoor shoes")).toBeVisible();
   await expect(page.getByText("Places taken: 0 of 12")).toBeVisible();
+  await expect(page.getByText(/Jan 2.*7:30 PM/)).toBeVisible();
 
   await page.route("**/api/tg/events/*/cancel", (route) => route.abort(), {
     times: 1,
@@ -136,6 +141,9 @@ test("an admin edits and cancels an event in the Mini App", async ({
   await expect(page.getByText("This event has been cancelled.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
 
+  await prisma.event.updateMany({
+    data: { startAt: new Date(Date.now() + 60 * 60 * 1000) },
+  });
   await page.getByRole("link", { name: "Calendar" }).click();
   await expect(page.getByTestId("tg-calendar-event")).toContainText(
     "Cancelled",

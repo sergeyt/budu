@@ -157,13 +157,18 @@ describe("Mini App editing", () => {
     const seen = await (await GET(as("GET", NINO), ctx(event.id))).json();
     expect(seen.canEdit).toBe(true);
 
-    const startAt = "2030-01-01T00:00:00Z";
-    const edited = await edit(event.id, NINO, { title: "New", startAt });
+    const edited = await edit(event.id, NINO, {
+      title: "New",
+      startAt: "2030-01-01T19:00",
+      placeId: "elsewhere",
+    });
     expect(edited.status).toBe(200);
     expect((await edited.json()).event).toMatchObject({
       title: "New",
       capacity: 1,
-      startAt: event.startAt.toISOString(),
+      // 19:00 in Moscow, the place's zone.
+      startAt: "2030-01-01T16:00:00.000Z",
+      placeId: event.placeId,
     });
 
     const cancelled = await cancel(event.id, NINO);

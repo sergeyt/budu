@@ -135,11 +135,16 @@ async function promoteWaitlist(
 export async function updateEvent(
   eventId: string,
   data: Prisma.EventUpdateInput,
-): Promise<{ event: Event; promotedUserIds: string[] }> {
+): Promise<{ event: Event; previousStartAt: Date; promotedUserIds: string[] }> {
   return await prisma.$transaction(async (tx) => {
     await lockEventForRegistration(tx, eventId);
+    const { startAt: previousStartAt } = await tx.event.findUniqueOrThrow({
+      where: { id: eventId },
+      select: { startAt: true },
+    });
     const event = await tx.event.update({ where: { id: eventId }, data });
-    return { event, promotedUserIds: await promoteWaitlist(tx, event) };
+    const promotedUserIds = await promoteWaitlist(tx, event);
+    return { event, previousStartAt, promotedUserIds };
   });
 }
 

@@ -10,6 +10,7 @@ type Params = { id?: string };
 const EditEvent = UpdateEvent.pick({
   title: true,
   description: true,
+  startAt: true,
   capacity: true,
 });
 

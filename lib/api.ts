@@ -77,7 +77,7 @@ export type TgCalendarState = Awaited<ReturnType<typeof loadTgCalendar>>;
 
 export type UpdateTgEventBody = Pick<
   z.infer<typeof UpdateEvent>,
-  "title" | "description" | "capacity"
+  "title" | "description" | "startAt" | "capacity"
 >;
 
 export type CreateEventBody = z.infer<typeof CreateEvent>;

@@ -139,6 +139,9 @@ model Event {
   // SetNull (not Cascade) so deleting a template doesn't wipe history.
   templateId      String?
   template        EventTemplate?             @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  // The template's time this event was made for. Stays put when the event is
+  // moved, so the template doesn't create the original again.
+  templateSlot    DateTime?
   // Records every live announcement posted for this event so the bot can
   // edit the same message instead of reposting. Shape:
   //   [{ chatId: string, messageId: number, lastRenderedAt: string,
@@ -153,6 +156,7 @@ model Event {
   channels        EventNotificationChannel[] // overrides/additions specific to this event
 
   @@unique([templateId, startAt])
+  @@unique([templateId, templateSlot])
   @@index([placeId, startAt])
   @@index([placeId, status, startAt])
 }

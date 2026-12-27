@@ -111,6 +111,10 @@
   },
 
   "calendar": {
+    "start": "Start",
+    "start_hint": "Time at the venue ({timezone}). If you change it, players get a message.",
+    "start_in_past": "Choose a time in the future.",
+    "time_taken": "This schedule already has an event at that time.",
     "title": "Calendar",
     "admin_title": "Calendar",
     "admin_home": "Admin",
@@ -260,6 +264,8 @@
   },
 
   "mini_app": {
+    "start_in_past": "Choose a time in the future.",
+    "time_taken": "This schedule already has an event at that time.",
     "calendar": "Calendar",
     "place": "Place",
     "no_events": "No upcoming events.",
@@ -291,7 +297,9 @@
     "unregistered": "❎ {actor} unregistered",
     "promoted": "⬆️ {actor} was promoted from waitlist to confirmed",
     "promoted_dm": "🎉 A place opened up and you're in!\n📍 {place}, {event}\n🗓 {when}\n\nCan't make it? Please cancel so the next person gets the place.",
-    "promoted_dm_button": "Open event",
+    "event_button": "Open event",
+    "moved": "🕒 New start time: 📍 {place}, {event}\n🗓 {to} (was {from})",
+    "moved_dm": "🕒 The start time has changed\n📍 {place}, {event}\n🗓 {to} (was {from})\n\nYour registration is kept. Can't make it? Please cancel so the next person gets the place.",
     "cancelled_header": "❌ Cancelled: 📍 {place}, {event} 🗓 {when}",
     "cancelled_reason": "Reason: {reason}"
   }

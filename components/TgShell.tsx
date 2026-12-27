@@ -61,6 +61,8 @@ const ERROR_KEYS: Record<string, string> = {
   PLACE_NOT_FOUND: "place_not_found",
   EVENT_NOT_FOUND: "not_found",
   EVENT_CANCELLED: "cancelled",
+  START_IN_PAST: "start_in_past",
+  EVENT_TIME_TAKEN: "time_taken",
   REGISTRATION_WINDOW_CLOSED: "window_closed",
   EVENT_AND_RESERVE_FULL: "full",
 };

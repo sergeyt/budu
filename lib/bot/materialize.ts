@@ -75,6 +75,7 @@ async function insertOccurrence(
         durationMinutes: tpl.durationMinutes,
         placeId: tpl.placeId,
         templateId: tpl.id,
+        templateSlot: startAt,
         capacity: tpl.capacity,
         reserveCapacity: tpl.reserveCapacity,
       },

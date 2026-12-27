@@ -1,11 +1,8 @@
 import { formatEventWhen } from "@budu/api-client/announcement";
 import { prisma } from "@/lib/prisma";
-import { ChannelType } from "@/types/model";
-import { getEffectiveChannelsForEvent } from "./effectiveChannels";
-import { sendMessage as sendMaxMessage } from "./transports/max";
-import { sendTelegramMessage } from "./transports/telegram";
 import { getTranslations } from "@/lib/locale";
 import { log } from "@/lib/log";
+import { sendToEventChannels } from "./channels";
 
 /** Notify place channels that an event was cancelled (fire-and-forget safe). */
 export async function notifyEventCancelled(opts: {
@@ -24,14 +21,6 @@ export async function notifyEventCancelled(opts: {
     return;
   }
 
-  const channels = await getEffectiveChannelsForEvent(event.id);
-  if (!channels.length) {
-    log.info("notifyEventCancelled: no connected channels", {
-      eventId: event.id,
-    });
-    return;
-  }
-
   const t = await getTranslations(opts.req, "notifications");
   const when = formatEventWhen(event.startAt, event.place.timezone);
   const text = [
@@ -43,25 +32,5 @@ export async function notifyEventCancelled(opts: {
     t("cancelled_reason", { reason: opts.reason }),
   ].join("\n");
 
-  for (const channel of channels) {
-    try {
-      switch (channel.type) {
-        case ChannelType.TELEGRAM:
-          await sendTelegramMessage({
-            chatId: channel.target,
-            parseMode: "MarkdownV2",
-            text,
-          });
-          break;
-        case ChannelType.MAX:
-          await sendMaxMessage(channel.target, text);
-          break;
-      }
-    } catch (err) {
-      log.error("notifyEventCancelled: channel send failed", err, {
-        eventId: event.id,
-        channelType: channel.type,
-      });
-    }
-  }
+  await sendToEventChannels(event.id, text);
 }

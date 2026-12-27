@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Field, HStack, VStack } from "@chakra-ui/react";
 import { errorKey, TgError } from "@/components/TgShell";
 import type { TgEventState, UpdateTgEventBody } from "@/lib/api";
+import { toDateTimeInput } from "@/lib/format";
 import { Button, Input, Textarea } from "@/ui/index";
 
 /** Edit and cancel, for admins of the event's place. */
@@ -22,14 +23,18 @@ export default function TgEventAdmin({
   const [mode, setMode] = useState<"edit" | "cancel" | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [startAt, setStartAt] = useState("");
   const [capacity, setCapacity] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  const savedStart = toDateTimeInput(event.startAt, event.placeTimezone);
+
   const open = (next: "edit" | "cancel") => {
     setTitle(event.title);
     setDescription(event.description ?? "");
+    setStartAt(savedStart);
     setCapacity(event.capacity?.toString() ?? "");
     setReason("");
     setError(null);
@@ -59,6 +64,7 @@ export default function TgEventAdmin({
       ...(next.description !== event.description && {
         description: next.description,
       }),
+      ...(startAt !== savedStart && { startAt }),
       ...(next.capacity !== event.capacity && { capacity: next.capacity }),
     };
     submit(() => onSave(changes));
@@ -94,6 +100,17 @@ export default function TgEventAdmin({
             />
           </Field.Root>
           <Field.Root>
+            <Field.Label>{t("start")}</Field.Label>
+            <Input
+              type="datetime-local"
+              value={startAt}
+              onChange={(e) => setStartAt(e.target.value)}
+            />
+            <Field.HelperText>
+              {t("start_hint", { timezone: event.placeTimezone })}
+            </Field.HelperText>
+          </Field.Root>
+          <Field.Root>
             <Field.Label>{t("capacity")}</Field.Label>
             <Input
               type="number"
@@ -123,7 +140,7 @@ export default function TgEventAdmin({
           <Button
             flex={1}
             loading={pending}
-            disabled={!title.trim()}
+            disabled={!title.trim() || !startAt}
             onClick={save}
           >
             {t("save")}

@@ -3,7 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
-import { Box, Drawer, CloseButton, HStack, VStack } from "@chakra-ui/react";
+import {
+  Box,
+  Drawer,
+  CloseButton,
+  Field,
+  HStack,
+  VStack,
+} from "@chakra-ui/react";
 import {
   Button,
   Heading,
@@ -13,7 +20,8 @@ import {
   Textarea,
   toast,
 } from "@/ui/index";
-import { formatEventDate } from "@/lib/format";
+import { ApiError } from "@budu/api-client";
+import { formatEventDate, toDateTimeInput } from "@/lib/format";
 import { api } from "@/lib/api";
 import type { EventStatus, Registration, WorldEvent } from "@/types/model";
 import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
@@ -35,6 +43,11 @@ export type EventDetailData = {
   cancelReason?: string | null;
   placeTimezone: string;
   participants: ParticipantRow[];
+};
+
+const START_ERRORS: Record<string, string> = {
+  START_IN_PAST: "start_in_past",
+  EVENT_TIME_TAKEN: "time_taken",
 };
 
 type Props = {
@@ -63,6 +76,7 @@ export default function EventDetailDrawer({
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [startAt, setStartAt] = useState("");
   const [capacity, setCapacity] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -73,6 +87,7 @@ export default function EventDetailDrawer({
       setParticipants(event.participants);
       setTitle(event.title);
       setDescription(event.description ?? "");
+      setStartAt(toDateTimeInput(event.startAt, event.placeTimezone));
       setCapacity(event.capacity?.toString() ?? "");
       setEditing(false);
       setCancelOpen(false);
@@ -80,12 +95,17 @@ export default function EventDetailDrawer({
     }
   }, [event]);
 
+  const savedStart = event
+    ? toDateTimeInput(event.startAt, event.placeTimezone)
+    : "";
+
   const confirmDiscard = useUnsavedChanges(
     open &&
       !!event &&
       ((editing &&
         (title !== event.title ||
           description !== (event.description ?? "") ||
+          startAt !== savedStart ||
           capacity !== (event.capacity?.toString() ?? ""))) ||
         (cancelOpen && cancelReason !== "")),
   );
@@ -149,6 +169,7 @@ export default function EventDetailDrawer({
         title,
         description: description || null,
         // Sent only when edited, so a title edit can't undo another admin's change.
+        ...(startAt !== savedStart && { startAt }),
         ...(newCapacity !== (event.capacity ?? null) && {
           capacity: newCapacity,
         }),
@@ -157,8 +178,10 @@ export default function EventDetailDrawer({
       setEditing(false);
       onUpdated?.();
     } catch (e) {
+      const key =
+        e instanceof ApiError && e.code ? START_ERRORS[e.code] : undefined;
       toast.error({
-        title: e instanceof Error ? e.message : t("save_failed"),
+        title: key ? t(key) : e instanceof Error ? e.message : t("save_failed"),
       });
     } finally {
       setSaving(false);
@@ -248,6 +271,17 @@ export default function EventDetailDrawer({
                       placeholder={t("description")}
                       rows={4}
                     />
+                    <Field.Root>
+                      <Field.Label>{t("start")}</Field.Label>
+                      <Input
+                        type="datetime-local"
+                        value={startAt}
+                        onChange={(e) => setStartAt(e.target.value)}
+                      />
+                      <Field.HelperText>
+                        {t("start_hint", { timezone: event.placeTimezone })}
+                      </Field.HelperText>
+                    </Field.Root>
                     <Input
                       type="number"
                       min={0}
@@ -261,6 +295,7 @@ export default function EventDetailDrawer({
                       <Button
                         onClick={saveEdit}
                         loading={saving}
+                        disabled={!startAt}
                         variant="success"
                       >
                         {t("save")}

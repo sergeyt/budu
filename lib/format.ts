@@ -5,6 +5,10 @@ import { toDateTime } from "@/lib/util";
 export const formatCapacity = (val: number) =>
   Number.isFinite(val) ? val : "∞";
 
+/** Value of a `datetime-local` field, in the venue's zone. */
+export const toDateTimeInput = (startAt: DateLike, timezone: string) =>
+  toDateTime(startAt).setZone(timezone).toFormat("yyyy-MM-dd'T'HH:mm");
+
 export function formatEventDate(
   dateInput: DateLike,
   options: {
