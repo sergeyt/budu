@@ -2,11 +2,13 @@ import { prisma } from "./db";
 
 const PLACE_ZONE = "Europe/Moscow";
 
-/** A day no weekly seed data touches, "YYYY-MM-DD" at the place. */
+/** "YYYY-MM-DD" at the place. */
+export const placeDate = (time: Date | number) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: PLACE_ZONE }).format(time);
+
+/** A day no weekly seed data touches. */
 export const dayAhead = (days: number) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: PLACE_ZONE }).format(
-    Date.now() + days * 86_400_000,
-  );
+  placeDate(Date.now() + days * 86_400_000);
 
 /** Tables open daily 10:00-14:00 in one-hour slots. */
 export async function addTables(

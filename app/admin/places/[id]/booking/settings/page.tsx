@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import AdminBookingHeader from "@/components/booking/AdminBookingHeader";
 import BookingSettingsForm from "@/components/booking/BookingSettingsForm";
 import { getBookingSettings } from "@/lib/bookingAdmin";
 import { prisma } from "@/lib/prisma";
@@ -25,13 +24,10 @@ export default async function BookingSettingsPage({
   const settings = await getBookingSettings(placeId);
 
   return (
-    <AdminBookingHeader
+    <BookingSettingsForm
       placeId={placeId}
       placeName={place.name}
-      timezone={settings.timezone}
-      screen="settings"
-    >
-      <BookingSettingsForm placeId={placeId} settings={settings} />
-    </AdminBookingHeader>
+      settings={settings}
+    />
   );
 }

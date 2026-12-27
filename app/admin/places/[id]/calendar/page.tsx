@@ -1,46 +1,43 @@
 import { Suspense } from "react";
-import { redirect, notFound } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
+import { notFound } from "next/navigation";
+import { DateTime } from "luxon";
 import AdminCalendarClient from "@/components/calendar/AdminCalendarClient";
+import { getBookingSettings } from "@/lib/bookingAdmin";
+import { prisma } from "@/lib/prisma";
 import { Loading } from "@/ui/index";
+import { requirePlaceManagerPage } from "../booking/access";
 
 export const dynamic = "force-dynamic";
 
-type Params = { id: string };
-
+/** A place's events and bookings. `?date=YYYY-MM-DD` opens that day. */
 export default async function AdminPlaceCalendarPage({
   params,
+  searchParams,
 }: {
-  params: Promise<Params>;
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ date?: string | string[] }>;
 }) {
-  const session = await auth();
-  const user = session?.user;
-  if (!user?.id) {
-    redirect("/");
-  }
-
   const { id: placeId } = await params;
+  await requirePlaceManagerPage(placeId);
   const place = await prisma.place.findUnique({
     where: { id: placeId, archived_at: null },
+    select: { name: true },
   });
   if (!place) {
     notFound();
   }
-
-  const allowed =
-    (await isSuperAdmin(user.id)) || (await isPlaceAdmin(user.id, placeId));
-  if (!allowed) {
-    redirect("/admin");
-  }
+  const settings = await getBookingSettings(placeId);
+  const { date: asked } = await searchParams;
+  const day = DateTime.fromISO(String(asked));
 
   return (
     <Suspense fallback={<Loading minH="50dvh" />}>
       <AdminCalendarClient
-        placeId={place.id}
+        placeId={placeId}
         placeName={place.name}
-        timezone={place.timezone}
+        settings={settings}
+        today={DateTime.now().setZone(settings.timezone).toFormat("yyyy-MM-dd")}
+        date={day.isValid ? day.toFormat("yyyy-MM-dd") : undefined}
       />
     </Suspense>
   );

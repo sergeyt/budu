@@ -6,9 +6,7 @@ test("public calendar deep-link opens the event drawer for a signed-out visitor"
   seed,
 }) => {
   await page.goto(`/places/${seed.place.id}/calendar?event=${seed.event.id}`);
-  await expect(page.getByTestId("place-calendar-name")).toHaveText(
-    seed.place.name,
-  );
+  await expect(page.getByTestId("page-title")).toHaveText(seed.place.name);
   await expect(page.getByTestId("event-drawer")).toBeVisible();
   await expect(page.getByTestId("sign-in-to-register")).toBeVisible();
 });

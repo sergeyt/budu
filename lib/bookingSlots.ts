@@ -97,3 +97,43 @@ export function lastBookableDate(
     .plus({ days: daysAhead })
     .toFormat("yyyy-MM-dd");
 }
+
+/** The slot that is on at that time, if the place is open then. */
+export function slotAt(
+  rows: HoursRow[],
+  timezone: string,
+  time: Date,
+): Slot | undefined {
+  const local = DateTime.fromJSDate(time, { zone: timezone });
+  // After midnight the slot may belong to the day before.
+  return [local, local.minus({ days: 1 })]
+    .flatMap((day) => slotsForDay(rows, timezone, day.toFormat("yyyy-MM-dd")))
+    .find((slot) => slot.start <= time && time < slot.end);
+}
+
+/**
+ * When all of `count` resources are taken. Bookings of one resource never
+ * overlap, so it is enough to count those going on at once.
+ */
+export function allTaken(taken: Slot[], count: number): Slot[] {
+  const changes = new Map<number, number>();
+  const change = (time: Date, by: number) =>
+    changes.set(time.getTime(), (changes.get(time.getTime()) ?? 0) + by);
+  for (const { start, end } of taken) {
+    change(start, 1);
+    change(end, -1);
+  }
+  const full: Slot[] = [];
+  let going = 0;
+  let since: number | null = null;
+  for (const [time, by] of [...changes].sort(([a], [b]) => a - b)) {
+    going += by;
+    if (since === null && count > 0 && going >= count) {
+      since = time;
+    } else if (since !== null && going < count) {
+      full.push({ start: new Date(since), end: new Date(time) });
+      since = null;
+    }
+  }
+  return full;
+}

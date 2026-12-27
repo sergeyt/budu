@@ -14,6 +14,7 @@ import {
 } from "react-icons/lu";
 import { ApiError } from "@budu/api-client";
 import IconAction from "@/components/IconAction";
+import PageBar from "@/components/PageBar";
 import SettingsLink from "@/components/SettingsLink";
 import { api } from "@/lib/api";
 import { Card, Heading, Link, Text, toast } from "@/ui/index";
@@ -36,24 +37,20 @@ export default function AdminHomeClient({
 }) {
   const t = useTranslations("place_form");
   const ta = useTranslations("admin");
+  const tc = useTranslations("common");
   const active = places.filter((p) => !p.archived);
   const archived = places.filter((p) => p.archived);
   return (
-    <Box w="full" p={4}>
-      <VStack align="stretch" gap={4}>
-        <HStack justify="space-between">
-          <Heading size="lg" as="h1">
-            {ta("title")}
-          </Heading>
-          <HStack>
-            {isSuperAdmin && (
-              <Link href="/admin/places/new" data-testid="admin-add-place">
-                {t("add")}
-              </Link>
-            )}
-            <SettingsLink />
-          </HStack>
-        </HStack>
+    <Box w="full">
+      <PageBar crumbs={[{ label: tc("home"), href: "/" }]} title={ta("title")}>
+        {isSuperAdmin && (
+          <Link href="/admin/places/new" data-testid="admin-add-place">
+            {t("add")}
+          </Link>
+        )}
+        <SettingsLink />
+      </PageBar>
+      <VStack align="stretch" gap={4} p={4}>
         {places.length === 0 ? (
           <Card.Root>
             <Card.Body>
@@ -99,6 +96,7 @@ function PlaceRow({
   const t = useTranslations("place_form");
   const ta = useTranslations("admin");
   const tc = useTranslations("calendar");
+  const tb = useTranslations("booking_admin");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const { id, name } = place;
@@ -170,8 +168,8 @@ function PlaceRow({
                 <LuRepeat />
               </IconAction>
               <IconAction
-                label={tc("booking_link")}
-                href={`${base}/booking`}
+                label={tb("settings_link")}
+                href={`${base}/booking/settings`}
                 data-testid="admin-booking-link"
               >
                 <LuCalendarClock />

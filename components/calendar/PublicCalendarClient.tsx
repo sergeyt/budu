@@ -1,14 +1,20 @@
 "use client";
 
 import { type ComponentProps, useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Box, HStack } from "@chakra-ui/react";
-import { Heading, Text } from "@/ui/index";
+import { Box } from "@chakra-ui/react";
+import { Text } from "@/ui/index";
+import PageBar from "@/components/PageBar";
 import PlaceTabs from "@/components/PlaceTabs";
 import SettingsLink from "@/components/SettingsLink";
-import PlaceCalendar, {
-  type CalendarEventItem,
-} from "@/components/calendar/PlaceCalendar";
+import PlaceCalendar from "@/components/calendar/PlaceCalendar";
+import {
+  type CalendarEvent,
+  type CalendarItem,
+  eventItem,
+} from "@/components/calendar/items";
+import { api } from "@/lib/api";
 import EventDetailDrawer, {
   type EventDetailData,
 } from "@/components/calendar/EventDetailDrawer";
@@ -26,28 +32,53 @@ export default function PublicCalendarClient({
   tabs: ComponentProps<typeof PlaceTabs>["hrefs"];
 }) {
   const t = useTranslations("calendar");
-  const [events, setEvents] = useState<CalendarEventItem[]>([]);
+  const tc = useTranslations("common");
+  const router = useRouter();
+  const myHref = tabs.my;
+  const [items, setItems] = useState<CalendarItem[]>([]);
   const [place, setPlace] = useState<PlaceInfo>(initialPlace);
   const [rangeError, setRangeError] = useState<string | null>(null);
 
   const loadRange = useCallback(
     async (from: Date, to: Date, isLatest: () => boolean) => {
       try {
-        const res = await fetch(
-          `/api/places/${encodeURIComponent(placeId)}/calendar/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
-        );
+        const [res, plans] = await Promise.all([
+          fetch(
+            `/api/places/${encodeURIComponent(placeId)}/calendar/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
+          ),
+          // Without them the calendar is still useful.
+          myHref ? api.bookings.mine().catch(() => null) : null,
+        ]);
         if (!res.ok) {
           throw new Error(res.statusText);
         }
         const data = (await res.json()) as {
           place: PlaceInfo;
-          events: CalendarEventItem[];
+          events: CalendarEvent[];
+          busy: { start_at: string; end_at: string }[];
         };
         if (!isLatest()) {
           return;
         }
         setPlace(data.place);
-        setEvents(data.events);
+        setItems([
+          ...data.events.map(eventItem),
+          ...data.busy.map((time, i) => ({
+            ...time,
+            id: `busy-${i}`,
+            kind: "busy" as const,
+            title: t("no_free_tables"),
+          })),
+          ...(plans?.bookings ?? [])
+            .filter((b) => b.place_id === placeId)
+            .map((b) => ({
+              id: b.id,
+              kind: "booking" as const,
+              title: t("own_booking", { resource: b.resource_name }),
+              start_at: b.start_at,
+              end_at: b.end_at,
+            })),
+        ]);
         setRangeError(null);
       } catch {
         if (isLatest()) {
@@ -55,7 +86,7 @@ export default function PublicCalendarClient({
         }
       }
     },
-    [placeId, t],
+    [placeId, myHref, t],
   );
 
   const loadEvent = useCallback(
@@ -72,33 +103,38 @@ export default function PublicCalendarClient({
   );
   const selected = useSelectedEvent(loadEvent);
 
+  const openItem = ({ id, kind }: CalendarItem) => {
+    if (kind === "event") {
+      selected.open(id);
+    } else if (kind === "booking" && myHref) {
+      router.push(myHref);
+    }
+  };
+
   return (
-    <Box as="main" id="main" w="full" px={{ base: 2, md: 4 }} py={3}>
-      <HStack justify="space-between" mb={2} px={1}>
-        <Heading size="lg" as="h1" data-testid="place-calendar-name">
-          {place.name}
-        </Heading>
-        <HStack>
-          <Text fontSize="sm" muted>
-            {place.timezone}
-          </Text>
-          <SettingsLink />
-        </HStack>
-      </HStack>
-      <Box mb={2}>
-        <PlaceTabs hrefs={tabs} current="calendar" />
-      </Box>
-      {rangeError && (
-        <Text color="red.500" mb={2}>
-          {rangeError}
+    <Box as="main" id="main" w="full">
+      <PageBar crumbs={[{ label: tc("home"), href: "/" }]} title={place.name}>
+        <Text fontSize="sm" muted>
+          {place.timezone}
         </Text>
-      )}
-      <PlaceCalendar
-        timezone={place.timezone}
-        events={events}
-        onRangeChange={loadRange}
-        onEventClick={selected.open}
-      />
+        <SettingsLink />
+      </PageBar>
+      <Box px={{ base: 2, md: 4 }} py={3}>
+        <Box mb={2}>
+          <PlaceTabs hrefs={tabs} current="calendar" />
+        </Box>
+        {rangeError && (
+          <Text color="red.500" mb={2}>
+            {rangeError}
+          </Text>
+        )}
+        <PlaceCalendar
+          timezone={place.timezone}
+          items={items}
+          onRangeChange={loadRange}
+          onItemClick={openItem}
+        />
+      </Box>
       <EventDetailDrawer
         open={!!selected.selectedId}
         onClose={selected.close}

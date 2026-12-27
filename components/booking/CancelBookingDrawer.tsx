@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Checkbox,
   CloseButton,
@@ -9,41 +9,49 @@ import {
   HStack,
   VStack,
 } from "@chakra-ui/react";
+import { DateTime } from "luxon";
 import type { StaffBooking } from "@budu/api-client/web";
 import { Button, Text, Textarea, toast } from "@/ui/index";
+import { formatRange } from "@/components/booking/format";
 import { LabeledField } from "@/components/fields";
 import { api } from "@/lib/api";
 
-/** Cancel a booking, telling the player why, or open closed tables again. */
+/** A booking: cancel it, telling the player why, or open closed tables again. */
 export default function CancelBookingDrawer({
   placeId,
-  booking,
-  when,
-  group,
+  timezone,
+  bookings,
+  conflict,
   onClose,
   onCancelled,
 }: {
   placeId: string;
-  booking: StaffBooking;
-  when: string;
-  group: StaffBooking[];
+  timezone: string;
+  /** One booking, or the same thing put on several tables at once. */
+  bookings: StaffBooking[];
+  /** An event takes the tables at that time. */
+  conflict: boolean;
   onClose: () => void;
   onCancelled: () => void;
 }) {
   const t = useTranslations("booking_admin");
   const [reason, setReason] = useState("");
-  const [wholeGroup, setWholeGroup] = useState(true);
+  const [chosen, setChosen] = useState(() => bookings.map((b) => b.id));
   const [pending, startTransition] = useTransition();
+  const locale = useLocale();
+  const [booking] = bookings;
   const isBlock = booking.type === "BLOCK";
+  const day = DateTime.fromISO(booking.start_at, { zone: timezone });
+  const when = `${day.toLocaleString(
+    { weekday: "short", day: "numeric", month: "short" },
+    { locale },
+  )}, ${formatRange(booking, { timezone, locale, date: day.toFormat("yyyy-MM-dd") })}`;
 
   const submit = () =>
     startTransition(async () => {
       try {
         await api.bookingAdmin.cancel(placeId, {
-          booking_ids:
-            wholeGroup && group.length > 1
-              ? group.map((b) => b.id)
-              : [booking.id],
+          booking_ids: chosen,
           reason: reason.trim() || undefined,
         });
         toast.success({ title: t(isBlock ? "opened" : "cancelled") });
@@ -79,26 +87,44 @@ export default function CancelBookingDrawer({
             <VStack align="stretch" gap={4}>
               <Text>
                 {[
-                  booking.resource_name,
+                  bookings.length === 1 && booking.resource_name,
                   when,
-                  booking.player_name ?? booking.note,
+                  booking.player_name,
+                  booking.note,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </Text>
-              {group.length > 1 && (
-                <Checkbox.Root
-                  checked={wholeGroup}
-                  onCheckedChange={(e) => setWholeGroup(e.checked === true)}
+              {conflict && (
+                <Text role="alert" fontSize="sm" color="orange.500">
+                  {t("event_conflict")}
+                </Text>
+              )}
+              {bookings.length > 1 && (
+                <VStack
+                  align="start"
+                  gap={2}
+                  role="group"
+                  aria-label={t("tables")}
                 >
-                  <Checkbox.HiddenInput />
-                  <Checkbox.Control />
-                  <Checkbox.Label>
-                    {t("cancel_all", {
-                      tables: group.map((b) => b.resource_name).join(", "),
-                    })}
-                  </Checkbox.Label>
-                </Checkbox.Root>
+                  {bookings.map((b) => (
+                    <Checkbox.Root
+                      key={b.id}
+                      checked={chosen.includes(b.id)}
+                      onCheckedChange={(e) =>
+                        setChosen((ids) =>
+                          e.checked === true
+                            ? [...ids, b.id]
+                            : ids.filter((id) => id !== b.id),
+                        )
+                      }
+                    >
+                      <Checkbox.HiddenInput />
+                      <Checkbox.Control />
+                      <Checkbox.Label>{b.resource_name}</Checkbox.Label>
+                    </Checkbox.Root>
+                  ))}
+                </VStack>
               )}
               {booking.type === "PLAYER" && (
                 <LabeledField label={t("reason")}>
@@ -115,7 +141,7 @@ export default function CancelBookingDrawer({
                   variant={isBlock ? "solid" : "danger"}
                   onClick={submit}
                   loading={pending}
-                  disabled={pending}
+                  disabled={pending || chosen.length === 0}
                 >
                   {t(isBlock ? "confirm_open" : "confirm_cancel")}
                 </Button>

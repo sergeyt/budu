@@ -6,7 +6,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { ClientOnly, HStack, VStack } from "@chakra-ui/react";
 import { api } from "@/lib/api";
-import { Button, Heading, Link, Text, toast } from "@/ui/index";
+import PageBar from "@/components/PageBar";
+import { Button, Heading, Text, toast } from "@/ui/index";
 
 const LANGUAGES = [
   { value: "ru", label: "Русский" },
@@ -17,6 +18,7 @@ const THEMES = ["system", "light", "dark"] as const;
 
 export default function SettingsForm() {
   const t = useTranslations("settings");
+  const tc = useTranslations("common");
   const router = useRouter();
   const locale = useLocale();
   const { theme, setTheme } = useTheme();
@@ -33,15 +35,23 @@ export default function SettingsForm() {
     });
 
   return (
-    <VStack as="main" id="main" align="stretch" gap={6} p={4} w="full">
-      <HStack justify="space-between">
-        <Heading size="lg" as="h1">
-          {t("title")}
-        </Heading>
-        <Link href="/">{t("home")}</Link>
-      </HStack>
+    <VStack
+      as="main"
+      id="main"
+      align="stretch"
+      alignSelf="start"
+      gap={6}
+      w="full"
+    >
+      <PageBar crumbs={[{ label: tc("home"), href: "/" }]} title={t("title")} />
 
-      <VStack align="stretch" gap={2} role="group" aria-label={t("language")}>
+      <VStack
+        align="stretch"
+        gap={2}
+        px={4}
+        role="group"
+        aria-label={t("language")}
+      >
         <Heading size="sm">{t("language")}</Heading>
         <HStack>
           {LANGUAGES.map(({ value, label }) => (
@@ -63,7 +73,13 @@ export default function SettingsForm() {
         </Text>
       </VStack>
 
-      <VStack align="stretch" gap={2} role="group" aria-label={t("theme")}>
+      <VStack
+        align="stretch"
+        gap={2}
+        px={4}
+        role="group"
+        aria-label={t("theme")}
+      >
         <Heading size="sm">{t("theme")}</Heading>
         <HStack wrap="wrap" minH={9}>
           {/* The saved theme is known only in the browser. */}

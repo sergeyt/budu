@@ -1,3 +1,4 @@
+import { listBusyTimes } from "@/lib/bookings";
 import { errorMiddleware, errors } from "@/lib/error";
 import { getPlaceForCalendar, listPlaceEventsInRange } from "@/lib/calendar";
 
@@ -17,7 +18,7 @@ function parseRange(url: URL): { from: Date; to: Date } {
   return { from, to };
 }
 
-/** Public read — no auth. Scheduled events only. */
+/** Public read — no auth. Scheduled events, and when no table is free. */
 export const GET = errorMiddleware<Params>(async (req, ctx) => {
   const { id: placeId } = await ctx.params;
   if (!placeId) {
@@ -25,12 +26,10 @@ export const GET = errorMiddleware<Params>(async (req, ctx) => {
   }
   const place = await getPlaceForCalendar(placeId);
   const { from, to } = parseRange(new URL(req.url));
-  const events = await listPlaceEventsInRange({
-    placeId,
-    from,
-    to,
-    includeCancelled: false,
-  });
+  const [events, busy] = await Promise.all([
+    listPlaceEventsInRange({ placeId, from, to, includeCancelled: false }),
+    listBusyTimes(place, from, to),
+  ]);
   return {
     place: {
       id: place.id,
@@ -38,5 +37,6 @@ export const GET = errorMiddleware<Params>(async (req, ctx) => {
       timezone: place.timezone,
     },
     events,
+    busy,
   };
 });

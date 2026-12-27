@@ -6,15 +6,15 @@ import { useTranslations } from "next-intl";
 import {
   Combobox,
   Field,
-  HStack,
   Portal,
   useListCollection,
   VStack,
 } from "@chakra-ui/react";
 import { ApiError } from "@budu/api-client";
+import PageBar from "@/components/PageBar";
 import { api } from "@/lib/api";
 import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
-import { Button, Heading, Input, Textarea, toast } from "@/ui/index";
+import { Button, Input, Textarea, toast } from "@/ui/index";
 
 type Props = {
   /** Omit to create a new place. */
@@ -36,6 +36,7 @@ function searchable(text: string) {
 
 export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
   const t = useTranslations("place_form");
+  const ta = useTranslations("admin");
   const router = useRouter();
   const [name, setName] = useState(place?.name ?? "");
   const [timezone, setTimezone] = useState(place?.timezone ?? "");
@@ -56,7 +57,7 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
     timezoneInput.current?.setCustomValidity(timezoneError);
   }, [timezoneError]);
 
-  const confirmDiscard = useUnsavedChanges(
+  useUnsavedChanges(
     name !== (place?.name ?? "") ||
       timezone !== (place?.timezone ?? "") ||
       location !== (place?.location ?? "") ||
@@ -97,10 +98,25 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
 
   return (
     <form onSubmit={save}>
+      <PageBar
+        crumbs={[
+          { label: ta("title"), href: "/admin" },
+          ...(place
+            ? [
+                {
+                  label: place.name,
+                  href: `/admin/places/${place.id}/calendar`,
+                },
+              ]
+            : []),
+        ]}
+        title={place ? t("edit") : t("add")}
+      >
+        <Button type="submit" size="sm" variant="success" loading={saving}>
+          {t("save")}
+        </Button>
+      </PageBar>
       <VStack align="stretch" gap={4} p={4} maxW="lg" mx="auto">
-        <Heading size="lg" as="h1">
-          {place ? t("edit") : t("add")}
-        </Heading>
         <Field.Root required>
           <Field.Label>{t("name")}</Field.Label>
           <Input value={name} onChange={(e) => setName(e.target.value)} />
@@ -172,22 +188,6 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
             onChange={(e) => setDescription(e.target.value)}
           />
         </Field.Root>
-        <HStack>
-          <Button type="submit" variant="success" loading={saving}>
-            {t("save")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              if (confirmDiscard()) {
-                router.push("/admin");
-              }
-            }}
-          >
-            {t("back")}
-          </Button>
-        </HStack>
       </VStack>
     </form>
   );

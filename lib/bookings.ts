@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { DateTime } from "luxon";
 import { after } from "next/server";
 import {
+  allTaken,
   findSlot,
   lastBookableDate,
   type Slot,
@@ -148,6 +149,37 @@ export async function getDaySlots(
         .map((r) => r.id),
     })),
   };
+}
+
+/** Times ahead with no free table, for everyone. Never says who or why. */
+export async function listBusyTimes(
+  place: { id: string; booking_enabled: boolean },
+  from: Date,
+  to: Date,
+) {
+  if (!place.booking_enabled) {
+    return [];
+  }
+  const resources = await prisma.resource.findMany({
+    where: { place_id: place.id, active: true },
+    select: { id: true },
+  });
+  const now = new Date();
+  const taken = await prisma.booking.findMany({
+    where: overlapping(
+      resources.map((r) => r.id),
+      from > now ? from : now,
+      to,
+    ),
+    select: { start_at: true, end_at: true },
+  });
+  return allTaken(
+    taken.map((b) => ({ start: b.start_at, end: b.end_at })),
+    resources.length,
+  ).map(({ start, end }) => ({
+    start_at: start.toISOString(),
+    end_at: end.toISOString(),
+  }));
 }
 
 /** Book a slot. Asking again for a slot the player has returns that booking. */
@@ -439,6 +471,7 @@ export async function listPlaceBookings(placeId: string, from: Date, to: Date) {
     bookings: bookings.map(toStaffBooking),
     events: events.map((e) => ({
       title: e.title,
+      planned: e.planned,
       start_at: e.start.toISOString(),
       end_at: e.end.toISOString(),
     })),

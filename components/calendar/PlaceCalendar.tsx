@@ -16,37 +16,87 @@ import {
   createViewWeekAgenda,
 } from "@schedule-x/calendar";
 
-export type CalendarEventItem = {
-  id: string;
-  title: string;
-  description?: string | null;
-  start_at: string;
-  duration_minutes?: number | null;
-  status?: string;
+import { createScrollControllerPlugin } from "@schedule-x/scroll-controller";
+import type { CalendarItem, CalendarKind } from "@/components/calendar/items";
+
+type Colors = { main: string; container: string; onContainer: string };
+
+const BLUE: [Colors, Colors] = [
+  { main: "#1a73e8", container: "#d2e3fc", onContainer: "#174ea6" },
+  { main: "#8ab4f8", container: "#1e3a5f", onContainer: "#d2e3fc" },
+];
+const GRAY: [Colors, Colors] = [
+  { main: "#9aa0a6", container: "#e8eaed", onContainer: "#5f6368" },
+  { main: "#9aa0a6", container: "#3c4043", onContainer: "#e8eaed" },
+];
+const GREEN: [Colors, Colors] = [
+  { main: "#188038", container: "#ceead6", onContainer: "#0d652d" },
+  { main: "#81c995", container: "#1e4429", onContainer: "#ceead6" },
+];
+const TEAL: [Colors, Colors] = [
+  { main: "#00838f", container: "#cdeff2", onContainer: "#005662" },
+  { main: "#78d9e2", container: "#12454b", onContainer: "#cdeff2" },
+];
+const ORANGE: [Colors, Colors] = [
+  { main: "#e37400", container: "#feefc3", onContainer: "#8a4600" },
+  { main: "#fcad70", container: "#5a3510", onContainer: "#feefc3" },
+];
+const RED: [Colors, Colors] = [
+  { main: "#d93025", container: "#fad2cf", onContainer: "#a50e0e" },
+  { main: "#f28b82", container: "#5c2320", onContainer: "#fad2cf" },
+];
+
+/** Light and dark colors. */
+const COLORS: Record<CalendarKind, [Colors, Colors]> = {
+  event: BLUE,
+  cancelled: GRAY,
+  planned: GRAY,
+  booking: GREEN,
+  staff: TEAL,
+  block: GRAY,
+  conflict: ORANGE,
+  busy: RED,
 };
 
-function toZoned(
-  iso: string,
-  durationMinutes: number | null | undefined,
-  timezone: string,
-) {
-  const mins = durationMinutes ?? 60;
-  const start = Temporal.Instant.from(
-    new Date(iso).toISOString(),
-  ).toZonedDateTimeISO(timezone);
-  const end = start.add({ minutes: mins });
-  return { start, end };
+const calendars = Object.fromEntries(
+  Object.entries(COLORS).map(([colorName, [lightColors, darkColors]]) => [
+    colorName,
+    { colorName, lightColors, darkColors },
+  ]),
+);
+
+function toZoned(iso: string, timezone: string) {
+  return Temporal.Instant.from(iso).toZonedDateTimeISO(timezone);
 }
 
-export default function PlaceCalendar({
+/** The calendar draws anything that touches the next day as an all-day bar. */
+function toZonedEnd(iso: string, timezone: string) {
+  const end = toZoned(iso, timezone);
+  return end.equals(end.startOfDay()) ? end.subtract({ seconds: 1 }) : end;
+}
+
+export default function PlaceCalendar<Item extends CalendarItem>({
   timezone,
-  events,
+  items,
+  view = "month",
+  date,
+  dayStart = "09:00",
+  onDateChange,
   onRangeChange,
   refreshKey = 0,
-  onEventClick,
+  onItemClick,
+  onTimeClick,
 }: {
   timezone: string;
-  events: CalendarEventItem[];
+  items: Item[];
+  /** View on opening. Phones show a day instead of a week. */
+  view?: "day" | "week" | "month";
+  /** "YYYY-MM-DD" shown on opening; today when left out. */
+  date?: string;
+  /** "HH:mm" that a day is scrolled to. */
+  dayStart?: string;
+  /** Another day was selected, also by moving to another week or month. */
+  onDateChange?: (date: string) => void;
   /** `isLatest` turns false once another range is requested. */
   onRangeChange?: (
     from: Date,
@@ -55,34 +105,37 @@ export default function PlaceCalendar({
   ) => Promise<void>;
   /** Change it to request the shown range again. */
   refreshKey?: number;
-  onEventClick?: (eventId: string) => void;
+  onItemClick?: (item: Item) => void;
+  /** An empty time in a day or week was clicked. */
+  onTimeClick?: (time: Date) => void;
 }) {
   // en-GB rather than en-US: 24-hour clock, week starts on Monday.
   const locale = useLocale() === "en" ? "en-GB" : "ru-RU";
   const { colorMode } = useColorMode();
   const onRangeChangeRef = useRef(onRangeChange);
-  const onEventClickRef = useRef(onEventClick);
+  const onItemClickRef = useRef((_id: string) => {});
+  const onTimeClickRef = useRef(onTimeClick);
+  const onDateChangeRef = useRef(onDateChange);
   onRangeChangeRef.current = onRangeChange;
-  onEventClickRef.current = onEventClick;
+  onDateChangeRef.current = onDateChange;
+  onTimeClickRef.current = onTimeClick;
+  onItemClickRef.current = (id) => {
+    const item = items.find((i) => i.id === id);
+    if (item) {
+      onItemClick?.(item);
+    }
+  };
 
   const mapped = useMemo(
     () =>
-      events.map((e) => {
-        const { start, end } = toZoned(
-          e.start_at,
-          e.duration_minutes,
-          timezone,
-        );
-        return {
-          id: e.id,
-          title: e.title,
-          description: e.description ?? undefined,
-          start,
-          end,
-          calendarId: e.status === "CANCELLED" ? "cancelled" : "default",
-        };
-      }),
-    [events, timezone],
+      items.map((item) => ({
+        id: item.id,
+        title: item.title,
+        start: toZoned(item.start_at, timezone),
+        end: toZonedEnd(item.end_at, timezone),
+        calendarId: item.kind,
+      })),
+    [items, timezone],
   );
 
   const [loading, setLoading] = useState(false);
@@ -120,60 +173,53 @@ export default function PlaceCalendar({
     }
   }, [refreshKey]);
 
-  const calendar = useNextCalendarApp({
-    views: [
-      createViewDay(),
-      createViewWeek(),
-      createViewMonthGrid(),
-      createViewWeekAgenda(),
-      createViewMonthAgenda(),
-    ],
-    defaultView: createViewMonthGrid().name,
-    locale,
-    timezone: timezone as `${string}/${string}`,
-    calendars: {
-      default: {
-        colorName: "default",
-        lightColors: {
-          main: "#1a73e8",
-          container: "#d2e3fc",
-          onContainer: "#174ea6",
+  const [plugins] = useState(() => [
+    createScrollControllerPlugin({ initialScroll: dayStart }),
+  ]);
+  const views = {
+    day: createViewDay(),
+    week: createViewWeek(),
+    month: createViewMonthGrid(),
+  };
+  const calendar = useNextCalendarApp(
+    {
+      views: [
+        views.day,
+        views.week,
+        views.month,
+        createViewWeekAgenda(),
+        createViewMonthAgenda(),
+      ],
+      defaultView: views[view].name,
+      ...(date && { selectedDate: Temporal.PlainDate.from(date) }),
+      // Leaves room to click a time that already has something.
+      weekOptions: { eventWidth: 95 },
+      locale,
+      timezone: timezone as `${string}/${string}`,
+      calendars,
+      events: mapped,
+      callbacks: {
+        onEventClick(calendarEvent) {
+          onItemClickRef.current(String(calendarEvent.id));
         },
-        darkColors: {
-          main: "#8ab4f8",
-          container: "#1e3a5f",
-          onContainer: "#d2e3fc",
+        onSelectedDateUpdate(day) {
+          onDateChangeRef.current?.(day.toString());
         },
-      },
-      cancelled: {
-        colorName: "cancelled",
-        lightColors: {
-          main: "#9aa0a6",
-          container: "#e8eaed",
-          onContainer: "#5f6368",
+        onClickDateTime(time) {
+          onTimeClickRef.current?.(new Date(time.epochMilliseconds));
         },
-        darkColors: {
-          main: "#9aa0a6",
-          container: "#3c4043",
-          onContainer: "#e8eaed",
+        // `onRangeUpdate` skips the first range, so report that one here.
+        beforeRender($app) {
+          const range = $app.calendarState.range.value;
+          if (range) {
+            void reportRange(range);
+          }
         },
+        onRangeUpdate: reportRange,
       },
     },
-    events: mapped,
-    callbacks: {
-      onEventClick(calendarEvent) {
-        onEventClickRef.current?.(String(calendarEvent.id));
-      },
-      // `onRangeUpdate` skips the first range, so report that one here.
-      beforeRender($app) {
-        const range = $app.calendarState.range.value;
-        if (range) {
-          void reportRange(range);
-        }
-      },
-      onRangeUpdate: reportRange,
-    },
-  });
+    plugins,
+  );
 
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -196,13 +242,13 @@ export default function PlaceCalendar({
   }, [calendar, colorMode]);
 
   if (!ready || !calendar) {
-    return <Loading w="100%" h="calc(100dvh - 4rem)" minH="480px" />;
+    return <Loading w="100%" h="calc(100dvh - 7rem)" minH="480px" />;
   }
 
   return (
     <Box
       w="100%"
-      h="calc(100dvh - 4rem)"
+      h="calc(100dvh - 7rem)"
       minH="480px"
       className="sx-calendar-wrap"
       position="relative"

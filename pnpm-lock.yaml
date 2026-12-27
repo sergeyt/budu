@@ -212,6 +212,9 @@ importers:
       '@schedule-x/react':
         specifier: ^4.1.0
         version: 4.1.0(@schedule-x/calendar@4.9.2(@preact/signals@2.11.0(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@schedule-x/scroll-controller':
+        specifier: ^4.9.2
+        version: 4.9.2(@preact/signals@2.11.0(preact@10.29.8))
       '@schedule-x/theme-default':
         specifier: ^4.9.2
         version: 4.9.2
@@ -1628,6 +1631,11 @@ packages:
       '@schedule-x/calendar': ^3.1.0 || ^4.0.0
       react: ^16.7.0 || ^17 || ^18 || ^19
       react-dom: ^16.7.0 || ^17 || ^18 || ^19
+
+  '@schedule-x/scroll-controller@4.9.2':
+    resolution: {integrity: sha512-8Uk4Vpsj45Hr+hCgAkoABl6Rw4voA1lTyXR7bM46IMtLXkN6QTOEzzSFD2Fgtvsu4p2gWKFrpoqyEdnnEJpZmg==}
+    peerDependencies:
+      '@preact/signals': ^2.0.2
 
   '@schedule-x/theme-default@4.9.2':
     resolution: {integrity: sha512-upBgC+46I+kYoCgvENMfS7nV7XXdMpd7h5BuJ3l8jc3ycNQnCZBOlCUEAZEw6csQaxOUDSl2FmT9B2DeiIQk2A==}
@@ -4745,6 +4753,10 @@ snapshots:
       '@schedule-x/calendar': 4.9.2(@preact/signals@2.11.0(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
+
+  '@schedule-x/scroll-controller@4.9.2(@preact/signals@2.11.0(preact@10.29.8))':
+    dependencies:
+      '@preact/signals': 2.11.0(preact@10.29.8)
 
   '@schedule-x/theme-default@4.9.2': {}
 

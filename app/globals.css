@@ -5,6 +5,8 @@ body {
 }
 
 body {
+  /* `hidden` would make body a scroll container and break sticky children. */
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

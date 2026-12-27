@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { HStack, Switch, VStack } from "@chakra-ui/react";
+import { Box, HStack, Switch, VStack } from "@chakra-ui/react";
 import {
   api,
   type CreateEventTemplateBody,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { LuPencil, LuTrash2 } from "react-icons/lu";
 import IconAction from "@/components/IconAction";
+import PageBar from "@/components/PageBar";
 import {
   Button,
   Card,
@@ -137,6 +138,8 @@ export function TemplateAdmin({
   initialTemplates: EventTemplate[];
 }) {
   const t = useTranslations("templates");
+  const ta = useTranslations("admin");
+  const tc = useTranslations("calendar");
   const locale = useLocale() as Locale;
   const router = useRouter();
   const [showForm, setShowForm] = useState(initialTemplates.length === 0);
@@ -144,40 +147,54 @@ export function TemplateAdmin({
   const templates = initialTemplates;
 
   return (
-    <VStack align="stretch" gap={3}>
-      <TemplateMarkdownPanel
-        place={place}
-        templates={templates}
-        onApplied={() => router.refresh()}
-      />
+    <Box w="full">
+      <PageBar
+        crumbs={[
+          { label: ta("title"), href: "/admin" },
+          { label: place.name, href: `/admin/places/${place.id}/calendar` },
+        ]}
+        title={tc("templates_link")}
+      >
+        {!showForm && (
+          <Button size="sm" onClick={() => setShowForm(true)}>
+            {t("add")}
+          </Button>
+        )}
+      </PageBar>
+      <VStack align="stretch" gap={3} p={4}>
+        <Text muted fontSize="xs">
+          {place.timezone} · {ta("template_count", { count: templates.length })}
+        </Text>
+        {showForm && (
+          <TemplateForm
+            heading={t("new")}
+            submitLabel={t("create")}
+            initial={emptyDraft(locale)}
+            onSubmit={async (body) => {
+              await api.templates.create(place.id, body);
+              setShowForm(false);
+              router.refresh();
+              toast.success({ title: t("created") });
+            }}
+            onCancel={() => setShowForm(false)}
+          />
+        )}
 
-      {templates.map((tpl) => (
-        <TemplateRow
-          key={tpl.id}
-          template={tpl}
-          onChanged={() => router.refresh()}
+        <TemplateMarkdownPanel
+          place={place}
+          templates={templates}
+          onApplied={() => router.refresh()}
         />
-      ))}
 
-      {showForm ? (
-        <TemplateForm
-          heading={t("new")}
-          submitLabel={t("create")}
-          initial={emptyDraft(locale)}
-          onSubmit={async (body) => {
-            await api.templates.create(place.id, body);
-            setShowForm(false);
-            router.refresh();
-            toast.success({ title: t("created") });
-          }}
-          onCancel={() => setShowForm(false)}
-        />
-      ) : (
-        <Button onClick={() => setShowForm(true)} variant="outline">
-          {t("add")}
-        </Button>
-      )}
-    </VStack>
+        {templates.map((tpl) => (
+          <TemplateRow
+            key={tpl.id}
+            template={tpl}
+            onChanged={() => router.refresh()}
+          />
+        ))}
+      </VStack>
+    </Box>
   );
 }
 
