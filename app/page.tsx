@@ -31,10 +31,10 @@ export default async function Home({
   if (user?.id && returnEventId) {
     const event = await prisma.event.findUnique({
       where: { id: returnEventId },
-      select: { placeId: true },
+      select: { place_id: true },
     });
     if (event) {
-      redirect(`/places/${event.placeId}/calendar?event=${returnEventId}`);
+      redirect(`/places/${event.place_id}/calendar?event=${returnEventId}`);
     }
   }
   const places = await prisma.place.findMany({ orderBy: { name: "asc" } });
@@ -45,11 +45,11 @@ export default async function Home({
   const upcomingEvent = place
     ? await prisma.event.findFirst({
         where: {
-          placeId: place.id,
-          startAt: { gt: new Date() },
+          place_id: place.id,
+          start_at: { gt: new Date() },
           status: "SCHEDULED",
         },
-        orderBy: { startAt: "asc" },
+        orderBy: { start_at: "asc" },
         include: { regs: true },
       })
     : null;

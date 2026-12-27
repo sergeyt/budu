@@ -11,7 +11,9 @@ export const GET = botRoute<Params>(async (_req, ctx) => {
   }
   const id = Number(telegramUserId);
   if (!Number.isFinite(id)) {
-    throw errors.invalidPayload("telegramUserId", { telegramUserId });
+    throw errors.invalidPayload("telegramUserId", {
+      telegram_user_id: telegramUserId,
+    });
   }
   return await listAdminPlacesForTelegramUser(id);
 });

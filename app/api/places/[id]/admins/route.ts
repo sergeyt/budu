@@ -23,14 +23,14 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
     throw errors.invalidPayload("admin", parsed.error.flatten());
   }
   const user = await prisma.user.findUnique({
-    where: { email: parsed.data.userEmail },
+    where: { email: parsed.data.user_email },
   });
   if (!user) {
     throw errors.userNotFound();
   }
   const admin = await prisma.placeAdmin.upsert({
-    where: { userId_placeId: { userId: user.id, placeId } },
-    create: { userId: user.id, placeId },
+    where: { user_id_place_id: { user_id: user.id, place_id: placeId } },
+    create: { user_id: user.id, place_id: placeId },
     update: {},
   });
   return NextResponse.json(admin, { status: 201 });

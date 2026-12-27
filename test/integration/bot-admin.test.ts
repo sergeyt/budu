@@ -55,17 +55,17 @@ async function telegramUser(id: number, role?: UserRole) {
   const user = await makeUser({ role });
   return prisma.user.update({
     where: { id: user.id },
-    data: { telegramUserId: BigInt(id) },
+    data: { telegram_user_id: BigInt(id) },
   });
 }
 
 async function makeTemplate(placeId: string, extra = {}) {
   return prisma.eventTemplate.create({
     data: {
-      placeId,
+      place_id: placeId,
       title: "Daily",
-      daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
-      localTime: localTimeToDate("19:00"),
+      days_of_week: [1, 2, 3, 4, 5, 6, 7],
+      local_time: localTimeToDate("19:00"),
       ...extra,
     },
   });
@@ -85,36 +85,36 @@ beforeEach(async () => {
 
 describe("bot admin actions", () => {
   it("shows a place to its admin only", async () => {
-    await makeEvent({ placeId });
+    await makeEvent({ place_id: placeId });
     await makeTemplate(placeId);
     const res = await call(adminPlace, placeId, "GET", {
-      telegramUserId: String(OWNER),
+      telegram_user_id: String(OWNER),
     });
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ isSuperAdmin: false });
+    expect(res.body).toMatchObject({ is_super_admin: false });
     expect(res.body.events).toHaveLength(1);
     expect(res.body.templates).toHaveLength(1);
 
     const denied = await call(adminPlace, placeId, "GET", {
-      telegramUserId: String(OTHER_ADMIN),
+      telegram_user_id: String(OTHER_ADMIN),
     });
     expect(denied.status).toBe(403);
   });
 
   it("lets the place's admin change places and cancel, once", async () => {
-    const event = await makeEvent({ placeId, capacity: 4 });
+    const event = await makeEvent({ place_id: placeId, capacity: 4 });
     const telegramUserId = OWNER;
     expect(
       (
         await call(changeEvent, event.id, "PATCH", {
-          telegramUserId,
+          telegram_user_id: telegramUserId,
           capacity: 8,
         })
       ).status,
     ).toBe(200);
     const cancel = () =>
       call(cancelEvent, event.id, "DELETE", {
-        telegramUserId,
+        telegram_user_id: telegramUserId,
         reason: "No hall",
       });
     expect((await cancel()).status).toBe(200);
@@ -124,22 +124,25 @@ describe("bot admin actions", () => {
     ).toMatchObject({
       capacity: 8,
       status: "CANCELLED",
-      cancelReason: "No hall",
+      cancel_reason: "No hall",
     });
   });
 
   it("refuses an admin of another venue", async () => {
-    const event = await makeEvent({ placeId, capacity: 4 });
+    const event = await makeEvent({ place_id: placeId, capacity: 4 });
     const template = await makeTemplate(placeId);
     const telegramUserId = OTHER_ADMIN;
     const results = await Promise.all([
-      call(changeEvent, event.id, "PATCH", { telegramUserId, capacity: 8 }),
+      call(changeEvent, event.id, "PATCH", {
+        telegram_user_id: telegramUserId,
+        capacity: 8,
+      }),
       call(cancelEvent, event.id, "DELETE", {
-        telegramUserId,
+        telegram_user_id: telegramUserId,
         reason: "No hall",
       }),
       call(changeTemplate, template.id, "PATCH", {
-        telegramUserId,
+        telegram_user_id: telegramUserId,
         enabled: false,
       }),
     ]);
@@ -154,7 +157,7 @@ describe("bot admin actions", () => {
 
   it("gives chat link codes to super-admins only", async () => {
     const as = (telegramUserId: number) =>
-      call(linkCode, placeId, "POST", { telegramUserId });
+      call(linkCode, placeId, "POST", { telegram_user_id: telegramUserId });
     expect((await as(OWNER)).status).toBe(403);
     expect((await as(SUPER)).body.code).toEqual(expect.any(String));
   });
@@ -163,24 +166,27 @@ describe("bot admin actions", () => {
 describe("admin invites", () => {
   const NEWCOMER = 7_300_000_010;
   const invite = async (telegramUserId = OWNER) =>
-    (await call(createInvite, placeId, "POST", { telegramUserId })).body
-      .token as string;
+    (
+      await call(createInvite, placeId, "POST", {
+        telegram_user_id: telegramUserId,
+      })
+    ).body.token as string;
   const accept = (token: string, telegramUserId: number) =>
-    call(acceptInvite, "", "POST", { token, telegramUserId });
+    call(acceptInvite, "", "POST", { token, telegram_user_id: telegramUserId });
   const canManage = async (telegramUserId: number) =>
     (
       await call(adminPlace, placeId, "GET", {
-        telegramUserId: String(telegramUserId),
+        telegram_user_id: String(telegramUserId),
       })
     ).status === 200;
 
   it("makes a new Telegram user an admin of that place only", async () => {
     const res = await accept(await invite(), NEWCOMER);
-    expect(res.body).toMatchObject({ alreadyAdmin: false });
+    expect(res.body).toMatchObject({ already_admin: false });
     expect(await canManage(NEWCOMER)).toBe(true);
     expect(
       await prisma.placeAdmin.count({
-        where: { user: { telegramUserId: BigInt(NEWCOMER) } },
+        where: { user: { telegram_user_id: BigInt(NEWCOMER) } },
       }),
     ).toBe(1);
   });
@@ -202,19 +208,19 @@ describe("admin invites", () => {
       accept(token, NEWCOMER),
     ]);
     expect(twice.map((r) => r.status)).toEqual([200, 200]);
-    expect((await accept(token, NEWCOMER)).body.alreadyAdmin).toBe(true);
+    expect((await accept(token, NEWCOMER)).body.already_admin).toBe(true);
   });
 
   it("is not used up when an existing admin opens it", async () => {
     const token = await invite(SUPER);
-    expect((await accept(token, OWNER)).body.alreadyAdmin).toBe(true);
-    expect((await accept(token, NEWCOMER)).body.alreadyAdmin).toBe(false);
+    expect((await accept(token, OWNER)).body.already_admin).toBe(true);
+    expect((await accept(token, NEWCOMER)).body.already_admin).toBe(false);
   });
 
   it("refuses expired and made-up links", async () => {
     const token = await invite();
     await prisma.placeAdminInvite.updateMany({
-      data: { expiresAt: new Date(Date.now() - 1000) },
+      data: { expires_at: new Date(Date.now() - 1000) },
     });
     expect((await accept(token, NEWCOMER)).status).toBe(404);
     expect((await accept("made-up", NEWCOMER)).status).toBe(404);
@@ -223,7 +229,7 @@ describe("admin invites", () => {
 
   it("cannot be created by another venue's admin", async () => {
     const res = await call(createInvite, placeId, "POST", {
-      telegramUserId: OTHER_ADMIN,
+      telegram_user_id: OTHER_ADMIN,
     });
     expect(res.status).toBe(403);
     expect(await prisma.placeAdminInvite.count()).toBe(0);
@@ -234,21 +240,21 @@ describe("creating events from templates", () => {
   const now = new Date("2026-06-15T09:00:00.000Z"); // Monday noon in Moscow
 
   it("creates one event per chosen day, without repeats", async () => {
-    await makeTemplate(placeId, { daysOfWeek: [1, 3] });
+    await makeTemplate(placeId, { days_of_week: [1, 3] });
     expect((await materializeUpcoming(now)).inserted).toBe(3);
     expect((await materializeUpcoming(now)).inserted).toBe(0);
   });
 
   it("creates events early enough for a long announcement lead", async () => {
     await makeTemplate(placeId, {
-      daysOfWeek: [1],
-      announceOffsetMinutes: 14 * 24 * 60,
+      days_of_week: [1],
+      announce_offset_minutes: 14 * 24 * 60,
     });
     await materializeUpcoming(now);
     const last = await prisma.event.findFirstOrThrow({
-      orderBy: { startAt: "desc" },
+      orderBy: { start_at: "desc" },
     });
-    expect(last.startAt.toISOString()).toBe("2026-06-29T16:00:00.000Z");
+    expect(last.start_at.toISOString()).toBe("2026-06-29T16:00:00.000Z");
   });
 });
 

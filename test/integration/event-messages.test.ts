@@ -73,11 +73,11 @@ const patch = async (id: string, body: object) => {
 async function eventWithPlayers() {
   const event = await makeEvent({
     title: "Friday",
-    startAt: BEFORE,
+    start_at: BEFORE,
     capacity: 1,
   });
   await prisma.place.update({
-    where: { id: event.placeId },
+    where: { id: event.place_id },
     data: {
       timezone: "Asia/Tbilisi",
       channels: { create: { type: "TELEGRAM", target: CHAT } },
@@ -88,19 +88,19 @@ async function eventWithPlayers() {
     await prisma.user.update({
       where: { id },
       data: {
-        telegramUserId: BigInt(TELEGRAM_BASE + i),
+        telegram_user_id: BigInt(TELEGRAM_BASE + i),
         locale: i === 0 ? "en" : "ru",
       },
     });
     await prisma.registration.create({
-      data: { eventId: event.id, userId: id, status },
+      data: { event_id: event.id, user_id: id, status },
     });
   }
   // Signed up on the website only: there is nowhere to write to.
   await prisma.registration.create({
     data: {
-      eventId: event.id,
-      userId: (await makeUser()).id,
+      event_id: event.id,
+      user_id: (await makeUser()).id,
       status: "RESERVED",
     },
   });
@@ -114,10 +114,10 @@ describe("changing the start time", () => {
   it("reads the venue's time and tells the chat and every player once", async () => {
     const event = await eventWithPlayers();
     const { status, body } = await patch(event.id, {
-      startAt: "2030-01-09T20:30",
+      start_at: "2030-01-09T20:30",
     });
     expect(status).toBe(200);
-    expect(body.startAt).toBe("2030-01-09T16:30:00.000Z");
+    expect(body.start_at).toBe("2030-01-09T16:30:00.000Z");
     expect(await prisma.registration.count()).toBe(3);
 
     expect(chats()).toEqual([CHAT, FIRST, SECOND]);
@@ -133,7 +133,7 @@ describe("changing the start time", () => {
 
   it("stays quiet when the time is the same or only the title changes", async () => {
     const event = await eventWithPlayers();
-    await patch(event.id, { startAt: BEFORE.toISOString() });
+    await patch(event.id, { start_at: BEFORE.toISOString() });
     await patch(event.id, { title: "Saturday" });
     expect(sent).toEqual([]);
   });
@@ -142,14 +142,14 @@ describe("changing the start time", () => {
     const event = await eventWithPlayers();
     await prisma.registration.deleteMany();
     expect(
-      (await patch(event.id, { startAt: "2030-01-09T20:30" })).status,
+      (await patch(event.id, { start_at: "2030-01-09T20:30" })).status,
     ).toBe(200);
     expect(sent).toEqual([]);
   });
 
   it("sends one message to a player who also gets a place", async () => {
     const event = await eventWithPlayers();
-    await patch(event.id, { startAt: "2030-01-09T20:30", capacity: 2 });
+    await patch(event.id, { start_at: "2030-01-09T20:30", capacity: 2 });
     expect(chats()).toEqual([CHAT, FIRST, SECOND]);
     const promoted = sent.find((m) => m.chat_id === SECOND)?.text;
     expect(promoted).toContain("🎉");
@@ -160,7 +160,7 @@ describe("changing the start time", () => {
     const event = await eventWithPlayers();
     blocked = FIRST;
     expect(
-      (await patch(event.id, { startAt: "2030-01-09T20:30" })).status,
+      (await patch(event.id, { start_at: "2030-01-09T20:30" })).status,
     ).toBe(200);
     expect(chats()).toEqual([CHAT, SECOND]);
   });
@@ -168,15 +168,15 @@ describe("changing the start time", () => {
   it("refuses a past or unreadable time", async () => {
     const event = await eventWithPlayers();
     expect(
-      (await patch(event.id, { startAt: "2020-01-01T10:00" })).body.code,
+      (await patch(event.id, { start_at: "2020-01-01T10:00" })).body.code,
     ).toBe("START_IN_PAST");
-    expect((await patch(event.id, { startAt: "soon" })).body.code).toBe(
+    expect((await patch(event.id, { start_at: "soon" })).body.code).toBe(
       "INVALID_START_AT",
     );
     const saved = await prisma.event.findUniqueOrThrow({
       where: { id: event.id },
     });
-    expect(saved.startAt).toEqual(BEFORE);
+    expect(saved.start_at).toEqual(BEFORE);
     expect(sent).toEqual([]);
   });
 });
@@ -226,26 +226,28 @@ describe("moving an event made from a template", () => {
     await prisma.eventTemplate.create({
       data: {
         title: "Daily",
-        placeId: place.id,
-        daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
-        localTime: localTimeToDate("19:00"),
+        place_id: place.id,
+        days_of_week: [1, 2, 3, 4, 5, 6, 7],
+        local_time: localTimeToDate("19:00"),
       },
     });
     const now = new Date();
     const { inserted } = await materializeUpcoming(now);
-    const events = await prisma.event.findMany({ orderBy: { startAt: "asc" } });
+    const events = await prisma.event.findMany({
+      orderBy: { start_at: "asc" },
+    });
     expect(events).toHaveLength(inserted);
 
     const [, moved, next] = events;
-    const later = new Date(moved.startAt.getTime() + 60 * 60 * 1000);
+    const later = new Date(moved.start_at.getTime() + 60 * 60 * 1000);
     expect(
-      (await patch(moved.id, { startAt: later.toISOString() })).status,
+      (await patch(moved.id, { start_at: later.toISOString() })).status,
     ).toBe(200);
     expect((await materializeUpcoming(now)).inserted).toBe(0);
     expect(await prisma.event.count()).toBe(inserted);
 
     expect(
-      (await patch(moved.id, { startAt: next.startAt.toISOString() })).body
+      (await patch(moved.id, { start_at: next.start_at.toISOString() })).body
         .code,
     ).toBe("EVENT_TIME_TAKEN");
   });

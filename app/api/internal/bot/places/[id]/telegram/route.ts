@@ -9,7 +9,7 @@ import { z } from "zod";
 type Params = { id?: string };
 
 const Body = z.object({
-  chatId: z.number().int(),
+  chat_id: z.number().int(),
   label: z.string().nullable().optional(),
 });
 
@@ -24,7 +24,7 @@ export const POST = botRoute<Params>(async (req, ctx) => {
   }
   await linkTelegramChatToPlace({
     placeId,
-    chatId: parsed.data.chatId,
+    chatId: parsed.data.chat_id,
     label: parsed.data.label ?? null,
   });
   return { ok: true };
@@ -41,7 +41,7 @@ export const DELETE = botRoute<Params>(async (req, ctx) => {
   }
   const removed = await unlinkTelegramChatFromPlace({
     placeId,
-    chatId: parsed.data.chatId,
+    chatId: parsed.data.chat_id,
   });
   return { ok: true, removed };
 });

@@ -73,9 +73,9 @@ export const POST = errorMiddleware(async (req) => {
   const origin = originFrom(req);
   const user = await prisma.user.findUnique({
     where: { username: parsed.data.username },
-    select: { id: true, passwordHash: true },
+    select: { id: true, password_hash: true },
   });
-  const ok = await verifyPassword(parsed.data.password, user?.passwordHash);
+  const ok = await verifyPassword(parsed.data.password, user?.password_hash);
   if (!user || !ok) {
     return failureRedirect(origin, event);
   }

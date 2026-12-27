@@ -19,14 +19,14 @@ export function createBotPlacesApi(client: ApiClient) {
     linkTelegram(placeId: string, chatId: number, label: string | null) {
       return client.fetch<void>(`${PREFIX}/places/${placeId}/telegram`, {
         method: "POST",
-        body: { chatId, label },
+        body: { chat_id: chatId, label },
       });
     },
 
     async unlinkTelegram(placeId: string, chatId: number): Promise<boolean> {
       const out = await client.fetch<{ ok: true; removed: boolean }>(
         `${PREFIX}/places/${placeId}/telegram`,
-        { method: "DELETE", body: { chatId } },
+        { method: "DELETE", body: { chat_id: chatId } },
       );
       return out.removed;
     },
@@ -38,7 +38,7 @@ export function createBotPlacesApi(client: ApiClient) {
     mintCalendarLink(placeId: string, baseUrl?: string) {
       return client.fetch<{ url: string }>(
         `${PREFIX}/places/${placeId}/calendar-link`,
-        { method: "POST", body: baseUrl ? { baseUrl } : {} },
+        { method: "POST", body: baseUrl ? { base_url: baseUrl } : {} },
       );
     },
   };

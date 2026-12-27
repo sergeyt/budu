@@ -31,10 +31,10 @@ export type SeedOptions = {
 export async function seedE2e(opts: SeedOptions = {}) {
   const place = await makePlace({ name: "E2E Club" });
   const event = await makeEvent({
-    placeId: place.id,
+    place_id: place.id,
     title: "E2E Session",
     capacity: opts.capacity ?? 10,
-    reserveCapacity: opts.reserveCapacity ?? 5,
+    reserve_capacity: opts.reserveCapacity ?? 5,
   });
 
   const [userHash, adminHash, superHash] = await Promise.all([
@@ -47,17 +47,17 @@ export async function seedE2e(opts: SeedOptions = {}) {
     makeUser({
       username: E2E_PLAYER.username,
       name: "Test User",
-      passwordHash: userHash,
+      password_hash: userHash,
     }),
     makeUser({
       username: E2E_ADMIN.username,
       name: "Test Admin",
-      passwordHash: adminHash,
+      password_hash: adminHash,
     }),
     makeUser({
       username: E2E_SUPERADMIN.username,
       name: "Test Super Admin",
-      passwordHash: superHash,
+      password_hash: superHash,
       role: UserRole.SUPERADMIN,
     }),
   ]);
@@ -67,8 +67,8 @@ export async function seedE2e(opts: SeedOptions = {}) {
     const dummy = await makeUser({ name: "Dummy Confirmed" });
     await prisma.registration.create({
       data: {
-        userId: dummy.id,
-        eventId: event.id,
+        user_id: dummy.id,
+        event_id: event.id,
         status: "CONFIRMED",
       },
     });

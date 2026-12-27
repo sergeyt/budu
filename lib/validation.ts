@@ -9,7 +9,7 @@ export const CreatePlace = z.object({
   name: z.string().trim().min(1),
   location: mapLink.optional().nullable(),
   description: z.string().optional().nullable(),
-  infoUrl: z.url().optional().nullable(),
+  info_url: z.url().optional().nullable(),
   // Required: a silent default would shift every event of the place.
   timezone: z.string().min(1),
 });
@@ -18,24 +18,24 @@ export const UpdatePlace = z.object({
   name: z.string().trim().min(1).optional(),
   location: mapLink.optional().nullable(),
   description: z.string().optional().nullable(),
-  infoUrl: z.url().optional().nullable(),
+  info_url: z.url().optional().nullable(),
   // IANA zone (e.g. "Europe/Moscow"). Validated by the runtime via
   // Intl.DateTimeFormat in the API handler — zod can't statically check it.
   timezone: z.string().min(1).optional(),
 });
 
 export const AddPlaceAdmin = z.object({
-  userEmail: z.email(),
+  user_email: z.email(),
 });
 
 export const CreateEvent = z.object({
-  placeId: z.string().min(1),
+  place_id: z.string().min(1),
   title: z.string().min(1),
   description: z.string().nullable(),
-  startAt: z.string().min(1), // ISO or datetime-local string
+  start_at: z.string().min(1), // ISO or datetime-local string
   capacity: z.number().int().nonnegative().nullable().optional(),
-  reserveCapacity: z.number().int().nonnegative().nullable().optional(),
-  chatId: z.string().min(1).optional().nullable(),
+  reserve_capacity: z.number().int().nonnegative().nullable().optional(),
+  chat_id: z.string().min(1).optional().nullable(),
 });
 
 export const SuperAdminAction = z.object({
@@ -53,19 +53,19 @@ const localTime = z.string().regex(HHMM, "expected HH:MM (24h)");
 const EventTemplateBase = z.object({
   title: z.string().min(1),
   description: z.string().nullish(),
-  infoUrl: z.url().nullish(),
+  info_url: z.url().nullish(),
   // ISO 1 = Mon … 7 = Sun. Materializer + lib/templates.ts use the same.
-  daysOfWeek: z
+  days_of_week: z
     .array(z.number().int().min(1).max(7))
     .min(1)
     .transform((days) => [...new Set(days)].sort()),
-  localTime,
-  durationMinutes: z.number().int().min(1).nullish(),
+  local_time: localTime,
+  duration_minutes: z.number().int().min(1).nullish(),
   capacity: z.number().int().nonnegative().nullish(),
-  reserveCapacity: z.number().int().nonnegative().nullish(),
+  reserve_capacity: z.number().int().nonnegative().nullish(),
   // Default 24h; 0 = post the moment we materialize. UpperBound: 30d keeps
   // a typo from announcing a 19:00 event nine years early.
-  announceOffsetMinutes: z
+  announce_offset_minutes: z
     .number()
     .int()
     .min(0)
@@ -86,11 +86,11 @@ export const UpsertTemplateChannel = z.object({
 export const UpdateEvent = z.object({
   title: z.string().min(1).optional(),
   description: z.string().nullish(),
-  infoUrl: z.url().nullish(),
-  startAt: z.string().min(1).optional(),
-  durationMinutes: z.number().int().min(1).nullish(),
+  info_url: z.url().nullish(),
+  start_at: z.string().min(1).optional(),
+  duration_minutes: z.number().int().min(1).nullish(),
   capacity: z.number().int().nonnegative().nullish(),
-  reserveCapacity: z.number().int().nonnegative().nullish(),
+  reserve_capacity: z.number().int().nonnegative().nullish(),
 });
 
 export const CancelEvent = z.object({

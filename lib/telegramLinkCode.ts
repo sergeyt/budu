@@ -64,12 +64,12 @@ function readExp(payload: Record<string, unknown>): number | null {
 
 export function createLinkCode(placeId: string, ttlSeconds: number = 15 * 60) {
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
-  return signPayload({ placeId, exp });
+  return signPayload({ place_id: placeId, exp });
 }
 
 export function verifyLinkCode(
   code: string,
-): { ok: true; placeId: string } | { ok: false; error: string } {
+): { ok: true; place_id: string } | { ok: false; error: string } {
   const verified = verifySignedPayload(code);
   if (!verified.ok) {
     return verified;
@@ -81,7 +81,8 @@ export function verifyLinkCode(
   if (payload.kind === "user" || payload.kind === "web_login") {
     return { ok: false, error: "Invalid payload" };
   }
-  const placeId = typeof payload.placeId === "string" ? payload.placeId : null;
+  const placeId =
+    typeof payload.place_id === "string" ? payload.place_id : null;
   const exp = readExp(payload);
   if (!placeId || !exp) {
     return { ok: false, error: "Invalid payload" };
@@ -89,7 +90,7 @@ export function verifyLinkCode(
   if (exp < Math.floor(Date.now() / 1000)) {
     return { ok: false, error: "Code expired" };
   }
-  return { ok: true, placeId };
+  return { ok: true, place_id: placeId };
 }
 
 /** Short-lived code binding a signed-in Budu user for `/link_account`. */
@@ -98,12 +99,12 @@ export function createUserLinkCode(
   ttlSeconds: number = 15 * 60,
 ) {
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
-  return signPayload({ kind: "user", userId, exp });
+  return signPayload({ kind: "user", user_id: userId, exp });
 }
 
 export function verifyUserLinkCode(
   code: string,
-): { ok: true; userId: string } | { ok: false; error: string } {
+): { ok: true; user_id: string } | { ok: false; error: string } {
   const verified = verifySignedPayload(code);
   if (!verified.ok) {
     return verified;
@@ -115,7 +116,7 @@ export function verifyUserLinkCode(
   if (payload.kind !== "user") {
     return { ok: false, error: "Invalid payload" };
   }
-  const userId = typeof payload.userId === "string" ? payload.userId : null;
+  const userId = typeof payload.user_id === "string" ? payload.user_id : null;
   const exp = readExp(payload);
   if (!userId || !exp) {
     return { ok: false, error: "Invalid payload" };
@@ -123,7 +124,7 @@ export function verifyUserLinkCode(
   if (exp < Math.floor(Date.now() / 1000)) {
     return { ok: false, error: "Code expired" };
   }
-  return { ok: true, userId };
+  return { ok: true, user_id: userId };
 }
 
 /** Short-lived magic-link token for web sign-in via the Telegram bot. */
@@ -132,12 +133,12 @@ export function createWebLoginToken(
   ttlSeconds: number = 5 * 60,
 ) {
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
-  return signPayload({ kind: "web_login", userId, exp });
+  return signPayload({ kind: "web_login", user_id: userId, exp });
 }
 
 export function verifyWebLoginToken(
   token: string,
-): { ok: true; userId: string } | { ok: false; error: string } {
+): { ok: true; user_id: string } | { ok: false; error: string } {
   const verified = verifySignedPayload(token);
   if (!verified.ok) {
     return verified;
@@ -149,7 +150,7 @@ export function verifyWebLoginToken(
   if (payload.kind !== "web_login") {
     return { ok: false, error: "Invalid payload" };
   }
-  const userId = typeof payload.userId === "string" ? payload.userId : null;
+  const userId = typeof payload.user_id === "string" ? payload.user_id : null;
   const exp = readExp(payload);
   if (!userId || !exp) {
     return { ok: false, error: "Invalid payload" };
@@ -157,5 +158,5 @@ export function verifyWebLoginToken(
   if (exp < Math.floor(Date.now() / 1000)) {
     return { ok: false, error: "Code expired" };
   }
-  return { ok: true, userId };
+  return { ok: true, user_id: userId };
 }

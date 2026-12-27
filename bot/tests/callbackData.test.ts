@@ -15,7 +15,7 @@ Deno.test("callbackData: round-trip for every action", async () => {
   for (const action of ["reg", "can", "wai", "list"] as const) {
     const data = await encodeCallbackData(action, CUID);
     const decoded = await decodeCallbackData(data);
-    assertEquals(decoded, { ok: true, action, eventId: CUID });
+    assertEquals(decoded, { ok: true, action, event_id: CUID });
   }
 });
 

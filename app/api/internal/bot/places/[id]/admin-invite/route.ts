@@ -5,7 +5,7 @@ import { errors } from "@/lib/error";
 
 type Params = { id?: string };
 
-const Body = z.object({ telegramUserId: z.number().int().positive() });
+const Body = z.object({ telegram_user_id: z.number().int().positive() });
 
 export const POST = botRoute<Params>(async (req, ctx) => {
   const { id: placeId } = await ctx.params;
@@ -16,5 +16,5 @@ export const POST = botRoute<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("admin invite", parsed.error.flatten());
   }
-  return await createAdminInvite(parsed.data.telegramUserId, placeId);
+  return await createAdminInvite(parsed.data.telegram_user_id, placeId);
 });

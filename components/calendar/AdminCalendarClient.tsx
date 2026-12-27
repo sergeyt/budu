@@ -43,9 +43,9 @@ export default function AdminCalendarClient({
             id: e.id,
             title: e.title,
             description: e.description,
-            startAt:
-              typeof e.startAt === "string" ? e.startAt : String(e.startAt),
-            durationMinutes: e.durationMinutes,
+            start_at:
+              typeof e.start_at === "string" ? e.start_at : String(e.start_at),
+            duration_minutes: e.duration_minutes,
             status: (e as { status?: string }).status,
           })),
         );

@@ -61,15 +61,15 @@ function TgEvent({ eventId }: { eventId: string }) {
     return error ? <TgError>{error}</TgError> : <Loading />;
   }
 
-  const { event, participants, userId, myStatus, canEdit } = state;
+  const { event, participants, user_id: userId, myStatus, canEdit } = state;
   const count = (status: string) =>
     participants.filter((p) => p.status === status).length;
   const confirmedCount = count("CONFIRMED");
   const reservedCount = count("RESERVED");
   const regs = participants.map((p) => ({
     ...p,
-    id: p.userId,
-    user: { name: p.displayName },
+    id: p.user_id,
+    user: { name: p.display_name },
   })) as Registration[];
 
   const change = (action: "register" | "unregister") =>
@@ -91,13 +91,13 @@ function TgEvent({ eventId }: { eventId: string }) {
       }
     });
 
-  const when = new Date(event.startAt).toLocaleString(locale, {
+  const when = new Date(event.start_at).toLocaleString(locale, {
     weekday: "short",
     day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: event.placeTimezone,
+    timeZone: event.place_timezone,
   });
 
   return (
@@ -105,7 +105,7 @@ function TgEvent({ eventId }: { eventId: string }) {
       <VStack align="stretch" gap={4}>
         <Link asChild alignSelf="start">
           <NextLink
-            href={`/tg/calendar?place=${event.placeId}`}
+            href={`/tg/calendar?place=${event.place_id}`}
             prefetch={false}
           >
             ← {t("calendar")}
@@ -114,7 +114,7 @@ function TgEvent({ eventId }: { eventId: string }) {
         <Box>
           <Heading size="md">{event.title}</Heading>
           <Text muted fontSize="sm">
-            {event.placeName} · {when}
+            {event.place_name} · {when}
           </Text>
           {event.capacity != null && (
             <Text fontSize="sm" pt={1}>
@@ -140,19 +140,20 @@ function TgEvent({ eventId }: { eventId: string }) {
         ) : (
           <RegistrationCta
             stableLabels
-            timezone={event.placeTimezone}
-            startAt={event.startAt}
+            timezone={event.place_timezone}
+            startAt={event.start_at}
             state={{
               regs,
               setRegs: () => {},
               confirmedCount,
               reservedCount,
               myReg: myStatus
-                ? regs.find((r) => r.userId === userId)
+                ? regs.find((r) => r.user_id === userId)
                 : undefined,
-              canReg: canRegisterNow(event.startAt),
+              canReg: canRegisterNow(event.start_at),
               confirmedFull: confirmedCount >= (event.capacity ?? Infinity),
-              reserveFull: reservedCount >= (event.reserveCapacity ?? Infinity),
+              reserveFull:
+                reservedCount >= (event.reserve_capacity ?? Infinity),
               isPending,
               register: () => change("register"),
               unregister: () => change("unregister"),

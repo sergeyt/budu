@@ -35,8 +35,8 @@ export const GET = errorMiddleware<Params>(async (req, ctx) => {
   }
 
   const events = await prisma.event.findMany({
-    where: { placeId },
-    orderBy: { startAt: "asc" },
+    where: { place_id: placeId },
+    orderBy: { start_at: "asc" },
   });
   return events;
 });

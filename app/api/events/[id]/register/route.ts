@@ -14,7 +14,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
   const { userId } = await requireUser();
 
   const outcome = await registerAndNotify(req, eventId, userId);
-  if (outcome.alreadyRegistered) {
+  if (outcome.already_registered) {
     throw errors.alreadyRegistered();
   }
 
@@ -32,11 +32,8 @@ export const DELETE = errorMiddleware<Params>(async (req, ctx) => {
   }
   const { userId } = await requireUser();
 
-  const { unregistered, promotedUserId } = await cancelAndNotify(
-    req,
-    eventId,
-    userId,
-  );
+  const { unregistered, promoted_user_id: promotedUserId } =
+    await cancelAndNotify(req, eventId, userId);
 
   const regs = await fetchParticipants(eventId);
   return {

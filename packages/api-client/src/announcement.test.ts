@@ -10,31 +10,31 @@ const event: EventRow = {
   id: "ev_1",
   title: "Friday <Open>",
   description: null,
-  startAt: new Date("2027-01-08T15:00:00Z"),
-  durationMinutes: 60,
+  start_at: new Date("2027-01-08T15:00:00Z"),
+  duration_minutes: 60,
   capacity: 2,
-  reserveCapacity: 2,
+  reserve_capacity: 2,
   status: "SCHEDULED",
-  placeId: "p1",
-  placeName: "Batumi",
-  placeTimezone: "Asia/Tbilisi",
+  place_id: "p1",
+  place_name: "Batumi",
+  place_timezone: "Asia/Tbilisi",
 };
 
 const person = (
   userId: string,
   status: ParticipantRow["status"] = "CONFIRMED",
 ): ParticipantRow => ({
-  userId,
+  user_id: userId,
   status,
-  displayName: userId,
-  createdAt: new Date(0),
+  display_name: userId,
+  created_at: new Date(0),
 });
 
 const ref = (over: Partial<AnnouncementRef> = {}): AnnouncementRef => ({
-  chatId: "-100",
-  messageId: 7,
-  lastRenderedAt: new Date().toISOString(),
-  lastSignature: "old",
+  chat_id: "-100",
+  message_id: 7,
+  last_rendered_at: new Date().toISOString(),
+  last_signature: "old",
   ...over,
 });
 
@@ -90,15 +90,15 @@ describe("syncAnnouncements", () => {
     await syncAnnouncements(deps);
     expect(deps.edit).toHaveBeenCalledTimes(1);
     expect(deps.save.mock.calls[0][0]).toMatchObject({
-      messageId: 7,
-      lastSignature: announcementSignature(event, [person("a")]),
+      message_id: 7,
+      last_signature: announcementSignature(event, [person("a")]),
     });
   });
 
   it("skips a message that is already up to date", async () => {
     const people = [person("a")];
     const current = ref({
-      lastSignature: announcementSignature(event, people),
+      last_signature: announcementSignature(event, people),
     });
     const { deps } = harness([current], people);
     await syncAnnouncements(deps);
@@ -141,17 +141,17 @@ describe("syncAnnouncements", () => {
 
   it("keeps updating other chats when one fails", async () => {
     const { deps } = harness(
-      [ref({ chatId: "gone" }), ref({ chatId: "ok" })],
+      [ref({ chat_id: "gone" }), ref({ chat_id: "ok" })],
       [person("a")],
     );
     deps.edit.mockImplementation(async (r) => {
-      if (r.chatId === "gone") {
+      if (r.chat_id === "gone") {
         throw new Error("chat not found");
       }
     });
     await syncAnnouncements(deps);
     expect(deps.onError).toHaveBeenCalledTimes(1);
-    expect(deps.save.mock.calls.map(([r]) => r.chatId)).toEqual(["ok"]);
+    expect(deps.save.mock.calls.map(([r]) => r.chat_id)).toEqual(["ok"]);
   });
 
   it("leaves the message alone when no keyboard is known", async () => {

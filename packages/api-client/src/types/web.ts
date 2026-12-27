@@ -5,22 +5,22 @@ export type WebPlace = {
   name: string;
   description?: string | null;
   location?: string | null;
-  infoUrl?: string | null;
+  info_url?: string | null;
   timezone: string;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 };
 
 export type WebEvent = {
   id: string;
   title: string;
   description?: string | null;
-  startAt: string;
-  durationMinutes?: number | null;
+  start_at: string;
+  duration_minutes?: number | null;
   capacity?: number | null;
-  reserveCapacity?: number | null;
+  reserve_capacity?: number | null;
   status?: "SCHEDULED" | "CANCELLED";
-  cancelReason?: string | null;
+  cancel_reason?: string | null;
   regs?: WebRegistration[];
 };
 
@@ -28,30 +28,30 @@ export type WebEventDetail = {
   id: string;
   title: string;
   description: string | null;
-  startAt: string;
-  durationMinutes: number | null;
+  start_at: string;
+  duration_minutes: number | null;
   capacity: number | null;
-  reserveCapacity: number | null;
+  reserve_capacity: number | null;
   status: string;
-  cancelReason: string | null;
-  placeName: string;
-  placeTimezone: string;
+  cancel_reason: string | null;
+  place_name: string;
+  place_timezone: string;
   participants: Array<{
-    userId: string;
+    user_id: string;
     status: "CONFIRMED" | "RESERVED";
-    displayName: string;
-    createdAt: string;
+    display_name: string;
+    created_at: string;
   }>;
 };
 
 export type UpdateEventBody = {
   title?: string;
   description?: string | null;
-  infoUrl?: string | null;
-  startAt?: string;
-  durationMinutes?: number | null;
+  info_url?: string | null;
+  start_at?: string;
+  duration_minutes?: number | null;
   capacity?: number | null;
-  reserveCapacity?: number | null;
+  reserve_capacity?: number | null;
 };
 
 export type CancelEventBody = {
@@ -60,32 +60,32 @@ export type CancelEventBody = {
 
 export type WebRegistration = {
   id: string;
-  userId: string;
+  user_id: string;
   status: "CONFIRMED" | "RESERVED";
-  createdAt: string;
+  created_at: string;
   user?: { name?: string | null; email?: string | null; image?: string | null };
 };
 
 export type WebEventTemplate = {
   id: string;
-  placeId: string;
+  place_id: string;
   title: string;
   description?: string | null;
-  infoUrl?: string | null;
-  daysOfWeek: number[];
-  localTime: string;
-  durationMinutes?: number | null;
+  info_url?: string | null;
+  days_of_week: number[];
+  local_time: string;
+  duration_minutes?: number | null;
   capacity?: number | null;
-  reserveCapacity?: number | null;
-  announceOffsetMinutes: number;
+  reserve_capacity?: number | null;
+  announce_offset_minutes: number;
   enabled: boolean;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 };
 
 export type TemplateChannel = {
   id: string;
-  templateId: string;
+  template_id: string;
   type: string;
   target: string;
   label: string | null;
@@ -119,32 +119,32 @@ export type CreatePlaceBody = {
   name: string;
   location?: string | null;
   description?: string | null;
-  infoUrl?: string | null;
+  info_url?: string | null;
   timezone: string;
 };
 
 export type UpdatePlaceBody = Partial<CreatePlaceBody>;
 
 export type CreateEventBody = {
-  placeId: string;
+  place_id: string;
   title: string;
   description: string | null;
-  startAt: string;
+  start_at: string;
   capacity?: number | null;
-  reserveCapacity?: number | null;
-  chatId?: string | null;
+  reserve_capacity?: number | null;
+  chat_id?: string | null;
 };
 
 export type CreateEventTemplateBody = {
   title: string;
   description?: string | null;
-  infoUrl?: string | null;
-  daysOfWeek: number[];
-  localTime: string;
-  durationMinutes?: number | null;
+  info_url?: string | null;
+  days_of_week: number[];
+  local_time: string;
+  duration_minutes?: number | null;
   capacity?: number | null;
-  reserveCapacity?: number | null;
-  announceOffsetMinutes?: number;
+  reserve_capacity?: number | null;
+  announce_offset_minutes?: number;
   enabled?: boolean;
 };
 
@@ -164,7 +164,7 @@ export type ImportTemplatesMarkdownResult = {
 };
 
 export type AddPlaceAdminBody = {
-  userEmail: string;
+  user_email: string;
 };
 
 export type UpsertTemplateChannelBody = {

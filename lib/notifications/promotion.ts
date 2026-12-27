@@ -8,7 +8,7 @@ export async function notifyPromoted(opts: {
 }): Promise<void> {
   await messagePlayer({
     ...opts,
-    text: ({ t, event, place, when, startAt }) =>
+    text: ({ t, event, place, when, start_at: startAt }) =>
       t("promoted_dm", { event, place, when: when(startAt) }),
   });
 }

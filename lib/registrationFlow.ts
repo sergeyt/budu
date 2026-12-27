@@ -41,7 +41,7 @@ export async function registerAndNotify(
   if (!outcome.ok) {
     throw registerErrors[outcome.reason]();
   }
-  if (!outcome.alreadyRegistered) {
+  if (!outcome.already_registered) {
     after(async () => {
       await refreshAnnouncements(eventId);
       try {
@@ -53,7 +53,7 @@ export async function registerAndNotify(
         });
       } catch (err) {
         log.error("notifyEventChange failed", err, {
-          eventId,
+          event_id: eventId,
           type: "register",
         });
       }
@@ -68,7 +68,7 @@ export async function cancelAndNotify(
   userId: string,
 ): Promise<CancelOutcomeDto> {
   const outcome = await cancelRegistration(eventId, userId);
-  const { unregistered, promotedUserId } = outcome;
+  const { unregistered, promoted_user_id: promotedUserId } = outcome;
   if (unregistered) {
     after(async () => {
       if (promotedUserId) {
@@ -92,7 +92,7 @@ export async function cancelAndNotify(
         }
       } catch (err) {
         log.error("notifyEventChange failed", err, {
-          eventId,
+          event_id: eventId,
           type: "unregister",
         });
       }

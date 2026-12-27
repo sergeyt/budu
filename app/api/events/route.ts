@@ -12,18 +12,18 @@ export const POST = errorMiddleware(async (req) => {
   if (!parsed.success) {
     throw errors.invalidPayload("event", parsed.error.flatten());
   }
-  const { placeId } = parsed.data;
+  const { place_id: placeId } = parsed.data;
   const allowed =
     (await isSuperAdmin(userId)) || (await isPlaceAdmin(userId, placeId));
   if (!allowed) {
     throw errors.forbidden();
   }
-  const startDate = toDateTime(parsed.data.startAt);
+  const startDate = toDateTime(parsed.data.start_at);
   if (!startDate.isValid) {
     throw errors.invalidStartAt();
   }
   const event = await prisma.event.create({
-    data: { ...parsed.data, startAt: startDate.toJSDate() },
+    data: { ...parsed.data, start_at: startDate.toJSDate() },
   });
   return NextResponse.json(event, { status: 201 });
 });

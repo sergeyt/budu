@@ -11,15 +11,15 @@ import { displayNameForUser, displayNameSelect } from "@/lib/bot/participants";
  */
 export async function fetchParticipants(eventId: string) {
   const regs = await prisma.registration.findMany({
-    where: { eventId },
+    where: { event_id: eventId },
     include: { user: { select: { ...displayNameSelect, image: true } } },
-    orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+    orderBy: [{ status: "asc" }, { created_at: "asc" }],
   });
   return regs.map((r) => ({
     id: r.id,
-    userId: r.userId,
+    user_id: r.user_id,
     status: r.status,
-    createdAt: r.createdAt,
+    created_at: r.created_at,
     user: { name: displayNameForUser(r.user), image: r.user.image },
   }));
 }

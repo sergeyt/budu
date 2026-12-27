@@ -6,7 +6,7 @@ vi.mock("@/lib/api-auth", async () => {
   return {
     requireUser: async () => ({
       session: null,
-      userId: userALS.getStore()?.userId,
+      userId: userALS.getStore()?.user_id,
     }),
   };
 });
@@ -45,7 +45,7 @@ function botReq(method: string, userId: string) {
   return new NextRequest(url, {
     method,
     headers: { authorization: `Bearer ${BOT_TOKEN}` },
-    body: JSON.stringify({ userId }),
+    body: JSON.stringify({ user_id: userId }),
   });
 }
 
@@ -54,11 +54,11 @@ let nextTelegramId = 7_100_000_000;
 
 async function miniReq(method: string, userId: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-  const id = Number(user.telegramUserId ?? nextTelegramId++);
-  if (!user.telegramUserId) {
+  const id = Number(user.telegram_user_id ?? nextTelegramId++);
+  if (!user.telegram_user_id) {
     await prisma.user.update({
       where: { id: userId },
-      data: { telegramUserId: BigInt(id) },
+      data: { telegram_user_id: BigInt(id) },
     });
   }
   return new NextRequest(url, {
@@ -96,10 +96,9 @@ const surfaces = {
 
 const statuses = async (eventId: string) =>
   Object.fromEntries(
-    (await prisma.registration.findMany({ where: { eventId } })).map((r) => [
-      r.userId,
-      r.status,
-    ]),
+    (await prisma.registration.findMany({ where: { event_id: eventId } })).map(
+      (r) => [r.user_id, r.status],
+    ),
   );
 
 const makeCancelledEvent = () =>
@@ -130,7 +129,7 @@ describe.each(["web", "bot", "mini app"] as const)(
 
     it("refuses an event whose window has not opened", async () => {
       const event = await makeEvent({
-        startAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+        start_at: new Date(Date.now() + 48 * 60 * 60 * 1000),
       });
       const user = await makeUser();
 
@@ -140,7 +139,7 @@ describe.each(["web", "bot", "mini app"] as const)(
     });
 
     it("waitlists, keeps status on a repeat, and promotes in order", async () => {
-      const event = await makeEvent({ capacity: 1, reserveCapacity: 2 });
+      const event = await makeEvent({ capacity: 1, reserve_capacity: 2 });
       const [a, b, c] = await makeUsers(3);
       for (const u of [a, b, c, b]) {
         await register(event.id, u.id);
@@ -165,9 +164,9 @@ describe.each(["web", "bot", "mini app"] as const)(
 describe("no promotion once nobody can play", () => {
   it.each([
     ["cancelled", { status: "CANCELLED" as const }],
-    ["already started", { startAt: new Date(Date.now() - 60_000) }],
+    ["already started", { start_at: new Date(Date.now() - 60_000) }],
   ])("when the event is %s", async (_name, data) => {
-    const event = await makeEvent({ capacity: 1, reserveCapacity: 2 });
+    const event = await makeEvent({ capacity: 1, reserve_capacity: 2 });
     const [a, b] = await makeUsers(2);
     await surfaces.bot.register(event.id, a.id);
     await surfaces.bot.register(event.id, b.id);
@@ -181,10 +180,13 @@ describe("no promotion once nobody can play", () => {
 
 describe("participant responses", () => {
   async function telegramUser() {
-    const user = await makeUser({ name: "Nino", passwordHash: "hash" });
+    const user = await makeUser({ name: "Nino", password_hash: "hash" });
     return prisma.user.update({
       where: { id: user.id },
-      data: { telegramUserId: BigInt("7000000001"), telegramUsername: "nino" },
+      data: {
+        telegram_user_id: BigInt("7000000001"),
+        telegram_username: "nino",
+      },
     });
   }
 
@@ -211,9 +213,9 @@ describe("participant responses", () => {
 
     expect(row).toEqual({
       id: expect.any(String),
-      userId: user.id,
+      user_id: user.id,
       status: "CONFIRMED",
-      createdAt: expect.any(String),
+      created_at: expect.any(String),
       user: { name: "Nino", image: null },
     });
   });
@@ -234,6 +236,6 @@ describe("cancelled events in announcements", () => {
   it("are neither due nor picked as the next event", async () => {
     const event = await makeCancelledEvent();
     expect(await listEventsDueForAnnouncement()).toEqual([]);
-    expect(await findNextEventForPlace(event.placeId)).toBeNull();
+    expect(await findNextEventForPlace(event.place_id)).toBeNull();
   });
 });

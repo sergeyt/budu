@@ -16,22 +16,30 @@ async function identify(req: Request, ctx: RouteContext<Params>) {
     throw errors.missingParam("id");
   }
   const { id: userId } = await findOrCreateTelegramUser({
-    telegramUserId: user.id,
+    telegram_user_id: user.id,
     username: user.username,
-    firstName: user.first_name,
+    first_name: user.first_name,
   });
-  return { eventId, userId, telegramUserId: user.id };
+  return { event_id: eventId, user_id: userId, telegram_user_id: user.id };
 }
 
 /** Mini App sign-up. Repeating it returns the current status. */
 export const POST = errorMiddleware<Params>(async (req, ctx) => {
-  const { eventId, userId, telegramUserId } = await identify(req, ctx);
+  const {
+    event_id: eventId,
+    user_id: userId,
+    telegram_user_id: telegramUserId,
+  } = await identify(req, ctx);
   await registerAndNotify(req, eventId, userId);
   return await loadTgEvent(eventId, telegramUserId);
 });
 
 export const DELETE = errorMiddleware<Params>(async (req, ctx) => {
-  const { eventId, userId, telegramUserId } = await identify(req, ctx);
+  const {
+    event_id: eventId,
+    user_id: userId,
+    telegram_user_id: telegramUserId,
+  } = await identify(req, ctx);
   await cancelAndNotify(req, eventId, userId);
   return await loadTgEvent(eventId, telegramUserId);
 });

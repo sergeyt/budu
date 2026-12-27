@@ -41,24 +41,24 @@ describe("parseTemplatesMarkdown", () => {
       id: "tpl_1",
       title: "Лесенка",
       description: "Открытая игра. Рейтинг не важен.",
-      daysOfWeek: [3],
-      localTime: "19:00",
-      durationMinutes: 60,
+      days_of_week: [3],
+      local_time: "19:00",
+      duration_minutes: 60,
       capacity: 24,
-      reserveCapacity: 6,
-      announceOffsetMinutes: 1440,
+      reserve_capacity: 6,
+      announce_offset_minutes: 1440,
       enabled: true,
-      infoUrl: null,
+      info_url: null,
     });
     expect(result.templates[1]).toMatchObject({
       title: "Утренняя Заря",
       description: "Утренний слот.",
-      daysOfWeek: [6],
-      localTime: "10:00",
+      days_of_week: [6],
+      local_time: "10:00",
       capacity: 4,
-      announceOffsetMinutes: 48 * 60,
+      announce_offset_minutes: 48 * 60,
       enabled: false,
-      infoUrl: "https://example.com/info",
+      info_url: "https://example.com/info",
     });
   });
 
@@ -73,8 +73,8 @@ when: 1 07:30
     if (!result.ok) {
       return;
     }
-    expect(result.templates[0].daysOfWeek).toEqual([1]);
-    expect(result.templates[0].localTime).toBe("07:30");
+    expect(result.templates[0].days_of_week).toEqual([1]);
+    expect(result.templates[0].local_time).toBe("07:30");
   });
 
   it.each([
@@ -90,7 +90,7 @@ when: 1 07:30
     if (!parsed.ok) {
       throw new Error(parsed.errors[0].message);
     }
-    expect(parsed.templates[0].daysOfWeek).toEqual(expected);
+    expect(parsed.templates[0].days_of_week).toEqual(expected);
     expect(
       parseTemplatesMarkdown(serializeTemplatesMarkdown(parsed.templates)),
     ).toEqual(parsed);

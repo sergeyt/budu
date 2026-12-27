@@ -16,18 +16,19 @@ export const GET = errorMiddleware<Params>(async (_req, ctx) => {
   }
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { placeId: true },
+    select: { place_id: true },
   });
   if (!event) {
     throw errors.eventNotFound();
   }
   const allowed =
-    (await isSuperAdmin(userId)) || (await isPlaceAdmin(userId, event.placeId));
+    (await isSuperAdmin(userId)) ||
+    (await isPlaceAdmin(userId, event.place_id));
   if (!allowed) {
     throw errors.forbidden();
   }
   return await getEventDetailForPlace({
-    placeId: event.placeId,
+    placeId: event.place_id,
     eventId,
     includeCancelled: true,
   });
@@ -46,7 +47,7 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
   }
   const allowed =
     (await isSuperAdmin(userId)) ||
-    (await isPlaceAdmin(userId, existing.placeId));
+    (await isPlaceAdmin(userId, existing.place_id));
   if (!allowed) {
     throw errors.forbidden();
   }

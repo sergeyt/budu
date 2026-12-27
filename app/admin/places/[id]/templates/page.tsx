@@ -39,8 +39,12 @@ export default async function TemplatesPage({
   }
 
   const templates = await prisma.eventTemplate.findMany({
-    where: { placeId },
-    orderBy: [{ enabled: "desc" }, { daysOfWeek: "asc" }, { localTime: "asc" }],
+    where: { place_id: placeId },
+    orderBy: [
+      { enabled: "desc" },
+      { days_of_week: "asc" },
+      { local_time: "asc" },
+    ],
   });
 
   return (

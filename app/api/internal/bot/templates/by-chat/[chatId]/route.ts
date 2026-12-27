@@ -11,7 +11,7 @@ export const GET = botRoute<Params>(async (_req, ctx) => {
   }
   const id = Number(chatId);
   if (!Number.isFinite(id)) {
-    throw errors.invalidPayload("chatId", { chatId });
+    throw errors.invalidPayload("chatId", { chat_id: chatId });
   }
   return await listTemplatesForChat(id);
 });

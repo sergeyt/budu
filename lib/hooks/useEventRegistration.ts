@@ -68,16 +68,16 @@ export function useEventRegistration(
     return {
       confirmedCount: counts[RegistrationStatus.CONFIRMED],
       reservedCount: counts[RegistrationStatus.RESERVED],
-      myReg: userId ? regs.find((r) => r.userId === userId) : undefined,
-      canReg: !!event && canRegisterNow(event.startAt as DateLike),
+      myReg: userId ? regs.find((r) => r.user_id === userId) : undefined,
+      canReg: !!event && canRegisterNow(event.start_at as DateLike),
     };
   }, [userId, event, regs]);
 
   const confirmedCap =
     typeof event?.capacity === "number" ? event.capacity : Infinity;
   const reserveCap =
-    typeof event?.reserveCapacity === "number"
-      ? event.reserveCapacity
+    typeof event?.reserve_capacity === "number"
+      ? event.reserve_capacity
       : Infinity;
   const confirmedFull = confirmedCount >= confirmedCap;
   const reserveFull = reservedCount >= reserveCap;

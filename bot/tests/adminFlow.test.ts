@@ -12,12 +12,12 @@ const PLACE = { id: "p1", name: "Club" };
 const EVENT = {
   id: "ev_1",
   title: "Ladder",
-  startAt: "2027-01-06T16:00:00.000Z",
+  start_at: "2027-01-06T16:00:00.000Z",
   capacity: 10,
   status: "SCHEDULED",
-  placeId: "p1",
-  placeName: "Club",
-  placeTimezone: "Europe/Moscow",
+  place_id: "p1",
+  place_name: "Club",
+  place_timezone: "Europe/Moscow",
 };
 
 /** The real bot, with Telegram and the web app replaced by recorders. */
@@ -53,9 +53,9 @@ function setup() {
       : path.endsWith("/admin-invite")
       ? { token: "tok-en_1" }
       : path.startsWith("/places/p1/admin")
-      ? { place: PLACE, isSuperAdmin: false, events: [EVENT], templates: [] }
+      ? { place: PLACE, is_super_admin: false, events: [EVENT], templates: [] }
       : path === "/admin-invites/accept"
-      ? { placeName: "Club", alreadyAdmin: false }
+      ? { place_name: "Club", already_admin: false }
       : path.endsWith("/participants")
       ? []
       : path === "/events/ev_1"
@@ -119,8 +119,8 @@ Deno.test("/new_template: weekdays are chosen with buttons", async () => {
     await t.say("19:00");
     await t.say("-");
     const created = t.requests.find((r) => r.path === "/places/p1/templates");
-    assertEquals(created?.body.daysOfWeek, [1, 5]);
-    assertEquals(created?.body.localTime, "19:00");
+    assertEquals(created?.body.days_of_week, [1, 5]);
+    assertEquals(created?.body.local_time, "19:00");
   } finally {
     t.restore();
   }
@@ -140,7 +140,7 @@ Deno.test("/admin: menu leads to an event and changes its places", async () => {
     assertEquals(t.changes(), [{
       method: "PATCH",
       path: "/events/ev_1/admin",
-      body: { telegramUserId: 7, capacity: 12 },
+      body: { telegram_user_id: 7, capacity: 12 },
     }]);
   } finally {
     t.restore();
@@ -156,7 +156,7 @@ Deno.test("/admin: a new question replaces the unanswered one", async () => {
     assertEquals(t.changes(), [{
       method: "DELETE",
       path: "/events/ev_1/admin",
-      body: { telegramUserId: 7, reason: "No hall today" },
+      body: { telegram_user_id: 7, reason: "No hall today" },
     }]);
   } finally {
     t.restore();
@@ -185,8 +185,8 @@ Deno.test("/admin: an invite link carries its token back to the server", async (
     const accepted = t.requests.find((r) => r.path === "/admin-invites/accept");
     assertEquals(accepted?.body, {
       token: "tok-en_1",
-      telegramUserId: 7,
-      firstName: "A",
+      telegram_user_id: 7,
+      first_name: "A",
     });
     assertStringIncludes(t.lastText(), "now an admin of “Club”");
   } finally {

@@ -47,14 +47,14 @@ export async function handleTemplates(ctx: Context): Promise<void> {
   // Group by place so a chat linked to multiple places stays readable.
   let currentPlace = "";
   for (const t of rows) {
-    if (t.placeName !== currentPlace) {
+    if (t.place_name !== currentPlace) {
       if (lines.length > 0) lines.push("");
-      lines.push(`📍 <b>${escapeHtml(t.placeName)}</b>`);
-      currentPlace = t.placeName;
+      lines.push(`📍 <b>${escapeHtml(t.place_name)}</b>`);
+      currentPlace = t.place_name;
     }
 
-    const hhmm = t.localTime.slice(0, 5);
-    const head = `• ${formatDays(t.daysOfWeek, locale)} ` +
+    const hhmm = t.local_time.slice(0, 5);
+    const head = `• ${formatDays(t.days_of_week, locale)} ` +
       `${hhmm} — <b>${escapeHtml(t.title)}</b>`;
     const caps: string[] = [];
     if (t.capacity != null) {
@@ -62,27 +62,29 @@ export async function handleTemplates(ctx: Context): Promise<void> {
         locale === "ru" ? `мест ${t.capacity}` : `cap ${t.capacity}`,
       );
     }
-    if (t.reserveCapacity != null) {
+    if (t.reserve_capacity != null) {
       caps.push(
         locale === "ru"
-          ? `резерв ${t.reserveCapacity}`
-          : `waitlist ${t.reserveCapacity}`,
+          ? `резерв ${t.reserve_capacity}`
+          : `waitlist ${t.reserve_capacity}`,
       );
     }
     if (caps.length > 0) lines.push(`${head} <i>(${caps.join(", ")})</i>`);
     else lines.push(head);
 
     const occs = nextOccurrencesUtc({
-      daysOfWeek: t.daysOfWeek,
-      localTime: localTimeToDate(t.localTime),
-      timezone: t.placeTimezone,
+      daysOfWeek: t.days_of_week,
+      localTime: localTimeToDate(t.local_time),
+      timezone: t.place_timezone,
       fromUtc: now,
       daysAhead: 21,
     }).slice(0, 3);
     if (occs.length > 0) {
       lines.push(
         `   ↳ ${
-          occs.map((o) => formatNext(o, t.placeTimezone, fmtLocale)).join(" · ")
+          occs.map((o) => formatNext(o, t.place_timezone, fmtLocale)).join(
+            " · ",
+          )
         }`,
       );
     }

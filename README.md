@@ -84,7 +84,7 @@ Bot: `cd bot && deno task dev` · `deno task test` · `deno task check`
 
 Source of truth: [`prisma/schema.prisma`](./prisma/schema.prisma).
 
-- `@@unique([userId, eventId])` on `Registration`
+- `@@unique([user_id, event_id])` on `Registration`
 - Postgres advisory lock per event ([`lib/locks.ts`](./lib/locks.ts))
 - Registration FSM: [`lib/registration.ts`](./lib/registration.ts)
 

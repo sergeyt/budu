@@ -68,7 +68,7 @@ export function createTgApi(initData: string) {
 export type TgEventState = {
   event: EventDto;
   participants: ParticipantDto[];
-  userId: string | null;
+  user_id: string | null;
   myStatus: ParticipantDto["status"] | null;
   canEdit: boolean;
 };
@@ -77,7 +77,7 @@ export type TgCalendarState = Awaited<ReturnType<typeof loadTgCalendar>>;
 
 export type UpdateTgEventBody = Pick<
   z.infer<typeof UpdateEvent>,
-  "title" | "description" | "startAt" | "capacity"
+  "title" | "description" | "start_at" | "capacity"
 >;
 
 export type CreateEventBody = z.infer<typeof CreateEvent>;
@@ -110,7 +110,7 @@ export type TelegramLinkResponse = {
 
 export type TemplateChannel = {
   id: string;
-  templateId: string;
+  template_id: string;
   type: string;
   target: string;
   label: string | null;

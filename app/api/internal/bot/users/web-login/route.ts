@@ -6,10 +6,10 @@ import { parseEventId } from "@/lib/signInReturn";
 import { z } from "zod";
 
 const Body = z.object({
-  telegramUserId: z.number().int().positive(),
+  telegram_user_id: z.number().int().positive(),
   username: z.string().optional(),
-  firstName: z.string().optional(),
-  eventId: z.string().optional(),
+  first_name: z.string().optional(),
+  event_id: z.string().optional(),
 });
 
 function appOrigin(): string {
@@ -30,7 +30,7 @@ export const POST = botRoute(async (req) => {
   const token = createWebLoginToken(user.id);
   const url = new URL("/api/auth/telegram-login", appOrigin());
   url.searchParams.set("token", token);
-  const eventId = parseEventId(parsed.data.eventId);
+  const eventId = parseEventId(parsed.data.event_id);
   if (eventId) {
     url.searchParams.set("event", eventId);
   }

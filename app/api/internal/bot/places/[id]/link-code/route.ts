@@ -7,7 +7,7 @@ import { createLinkCode } from "@/lib/telegramLinkCode";
 
 type Params = { id?: string };
 
-const Body = z.object({ telegramUserId: z.number().int().positive() });
+const Body = z.object({ telegram_user_id: z.number().int().positive() });
 
 /** Super-admins only, like the web console. */
 export const POST = botRoute<Params>(async (req, ctx) => {
@@ -19,7 +19,7 @@ export const POST = botRoute<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("link code", parsed.error.flatten());
   }
-  if (!(await isTelegramSuperAdmin(parsed.data.telegramUserId))) {
+  if (!(await isTelegramSuperAdmin(parsed.data.telegram_user_id))) {
     throw errors.forbidden();
   }
   if (!(await findPlaceById(placeId))) {

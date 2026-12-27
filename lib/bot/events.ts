@@ -12,26 +12,26 @@ function toEventDto(row: {
   id: string;
   title: string;
   description: string | null;
-  startAt: Date;
-  durationMinutes: number | null;
+  start_at: Date;
+  duration_minutes: number | null;
   capacity: number | null;
-  reserveCapacity: number | null;
+  reserve_capacity: number | null;
   status: EventDto["status"];
-  placeId: string;
+  place_id: string;
   place: { name: string; timezone: string };
 }): EventDto {
   return {
     id: row.id,
     title: row.title,
     description: row.description,
-    startAt: row.startAt.toISOString(),
-    durationMinutes: row.durationMinutes,
+    start_at: row.start_at.toISOString(),
+    duration_minutes: row.duration_minutes,
     capacity: row.capacity,
-    reserveCapacity: row.reserveCapacity,
+    reserve_capacity: row.reserve_capacity,
     status: row.status,
-    placeId: row.placeId,
-    placeName: row.place.name,
-    placeTimezone: row.place.timezone,
+    place_id: row.place_id,
+    place_name: row.place.name,
+    place_timezone: row.place.timezone,
   };
 }
 
@@ -51,8 +51,12 @@ export async function findNextEventForPlace(
   placeId: string,
 ): Promise<EventDto | null> {
   const event = await prisma.event.findFirst({
-    where: { placeId, status: "SCHEDULED", startAt: { gt: new Date() } },
-    orderBy: { startAt: "asc" },
+    where: {
+      place_id: placeId,
+      status: "SCHEDULED",
+      start_at: { gt: new Date() },
+    },
+    orderBy: { start_at: "asc" },
     include: eventInclude,
   });
   return event ? toEventDto(event) : null;
@@ -63,8 +67,12 @@ export async function listUpcomingEvents(
   limit: number,
 ): Promise<EventDto[]> {
   const events = await prisma.event.findMany({
-    where: { placeId, status: "SCHEDULED", startAt: { gt: new Date() } },
-    orderBy: { startAt: "asc" },
+    where: {
+      place_id: placeId,
+      status: "SCHEDULED",
+      start_at: { gt: new Date() },
+    },
+    orderBy: { start_at: "asc" },
     take: limit,
     include: eventInclude,
   });
@@ -75,15 +83,15 @@ type DueRow = {
   id: string;
   title: string;
   description: string | null;
-  startAt: Date;
-  durationMinutes: number | null;
+  start_at: Date;
+  duration_minutes: number | null;
   capacity: number | null;
-  reserveCapacity: number | null;
+  reserve_capacity: number | null;
   status: EventDto["status"];
-  placeId: string;
-  placeName: string;
-  placeTimezone: string;
-  announceOffsetMinutes: number;
+  place_id: string;
+  place_name: string;
+  place_timezone: string;
+  announce_offset_minutes: number;
   announcements: AnnouncementRefDto[] | null;
 };
 
@@ -93,34 +101,36 @@ export async function listEventsDueForAnnouncement(
   const nowIso = now.toISOString();
   const rows = await prisma.$queryRaw<DueRow[]>(Prisma.sql`
     SELECT
-      e.id, e.title, e.description, e."startAt", e."durationMinutes",
-      e.capacity, e."reserveCapacity", e.status, e."placeId",
-      p.name AS "placeName", p.timezone AS "placeTimezone",
-      COALESCE(t."announceOffsetMinutes", 1440) AS "announceOffsetMinutes",
+      e.id, e.title, e.description, e.start_at,
+      e.duration_minutes,
+      e.capacity, e.reserve_capacity, e.status,
+      e.place_id,
+      p.name AS place_name, p.timezone AS place_timezone,
+      COALESCE(t.announce_offset_minutes, 1440) AS announce_offset_minutes,
       e.announcements
-    FROM "Event" e
-    JOIN "Place" p ON p.id = e."placeId"
-    LEFT JOIN "EventTemplate" t ON t.id = e."templateId"
+    FROM events e
+    JOIN places p ON p.id = e.place_id
+    LEFT JOIN event_templates t ON t.id = e.template_id
     WHERE e.status = 'SCHEDULED'
-      AND e."startAt" > ${nowIso}::timestamp
-      AND e."startAt" - (COALESCE(t."announceOffsetMinutes", 1440) * INTERVAL '1 minute')
+      AND e.start_at > ${nowIso}::timestamp
+      AND e.start_at - (COALESCE(t.announce_offset_minutes, 1440) * INTERVAL '1 minute')
           <= ${nowIso}::timestamp
-    ORDER BY e."startAt" ASC
+    ORDER BY e.start_at ASC
   `);
 
   return rows.map((row) => ({
     id: row.id,
     title: row.title,
     description: row.description,
-    startAt: row.startAt.toISOString(),
-    durationMinutes: row.durationMinutes,
+    start_at: row.start_at.toISOString(),
+    duration_minutes: row.duration_minutes,
     capacity: row.capacity,
-    reserveCapacity: row.reserveCapacity,
+    reserve_capacity: row.reserve_capacity,
     status: row.status,
-    placeId: row.placeId,
-    placeName: row.placeName,
-    placeTimezone: row.placeTimezone,
-    announceOffsetMinutes: row.announceOffsetMinutes,
+    place_id: row.place_id,
+    place_name: row.place_name,
+    place_timezone: row.place_timezone,
+    announce_offset_minutes: row.announce_offset_minutes,
     announcements: row.announcements,
   }));
 }
@@ -129,14 +139,14 @@ export async function listParticipants(
   eventId: string,
 ): Promise<ParticipantDto[]> {
   const rows = await prisma.registration.findMany({
-    where: { eventId },
+    where: { event_id: eventId },
     include: { user: { select: displayNameSelect } },
-    orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+    orderBy: [{ status: "asc" }, { created_at: "asc" }],
   });
   return rows.map((r) => ({
-    userId: r.userId,
+    user_id: r.user_id,
     status: r.status,
-    createdAt: r.createdAt.toISOString(),
-    displayName: displayNameForUser(r.user),
+    created_at: r.created_at.toISOString(),
+    display_name: displayNameForUser(r.user),
   }));
 }

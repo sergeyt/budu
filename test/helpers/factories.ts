@@ -10,7 +10,7 @@ export async function makeUser(
     email?: string;
     name?: string;
     username?: string;
-    passwordHash?: string;
+    password_hash?: string;
     role?: UserRole;
   } = {},
 ) {
@@ -20,7 +20,7 @@ export async function makeUser(
       email: overrides.email ?? `user-${userCounter}-${Date.now()}@test.local`,
       name: overrides.name ?? `User ${userCounter}`,
       username: overrides.username,
-      passwordHash: overrides.passwordHash,
+      password_hash: overrides.password_hash,
       role: overrides.role,
     },
   });
@@ -41,29 +41,29 @@ export async function makePlace(overrides: { name?: string } = {}) {
 
 export async function makeEvent(
   overrides: {
-    placeId?: string;
+    place_id?: string;
     title?: string;
-    startAt?: Date;
+    start_at?: Date;
     capacity?: number | null;
-    reserveCapacity?: number | null;
+    reserve_capacity?: number | null;
   } = {},
 ) {
   eventCounter += 1;
-  const placeId = overrides.placeId ?? (await makePlace()).id;
+  const placeId = overrides.place_id ?? (await makePlace()).id;
   return prisma.event.create({
     data: {
       title: overrides.title ?? `Event ${eventCounter}`,
       // Default: starts in 1 hour so canRegisterNow() returns true.
-      startAt: overrides.startAt ?? new Date(Date.now() + 60 * 60 * 1000),
-      placeId,
+      start_at: overrides.start_at ?? new Date(Date.now() + 60 * 60 * 1000),
+      place_id: placeId,
       capacity: overrides.capacity ?? null,
-      reserveCapacity: overrides.reserveCapacity ?? null,
+      reserve_capacity: overrides.reserve_capacity ?? null,
     },
   });
 }
 
 export async function makePlaceAdmin(userId: string, placeId: string) {
   return prisma.placeAdmin.create({
-    data: { userId, placeId },
+    data: { user_id: userId, place_id: placeId },
   });
 }

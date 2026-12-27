@@ -25,5 +25,5 @@ export async function getAdminPlace(
     listUpcomingEvents(placeId, 10),
     listTemplatesForPlace(placeId),
   ]);
-  return { place, isSuperAdmin, events, templates };
+  return { place, is_super_admin: isSuperAdmin, events, templates };
 }

@@ -47,8 +47,8 @@ async function reuseLatestEvent(placeId: string) {
       throw errors.placeNotFound();
     }
     const event = await tx.event.findFirst({
-      where: { placeId },
-      orderBy: { startAt: "desc" },
+      where: { place_id: placeId },
+      orderBy: { start_at: "desc" },
     });
     if (!event) {
       throw errors.noEventInPlace();
@@ -65,7 +65,7 @@ async function reuseLatestEvent(placeId: string) {
 
     return tx.event.update({
       where: { id: event.id },
-      data: { startAt },
+      data: { start_at: startAt },
     });
   });
 }

@@ -78,7 +78,7 @@ describe("POST /api/auth/password-login", () => {
   it("redirects with invalid_credentials for the wrong password", async () => {
     await makeUser({
       username: "testuser",
-      passwordHash: await hashPassword("testuser"),
+      password_hash: await hashPassword("testuser"),
     });
     const res = await postJson({ username: "testuser", password: "wrong" });
     expect(res.status).toBe(303);
@@ -101,7 +101,7 @@ describe("POST /api/auth/password-login", () => {
   it("creates a database session and sets the Auth.js cookie", async () => {
     const user = await makeUser({
       username: "testuser",
-      passwordHash: await hashPassword("testuser"),
+      password_hash: await hashPassword("testuser"),
     });
     const res = await postJson({ username: "testuser", password: "testuser" });
     expect(res.status).toBe(303);
@@ -125,7 +125,7 @@ describe("POST /api/auth/password-login", () => {
   it("accepts application/x-www-form-urlencoded from the SignIn form", async () => {
     const user = await makeUser({
       username: "testadmin",
-      passwordHash: await hashPassword("testadmin"),
+      password_hash: await hashPassword("testadmin"),
     });
     const res = await postForm("testadmin", "testadmin");
     expect(res.status).toBe(303);

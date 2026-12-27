@@ -100,7 +100,7 @@ async function newTemplateConversation(
   await conversation.external(() =>
     api.users.findOrCreateTelegram(from.id, {
       username: from.username,
-      firstName: from.first_name,
+      first_name: from.first_name,
     })
   );
 
@@ -169,11 +169,11 @@ async function newTemplateConversation(
   const created = await conversation.external(() =>
     api.admin.createTemplate(place.id, from.id, {
       title,
-      daysOfWeek,
-      localTime,
+      days_of_week: daysOfWeek,
+      local_time: localTime,
       capacity,
-      durationMinutes: 60,
-      announceOffsetMinutes: 1440,
+      duration_minutes: 60,
+      announce_offset_minutes: 1440,
     })
   );
 

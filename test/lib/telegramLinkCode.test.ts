@@ -20,7 +20,7 @@ describe("telegramLinkCode", () => {
   it("round-trips placeId", () => {
     const code = createLinkCode("place_abc123");
     const result = verifyLinkCode(code);
-    expect(result).toEqual({ ok: true, placeId: "place_abc123" });
+    expect(result).toEqual({ ok: true, place_id: "place_abc123" });
   });
 
   it("returns malformed error when there is no payload separator", () => {
@@ -81,7 +81,7 @@ describe("telegramLinkCode", () => {
     vi.setSystemTime(new Date("2025-06-01T12:00:59.000Z"));
     expect(verifyLinkCode(code)).toEqual({
       ok: true,
-      placeId: "place_abc123",
+      place_id: "place_abc123",
     });
   });
 
@@ -89,7 +89,7 @@ describe("telegramLinkCode", () => {
     const code = createUserLinkCode("user_abc123");
     expect(verifyUserLinkCode(code)).toEqual({
       ok: true,
-      userId: "user_abc123",
+      user_id: "user_abc123",
     });
   });
 
@@ -119,7 +119,7 @@ describe("telegramLinkCode", () => {
     const token = createWebLoginToken("user_abc123");
     expect(verifyWebLoginToken(token)).toEqual({
       ok: true,
-      userId: "user_abc123",
+      user_id: "user_abc123",
     });
   });
 

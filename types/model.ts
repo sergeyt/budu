@@ -20,33 +20,33 @@ export type Place = {
   name: string;
   description?: Opt<string>;
   location?: Opt<string>;
-  infoUrl?: Opt<string>;
+  info_url?: Opt<string>;
   timezone: string;
-  createdAt: DateLike;
-  updatedAt: DateLike;
+  created_at: DateLike;
+  updated_at: DateLike;
 };
 
 export type EventTemplate = {
   id: string;
-  placeId: string;
+  place_id: string;
   title: string;
   description: Opt<string>;
-  infoUrl: Opt<string>;
+  info_url: Opt<string>;
   /** ISO 1 = Mon … 7 = Sun, sorted; all seven = every day. */
-  daysOfWeek: number[];
+  days_of_week: number[];
   /**
    * Postgres TIME(0) surfaced by Prisma as a Date pinned to 1970-01-01
    * with the time-of-day populated. Use `dateToLocalTime` from
    * `lib/templates` to render.
    */
-  localTime: DateLike;
-  durationMinutes: Opt<number>;
+  local_time: DateLike;
+  duration_minutes: Opt<number>;
   capacity: Opt<number>;
-  reserveCapacity: Opt<number>;
-  announceOffsetMinutes: number;
+  reserve_capacity: Opt<number>;
+  announce_offset_minutes: number;
   enabled: boolean;
-  createdAt: DateLike;
-  updatedAt: DateLike;
+  created_at: DateLike;
+  updated_at: DateLike;
 };
 
 export enum RegistrationStatus {
@@ -61,9 +61,9 @@ export enum EventStatus {
 
 export type Registration = {
   id: string;
-  userId: string;
+  user_id: string;
   status: RegistrationStatus;
-  createdAt: DateLike;
+  created_at: DateLike;
   user?: { name?: string | null; email?: string | null; image?: string | null };
 };
 
@@ -71,13 +71,13 @@ export type WorldEvent = {
   id: string;
   title: string;
   description: Opt<string>;
-  startAt: DateLike;
-  durationMinutes: Opt<number>;
+  start_at: DateLike;
+  duration_minutes: Opt<number>;
   capacity: Opt<number>;
-  reserveCapacity: Opt<number>;
+  reserve_capacity: Opt<number>;
   status?: EventStatus;
-  cancelReason?: Opt<string>;
-  cancelledAt?: Opt<DateLike>;
+  cancel_reason?: Opt<string>;
+  cancelled_at?: Opt<DateLike>;
   regs?: Registration[];
 };
 

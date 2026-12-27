@@ -6,12 +6,12 @@ import { tr } from "@/i18n.ts";
 /** Event to return to, from a `login_<eventId>` start payload. */
 export function parseLoginPayload(
   payload: string | null,
-): { eventId?: string } | null {
+): { event_id?: string } | null {
   if (payload === "login") {
     return {};
   }
   return payload?.startsWith("login_")
-    ? { eventId: payload.slice("login_".length) || undefined }
+    ? { event_id: payload.slice("login_".length) || undefined }
     : null;
 }
 
@@ -33,8 +33,8 @@ export async function handleLogin(
   try {
     const { url } = await api.users.mintWebLogin(from.id, {
       username: from.username,
-      firstName: from.first_name,
-      eventId,
+      first_name: from.first_name,
+      event_id: eventId,
     });
     const keyboard = new InlineKeyboard().url(tr(ctx, "login.button"), url);
     await ctx.reply(tr(ctx, "login.body"), {

@@ -31,7 +31,7 @@ export async function notifyEventChange(opts: {
     include: { place: true },
   });
   if (!event) {
-    log.warn("notifyEventChange: event not found", { eventId: opts.eventId });
+    log.warn("notifyEventChange: event not found", { event_id: opts.eventId });
     return;
   }
 
@@ -40,7 +40,7 @@ export async function notifyEventChange(opts: {
   );
   if (!channels.length) {
     log.info("notifyEventChange: no connected channels", {
-      eventId: event.id,
+      event_id: event.id,
     });
     return;
   }
@@ -50,18 +50,18 @@ export async function notifyEventChange(opts: {
   // Current counts
   const [confirmedCount, reservedCount] = await Promise.all([
     prisma.registration.count({
-      where: { eventId: event.id, status: "CONFIRMED" },
+      where: { event_id: event.id, status: "CONFIRMED" },
     }),
     prisma.registration.count({
-      where: { eventId: event.id, status: "RESERVED" },
+      where: { event_id: event.id, status: "RESERVED" },
     }),
   ]);
 
-  // Pull participants (ordered: CONFIRMED first by createdAt, then RESERVED)
+  // Pull participants (ordered: CONFIRMED first by created_at, then RESERVED)
   const regs = await prisma.registration.findMany({
-    where: { eventId: event.id },
+    where: { event_id: event.id },
     include: { user: { select: { name: true } } },
-    orderBy: [{ status: "asc" }, { createdAt: "asc" }], // "CONFIRMED" < "RESERVED"
+    orderBy: [{ status: "asc" }, { created_at: "asc" }], // "CONFIRMED" < "RESERVED"
   });
 
   // Prepare a compact list up to PARTICIPANT_LIST_LIMIT
@@ -78,7 +78,7 @@ export async function notifyEventChange(opts: {
   });
 
   // Header lines
-  const when = formatEventWhen(event.startAt, event.place.timezone);
+  const when = formatEventWhen(event.start_at, event.place.timezone);
   const place = event.place.name;
   const actor = opts.actor ?? "Someone";
 

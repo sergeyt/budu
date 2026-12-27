@@ -20,9 +20,9 @@ export const POST = botRoute<Params>(async (req, ctx) => {
     process.env.WEB_APP_BASE_URL ??
     new URL(req.url).origin;
   try {
-    const body = (await req.json()) as { baseUrl?: string };
-    if (body.baseUrl) {
-      baseUrl = body.baseUrl;
+    const body = (await req.json()) as { base_url?: string };
+    if (body.base_url) {
+      baseUrl = body.base_url;
     }
   } catch {
     // empty body ok

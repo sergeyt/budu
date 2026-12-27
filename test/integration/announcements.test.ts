@@ -6,7 +6,7 @@ vi.mock("@/lib/api-auth", async () => {
   return {
     requireUser: async () => ({
       session: null,
-      userId: userALS.getStore()?.userId,
+      userId: userALS.getStore()?.user_id,
     }),
     isSuperAdmin: async () => true,
     isPlaceAdmin: async () => false,
@@ -46,10 +46,10 @@ type Call = { method: string; body: Record<string, unknown> };
 let calls: Call[];
 let telegramOk: boolean;
 
-async function announcedEvent(ref: object = { replyMarkup: keyboard }) {
+async function announcedEvent(ref: object = { reply_markup: keyboard }) {
   const event = await makeEvent({ title: "Friday", capacity: 5 });
   await prisma.place.update({
-    where: { id: event.placeId },
+    where: { id: event.place_id },
     data: {
       timezone: "Asia/Tbilisi",
       channels: { create: { type: "TELEGRAM", target: CHAT } },
@@ -57,10 +57,10 @@ async function announcedEvent(ref: object = { replyMarkup: keyboard }) {
   });
   const res = await announcementPUT(
     req("PUT", {
-      chatId: CHAT,
-      messageId: 7,
-      lastRenderedAt: new Date().toISOString(),
-      lastSignature: "old",
+      chat_id: CHAT,
+      message_id: 7,
+      last_rendered_at: new Date().toISOString(),
+      last_signature: "old",
       ...ref,
     }),
     ctx(event.id),
@@ -149,7 +149,7 @@ describe("web changes update the Telegram announcement", () => {
     const event = await announcedEvent();
     await prisma.event.update({
       where: { id: event.id },
-      data: { startAt: new Date("2027-01-08T15:00:00Z") },
+      data: { start_at: new Date("2027-01-08T15:00:00Z") },
     });
     await cancelPOST(req("POST", { reason: "No heating" }), ctx(event.id));
     await flushAfter();

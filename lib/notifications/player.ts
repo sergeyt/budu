@@ -14,7 +14,7 @@ type Message = {
   place: string;
   /** Formats a time for this player, in the venue's zone. */
   when: (at: Date) => string;
-  startAt: Date;
+  start_at: Date;
   t: Awaited<ReturnType<typeof getTranslations>>;
 };
 
@@ -36,14 +36,14 @@ export async function messagePlayer(opts: {
     const [user, event] = await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
-        select: { telegramUserId: true, locale: true },
+        select: { telegram_user_id: true, locale: true },
       }),
       prisma.event.findUnique({
         where: { id: eventId },
         include: { place: true },
       }),
     ]);
-    if (!user?.telegramUserId || !event) {
+    if (!user?.telegram_user_id || !event) {
       return;
     }
 
@@ -51,12 +51,12 @@ export async function messagePlayer(opts: {
     const t = await getTranslations(opts.req, "notifications", locale);
     const base = process.env.AUTH_URL?.replace(/\/+$/, "");
     await sendTelegramMessage({
-      chatId: user.telegramUserId.toString(),
+      chatId: user.telegram_user_id.toString(),
       text: opts.text({
         event: event.title,
         place: event.place.name,
         when: (at) => formatEventWhen(at, event.place.timezone, locale),
-        startAt: event.startAt,
+        start_at: event.start_at,
         t,
       }),
       // Telegram rejects the whole message if a Mini App URL is not HTTPS.
@@ -74,9 +74,15 @@ export async function messagePlayer(opts: {
   } catch (err) {
     // 403: they never started the bot, or blocked it. Nothing we can fix.
     if (err instanceof TelegramApiError && err.error_code === 403) {
-      log.info("player message not deliverable", { eventId, userId });
+      log.info("player message not deliverable", {
+        event_id: eventId,
+        user_id: userId,
+      });
       return;
     }
-    log.error("player message failed", err, { eventId, userId });
+    log.error("player message failed", err, {
+      event_id: eventId,
+      user_id: userId,
+    });
   }
 }

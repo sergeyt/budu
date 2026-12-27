@@ -11,21 +11,21 @@ export async function loadTgEvent(eventId: string, telegramUserId?: number) {
     telegramUserId === undefined
       ? null
       : prisma.user.findUnique({
-          where: { telegramUserId: BigInt(telegramUserId) },
+          where: { telegram_user_id: BigInt(telegramUserId) },
           select: { id: true },
         }),
   ]);
   if (!event) {
     throw errors.eventNotFound();
   }
-  const mine = participants.find((p) => p.userId === me?.id);
+  const mine = participants.find((p) => p.user_id === me?.id);
   return {
     event,
     participants,
-    userId: me?.id ?? null,
+    user_id: me?.id ?? null,
     myStatus: mine?.status ?? null,
     canEdit:
       telegramUserId !== undefined &&
-      (await isTelegramUserPlaceAdmin(telegramUserId, event.placeId)),
+      (await isTelegramUserPlaceAdmin(telegramUserId, event.place_id)),
   };
 }

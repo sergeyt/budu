@@ -5,37 +5,37 @@ import { verifyUserLinkCode } from "@/lib/telegramLinkCode";
 import { errors } from "@/lib/error";
 
 export async function findOrCreateTelegramUser(input: {
-  telegramUserId: number;
+  telegram_user_id: number;
   username?: string;
-  firstName?: string;
+  first_name?: string;
 }): Promise<BotUserDto> {
-  const tid = BigInt(input.telegramUserId);
+  const tid = BigInt(input.telegram_user_id);
   const username = input.username ?? null;
-  const firstName = input.firstName ?? null;
-  const idHint = `tg_${input.telegramUserId}_${crypto
+  const firstName = input.first_name ?? null;
+  const idHint = `tg_${input.telegram_user_id}_${crypto
     .randomUUID()
     .replace(/-/g, "")
     .slice(0, 12)}`;
 
   const user = await prisma.user.upsert({
-    where: { telegramUserId: tid },
+    where: { telegram_user_id: tid },
     create: {
       id: idHint,
       name: firstName,
-      telegramUserId: tid,
-      telegramUsername: username,
-      telegramFirstName: firstName,
+      telegram_user_id: tid,
+      telegram_username: username,
+      telegram_first_name: firstName,
     },
     update: {
-      telegramUsername: username,
-      telegramFirstName: firstName,
+      telegram_username: username,
+      telegram_first_name: firstName,
     },
     select: {
       id: true,
       name: true,
-      telegramUserId: true,
-      telegramUsername: true,
-      telegramFirstName: true,
+      telegram_user_id: true,
+      telegram_username: true,
+      telegram_first_name: true,
     },
   });
 
@@ -46,9 +46,9 @@ type UserRow = {
   id: string;
   name: string | null;
   email: string | null;
-  telegramUserId: bigint | null;
-  telegramUsername: string | null;
-  telegramFirstName: string | null;
+  telegram_user_id: bigint | null;
+  telegram_username: string | null;
+  telegram_first_name: string | null;
   _count: { accounts: number };
 };
 
@@ -59,16 +59,16 @@ function isRealOAuthUser(user: UserRow): boolean {
 function toDto(user: {
   id: string;
   name: string | null;
-  telegramUserId: bigint | null;
-  telegramUsername: string | null;
-  telegramFirstName: string | null;
+  telegram_user_id: bigint | null;
+  telegram_username: string | null;
+  telegram_first_name: string | null;
 }): BotUserDto {
   return {
     id: user.id,
     name: user.name,
-    telegramUserId: user.telegramUserId?.toString() ?? null,
-    telegramUsername: user.telegramUsername,
-    telegramFirstName: user.telegramFirstName,
+    telegram_user_id: user.telegram_user_id?.toString() ?? null,
+    telegram_username: user.telegram_username,
+    telegram_first_name: user.telegram_first_name,
   };
 }
 
@@ -76,9 +76,9 @@ const userSelect = {
   id: true,
   name: true,
   email: true,
-  telegramUserId: true,
-  telegramUsername: true,
-  telegramFirstName: true,
+  telegram_user_id: true,
+  telegram_username: true,
+  telegram_first_name: true,
   _count: { select: { accounts: true } },
 } as const;
 
@@ -86,40 +86,40 @@ const userSelect = {
  * Attach a Telegram identity to a Budu user identified by a short-lived
  * HMAC link code (minted via `POST /api/me/telegram-link`).
  *
- * Merges bot-only orphan rows that already hold this telegramUserId;
+ * Merges bot-only orphan rows that already hold this telegram_user_id;
  * refuses to steal the id from another OAuth-backed user.
  */
 export async function linkTelegramAccount(input: {
   code: string;
-  telegramUserId: number;
+  telegram_user_id: number;
   username?: string;
-  firstName?: string;
+  first_name?: string;
 }): Promise<BotUserDto> {
   const verified = verifyUserLinkCode(input.code);
   if (!verified.ok) {
     throw errors.invalidUserLinkCode(verified.error);
   }
 
-  const tid = BigInt(input.telegramUserId);
+  const tid = BigInt(input.telegram_user_id);
   const username = input.username ?? null;
-  const firstName = input.firstName ?? null;
+  const firstName = input.first_name ?? null;
 
   return prisma.$transaction(async (tx) => {
     const target = await tx.user.findUnique({
-      where: { id: verified.userId },
+      where: { id: verified.user_id },
       select: userSelect,
     });
     if (!target) {
       throw errors.userNotFound();
     }
 
-    if (target.telegramUserId != null) {
-      if (target.telegramUserId === tid) {
+    if (target.telegram_user_id != null) {
+      if (target.telegram_user_id === tid) {
         const updated = await tx.user.update({
           where: { id: target.id },
           data: {
-            telegramUsername: username,
-            telegramFirstName: firstName,
+            telegram_username: username,
+            telegram_first_name: firstName,
           },
           select: userSelect,
         });
@@ -129,7 +129,7 @@ export async function linkTelegramAccount(input: {
     }
 
     const owner = await tx.user.findUnique({
-      where: { telegramUserId: tid },
+      where: { telegram_user_id: tid },
       select: userSelect,
     });
 
@@ -143,9 +143,9 @@ export async function linkTelegramAccount(input: {
     const updated = await tx.user.update({
       where: { id: target.id },
       data: {
-        telegramUserId: tid,
-        telegramUsername: username,
-        telegramFirstName: firstName,
+        telegram_user_id: tid,
+        telegram_username: username,
+        telegram_first_name: firstName,
       },
       select: userSelect,
     });
@@ -158,24 +158,24 @@ async function mergeOrphanTelegramUser(
   orphanId: string,
   targetId: string,
 ): Promise<void> {
-  // Free the unique telegramUserId before assigning it to the target.
+  // Free the unique telegram_user_id before assigning it to the target.
   await tx.user.update({
     where: { id: orphanId },
     data: {
-      telegramUserId: null,
-      telegramUsername: null,
-      telegramFirstName: null,
+      telegram_user_id: null,
+      telegram_username: null,
+      telegram_first_name: null,
     },
   });
 
   const orphanRegs = await tx.registration.findMany({
-    where: { userId: orphanId },
-    select: { id: true, eventId: true },
+    where: { user_id: orphanId },
+    select: { id: true, event_id: true },
   });
   for (const reg of orphanRegs) {
     const clash = await tx.registration.findUnique({
       where: {
-        userId_eventId: { userId: targetId, eventId: reg.eventId },
+        user_id_event_id: { user_id: targetId, event_id: reg.event_id },
       },
       select: { id: true },
     });
@@ -184,19 +184,19 @@ async function mergeOrphanTelegramUser(
     } else {
       await tx.registration.update({
         where: { id: reg.id },
-        data: { userId: targetId },
+        data: { user_id: targetId },
       });
     }
   }
 
   const orphanAdmins = await tx.placeAdmin.findMany({
-    where: { userId: orphanId },
-    select: { id: true, placeId: true },
+    where: { user_id: orphanId },
+    select: { id: true, place_id: true },
   });
   for (const admin of orphanAdmins) {
     const clash = await tx.placeAdmin.findUnique({
       where: {
-        userId_placeId: { userId: targetId, placeId: admin.placeId },
+        user_id_place_id: { user_id: targetId, place_id: admin.place_id },
       },
       select: { id: true },
     });
@@ -205,7 +205,7 @@ async function mergeOrphanTelegramUser(
     } else {
       await tx.placeAdmin.update({
         where: { id: admin.id },
-        data: { userId: targetId },
+        data: { user_id: targetId },
       });
     }
   }

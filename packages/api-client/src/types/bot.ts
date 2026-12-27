@@ -3,9 +3,9 @@
 export type BotUser = {
   id: string;
   name: string | null;
-  telegramUserId: string | null;
-  telegramUsername: string | null;
-  telegramFirstName: string | null;
+  telegram_user_id: string | null;
+  telegram_username: string | null;
+  telegram_first_name: string | null;
 };
 
 export type BotPlace = {
@@ -13,42 +13,42 @@ export type BotPlace = {
   name: string;
   description: string | null;
   location: string | null;
-  infoUrl: string | null;
+  info_url: string | null;
 };
 
 export type EventRow = {
   id: string;
   title: string;
   description: string | null;
-  startAt: Date;
-  durationMinutes: number | null;
+  start_at: Date;
+  duration_minutes: number | null;
   capacity: number | null;
-  reserveCapacity: number | null;
+  reserve_capacity: number | null;
   status: "SCHEDULED" | "CANCELLED";
-  placeId: string;
-  placeName: string;
-  placeTimezone: string;
+  place_id: string;
+  place_name: string;
+  place_timezone: string;
 };
 
 export type AnnounceableEvent = EventRow & {
-  announceOffsetMinutes: number;
-  announcements: Array<{ chatId: string }> | null;
+  announce_offset_minutes: number;
+  announcements: Array<{ chat_id: string }> | null;
 };
 
 export type ParticipantRow = {
-  userId: string;
+  user_id: string;
   status: "CONFIRMED" | "RESERVED";
-  createdAt: Date;
-  displayName: string;
+  created_at: Date;
+  display_name: string;
 };
 
 export type AnnouncementRef = {
-  chatId: string;
-  messageId: number;
-  lastRenderedAt: string;
-  lastSignature: string;
+  chat_id: string;
+  message_id: number;
+  last_rendered_at: string;
+  last_signature: string;
   /** Buttons as posted, so the web app can edit the text and keep them. */
-  replyMarkup?: Record<string, unknown>;
+  reply_markup?: Record<string, unknown>;
 };
 
 export type TelegramChannel = {
@@ -58,31 +58,31 @@ export type TelegramChannel = {
 
 export type TemplateRow = {
   id: string;
-  placeId: string;
-  placeName: string;
-  placeTimezone: string;
+  place_id: string;
+  place_name: string;
+  place_timezone: string;
   title: string;
   description: string | null;
-  infoUrl: string | null;
-  daysOfWeek: number[];
-  localTime: string;
-  durationMinutes: number | null;
+  info_url: string | null;
+  days_of_week: number[];
+  local_time: string;
+  duration_minutes: number | null;
   capacity: number | null;
-  reserveCapacity: number | null;
-  announceOffsetMinutes: number;
+  reserve_capacity: number | null;
+  announce_offset_minutes: number;
   enabled: boolean;
 };
 
 export type AdminPlace = {
   place: BotPlace;
-  isSuperAdmin: boolean;
+  is_super_admin: boolean;
   events: EventRow[];
   templates: TemplateRow[];
 };
 
 export type RegisterOutcome =
-  | { ok: true; status: "CONFIRMED" | "RESERVED"; alreadyRegistered: false }
-  | { ok: true; status: "CONFIRMED" | "RESERVED"; alreadyRegistered: true }
+  | { ok: true; status: "CONFIRMED" | "RESERVED"; already_registered: false }
+  | { ok: true; status: "CONFIRMED" | "RESERVED"; already_registered: true }
   | {
       ok: false;
       reason: "FULL" | "EVENT_NOT_FOUND" | "EVENT_CANCELLED" | "WINDOW_CLOSED";
@@ -90,46 +90,46 @@ export type RegisterOutcome =
 
 export type CancelOutcome = {
   unregistered: boolean;
-  promotedUserId: string | null;
+  promoted_user_id: string | null;
 };
 
 export type MaterializeResult = {
   scanned: number;
   inserted: number;
-  errors: Array<{ templateId: string; error: string }>;
+  errors: Array<{ template_id: string; error: string }>;
 };
 
 export type CreateTemplateBody = {
   title: string;
-  daysOfWeek: number[];
-  localTime: string;
-  durationMinutes?: number | null;
+  days_of_week: number[];
+  local_time: string;
+  duration_minutes?: number | null;
   capacity?: number | null;
-  reserveCapacity?: number | null;
-  announceOffsetMinutes?: number;
+  reserve_capacity?: number | null;
+  announce_offset_minutes?: number;
 };
 
-type EventDto = Omit<EventRow, "startAt"> & { startAt: string };
+type EventDto = Omit<EventRow, "start_at"> & { start_at: string };
 
 export function parseEvent(d: EventDto): EventRow {
-  return { ...d, startAt: new Date(d.startAt) };
+  return { ...d, start_at: new Date(d.start_at) };
 }
 
 export function parseAnnounceable(
   d: EventDto & {
-    announceOffsetMinutes: number;
-    announcements: Array<{ chatId: string }> | null;
+    announce_offset_minutes: number;
+    announcements: Array<{ chat_id: string }> | null;
   },
 ): AnnounceableEvent {
   return {
     ...parseEvent(d),
-    announceOffsetMinutes: d.announceOffsetMinutes,
+    announce_offset_minutes: d.announce_offset_minutes,
     announcements: d.announcements,
   };
 }
 
 export function parseParticipant(
-  d: Omit<ParticipantRow, "createdAt"> & { createdAt: string },
+  d: Omit<ParticipantRow, "created_at"> & { created_at: string },
 ): ParticipantRow {
-  return { ...d, createdAt: new Date(d.createdAt) };
+  return { ...d, created_at: new Date(d.created_at) };
 }

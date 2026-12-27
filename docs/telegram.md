@@ -60,7 +60,7 @@ Registration opens **24 hours before** event start and closes at start time
 
 ## Announcements
 
-- Posted at `startAt − announceOffsetMinutes` (default 24h; per-template)
+- Posted at `start_at − announce_offset_minutes` (default 24h; per-template)
 - One live message per channel — edits in place, stored in `Event.announcements`
 - Channel resolution: **event** overrides **template** overrides **place**
   ([`lib/notifications/effectiveChannels.ts`](../lib/notifications/effectiveChannels.ts))

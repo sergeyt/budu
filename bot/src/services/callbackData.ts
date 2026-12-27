@@ -79,7 +79,7 @@ export async function encodeCallbackData(
 }
 
 export type DecodedCallback =
-  | { ok: true; action: Action; eventId: string }
+  | { ok: true; action: Action; event_id: string }
   | { ok: false; error: string };
 
 export async function decodeCallbackData(
@@ -100,5 +100,5 @@ export async function decodeCallbackData(
   if (!timingSafeEqualStr(sig, expected)) {
     return { ok: false, error: "bad signature" };
   }
-  return { ok: true, action, eventId };
+  return { ok: true, action, event_id: eventId };
 }

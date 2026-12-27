@@ -54,7 +54,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
     }
 
     // Upsert TELEGRAM channel for this place
-    const { placeId } = link;
+    const { place_id: placeId } = link;
     const place = await prisma.place.findUnique({ where: { id: placeId } });
     if (!place) {
       await sendTelegramMessage({
@@ -67,10 +67,10 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
 
     await prisma.placeNotificationChannel.upsert({
       where: {
-        placeId_type_target: { placeId, type: "TELEGRAM", target },
+        place_id_type_target: { place_id: placeId, type: "TELEGRAM", target },
       },
       update: {},
-      create: { placeId, type: "TELEGRAM", target, label: "Owner" },
+      create: { place_id: placeId, type: "TELEGRAM", target, label: "Owner" },
     });
 
     await sendTelegramMessage({
@@ -99,7 +99,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
       return;
     }
 
-    const { placeId } = link;
+    const { place_id: placeId } = link;
     const place = await prisma.place.findUnique({ where: { id: placeId } });
     if (!place) {
       await sendTelegramMessage({
@@ -111,7 +111,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
     const target = String(chatId);
 
     const deleted = await prisma.placeNotificationChannel.deleteMany({
-      where: { placeId, type: "TELEGRAM", target },
+      where: { place_id: placeId, type: "TELEGRAM", target },
     });
 
     await sendTelegramMessage({

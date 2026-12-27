@@ -125,7 +125,7 @@ export default function PlacePicker({ places, currentId }: Props) {
   );
 }
 
-// TODO render infoUrl as website icon
+// TODO render info_url as website icon
 function PlaceInfo({ t, place }: { t: TranslateFn; place: Place }) {
   return (
     <>

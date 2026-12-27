@@ -25,7 +25,7 @@ export function handleCallbackQuery(bot: Bot<BotContext>) {
 
     if (decoded.action === "list") {
       const text = await buildFullListMessage(
-        decoded.eventId,
+        decoded.event_id,
         localeFrom(ctx),
       );
       try {
@@ -47,17 +47,17 @@ export function handleCallbackQuery(bot: Bot<BotContext>) {
     const from = cb.from;
     const user = await api.users.findOrCreateTelegram(from.id, {
       username: from.username,
-      firstName: from.first_name,
+      first_name: from.first_name,
     });
 
     const reply = await runAction(
       ctx,
       decoded.action,
-      decoded.eventId,
+      decoded.event_id,
       user.id,
     );
     await ctx.answerCallbackQuery({ text: reply.toast });
-    scheduleAnnouncementRefresh(bot, decoded.eventId);
+    scheduleAnnouncementRefresh(bot, decoded.event_id);
   };
 }
 
@@ -84,7 +84,7 @@ async function runAction(
             : tr(ctx, "registration.event_not_found"),
         };
       }
-      if (out.alreadyRegistered) {
+      if (out.already_registered) {
         return {
           toast: out.status === "CONFIRMED"
             ? tr(ctx, "registration.already_confirmed")
@@ -101,7 +101,7 @@ async function runAction(
       const out = await api.announcements.cancel(eventId, userId);
       return {
         toast: out.unregistered
-          ? out.promotedUserId
+          ? out.promoted_user_id
             ? tr(ctx, "registration.cancelled_promoted")
             : tr(ctx, "registration.cancelled")
           : tr(ctx, "registration.not_registered"),

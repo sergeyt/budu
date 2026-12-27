@@ -6,14 +6,14 @@ function toPlaceDto(p: {
   name: string;
   description: string | null;
   location: string | null;
-  infoUrl: string | null;
+  info_url: string | null;
 }): PlaceDto {
   return {
     id: p.id,
     name: p.name,
     description: p.description,
     location: p.location,
-    infoUrl: p.infoUrl,
+    info_url: p.info_url,
   };
 }
 
@@ -30,14 +30,14 @@ export async function linkTelegramChatToPlace(input: {
   const target = String(input.chatId);
   await prisma.placeNotificationChannel.upsert({
     where: {
-      placeId_type_target: {
-        placeId: input.placeId,
+      place_id_type_target: {
+        place_id: input.placeId,
         type: "TELEGRAM",
         target,
       },
     },
     create: {
-      placeId: input.placeId,
+      place_id: input.placeId,
       type: "TELEGRAM",
       target,
       label: input.label,
@@ -53,7 +53,7 @@ export async function unlinkTelegramChatFromPlace(input: {
   const target = String(input.chatId);
   const deleted = await prisma.placeNotificationChannel.deleteMany({
     where: {
-      placeId: input.placeId,
+      place_id: input.placeId,
       type: "TELEGRAM",
       target,
     },

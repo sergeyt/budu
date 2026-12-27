@@ -36,13 +36,13 @@ export type EventDetailData = {
   id: string;
   title: string;
   description?: string | null;
-  startAt: string;
-  durationMinutes?: number | null;
+  start_at: string;
+  duration_minutes?: number | null;
   capacity?: number | null;
-  reserveCapacity?: number | null;
+  reserve_capacity?: number | null;
   status?: string;
-  cancelReason?: string | null;
-  placeTimezone: string;
+  cancel_reason?: string | null;
+  place_timezone: string;
   participants: ParticipantRow[];
 };
 
@@ -88,7 +88,7 @@ export default function EventDetailDrawer({
       setParticipants(event.participants);
       setTitle(event.title);
       setDescription(event.description ?? "");
-      setStartAt(toDateTimeInput(event.startAt, event.placeTimezone));
+      setStartAt(toDateTimeInput(event.start_at, event.place_timezone));
       setCapacity(event.capacity?.toString() ?? "");
       setEditing(false);
       setCancelOpen(false);
@@ -97,7 +97,7 @@ export default function EventDetailDrawer({
   }, [event]);
 
   const savedStart = event
-    ? toDateTimeInput(event.startAt, event.placeTimezone)
+    ? toDateTimeInput(event.start_at, event.place_timezone)
     : "";
 
   const confirmDiscard = useUnsavedChanges(
@@ -119,17 +119,17 @@ export default function EventDetailDrawer({
       id: event.id,
       title: event.title,
       description: event.description,
-      startAt: event.startAt,
-      durationMinutes: event.durationMinutes,
+      start_at: event.start_at,
+      duration_minutes: event.duration_minutes,
       capacity: event.capacity,
-      reserveCapacity: event.reserveCapacity,
+      reserve_capacity: event.reserve_capacity,
       status: event.status as EventStatus | undefined,
       regs: participants.map((p) => ({
-        id: p.id ?? `${p.userId}`,
-        userId: p.userId,
+        id: p.id ?? `${p.user_id}`,
+        user_id: p.user_id,
         status: p.status as Registration["status"],
-        createdAt: p.createdAt ?? new Date().toISOString(),
-        user: p.user ?? { name: p.displayName },
+        created_at: p.created_at ?? new Date().toISOString(),
+        user: p.user ?? { name: p.display_name },
       })),
     };
   }, [event, participants]);
@@ -139,10 +139,10 @@ export default function EventDetailDrawer({
       setParticipants(
         regs.map((r) => ({
           id: r.id,
-          userId: r.userId,
+          user_id: r.user_id,
           status: r.status,
-          createdAt: r.createdAt,
-          displayName: r.user?.name ?? undefined,
+          created_at: r.created_at,
+          display_name: r.user?.name ?? undefined,
           user: r.user,
         })),
       );
@@ -150,10 +150,10 @@ export default function EventDetailDrawer({
   });
 
   const when = event
-    ? formatEventDate(event.startAt, {
+    ? formatEventDate(event.start_at, {
         t: tr,
         locale,
-        timezone: event.placeTimezone,
+        timezone: event.place_timezone,
       })
     : "";
 
@@ -177,7 +177,7 @@ export default function EventDetailDrawer({
         ...(newDescription !== (event.description || null) && {
           description: newDescription,
         }),
-        ...(startAt !== savedStart && { startAt }),
+        ...(startAt !== savedStart && { start_at: startAt }),
         ...(newCapacity !== (event.capacity ?? null) && {
           capacity: newCapacity,
         }),
@@ -256,9 +256,9 @@ export default function EventDetailDrawer({
                     <Text fontWeight="medium" color="red.600">
                       {t("cancelled_banner")}
                     </Text>
-                    {event.cancelReason && (
+                    {event.cancel_reason && (
                       <Text fontSize="sm" mt={1}>
-                        {event.cancelReason}
+                        {event.cancel_reason}
                       </Text>
                     )}
                   </Box>
@@ -287,7 +287,7 @@ export default function EventDetailDrawer({
                         onChange={(e) => setStartAt(e.target.value)}
                       />
                       <Field.HelperText>
-                        {t("start_hint", { timezone: event.placeTimezone })}
+                        {t("start_hint", { timezone: event.place_timezone })}
                       </Field.HelperText>
                     </Field.Root>
                     <Input
@@ -326,8 +326,8 @@ export default function EventDetailDrawer({
                     stableLabels
                     signedOut={!userId}
                     signInHref={signInHref}
-                    timezone={event.placeTimezone}
-                    startAt={event.startAt}
+                    timezone={event.place_timezone}
+                    startAt={event.start_at}
                   />
                 )}
 

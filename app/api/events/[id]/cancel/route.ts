@@ -20,7 +20,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
   }
   const allowed =
     (await isSuperAdmin(userId)) ||
-    (await isPlaceAdmin(userId, existing.placeId));
+    (await isPlaceAdmin(userId, existing.place_id));
   if (!allowed) {
     throw errors.forbidden();
   }

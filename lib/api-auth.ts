@@ -26,7 +26,7 @@ export async function isSuperAdmin(userId: string) {
 
 export async function isPlaceAdmin(userId: string, placeId: string) {
   const admin = await prisma.placeAdmin.findUnique({
-    where: { userId_placeId: { userId, placeId } },
+    where: { user_id_place_id: { user_id: userId, place_id: placeId } },
   });
   return !!admin;
 }

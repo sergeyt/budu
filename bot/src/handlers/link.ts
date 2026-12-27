@@ -25,10 +25,10 @@ export async function handleLink(ctx: Context): Promise<void> {
     return;
   }
 
-  const place = await api.places.findById(verified.placeId);
+  const place = await api.places.findById(verified.place_id);
   if (!place) {
     await ctx.reply(
-      tr(ctx, "link.place_not_found", { placeId: verified.placeId }),
+      tr(ctx, "link.place_not_found", { placeId: verified.place_id }),
     );
     return;
   }
@@ -58,10 +58,10 @@ export async function handleUnlink(ctx: Context): Promise<void> {
     return;
   }
 
-  const place = await api.places.findById(verified.placeId);
+  const place = await api.places.findById(verified.place_id);
   if (!place) {
     await ctx.reply(
-      tr(ctx, "unlink.place_not_found", { placeId: verified.placeId }),
+      tr(ctx, "unlink.place_not_found", { placeId: verified.place_id }),
     );
     return;
   }

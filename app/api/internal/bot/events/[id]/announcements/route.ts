@@ -6,11 +6,11 @@ import { z } from "zod";
 type Params = { id?: string };
 
 const Ref = z.object({
-  chatId: z.string().min(1),
-  messageId: z.number().int().positive(),
-  lastRenderedAt: z.string().min(1),
-  lastSignature: z.string(),
-  replyMarkup: z.record(z.string(), z.unknown()).optional(),
+  chat_id: z.string().min(1),
+  message_id: z.number().int().positive(),
+  last_rendered_at: z.string().min(1),
+  last_signature: z.string(),
+  reply_markup: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const GET = botRoute<Params>(async (_req, ctx) => {

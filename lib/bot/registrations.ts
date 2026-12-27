@@ -38,7 +38,7 @@ export async function upsertAnnouncement(
     const current = Array.isArray(event?.announcements)
       ? (event.announcements as AnnouncementRefDto[])
       : [];
-    const next = [...current.filter((a) => a.chatId !== ref.chatId), ref];
+    const next = [...current.filter((a) => a.chat_id !== ref.chat_id), ref];
     await tx.event.update({
       where: { id: eventId },
       data: { announcements: next as Prisma.InputJsonValue },
@@ -62,39 +62,43 @@ export async function registerUserForEvent(
     }
 
     const existing = await tx.registration.findUnique({
-      where: { userId_eventId: { userId, eventId } },
+      where: { user_id_event_id: { user_id: userId, event_id: eventId } },
       select: { status: true },
     });
     if (existing) {
       return {
         ok: true,
         status: existing.status,
-        alreadyRegistered: true,
+        already_registered: true,
       };
     }
-    if (!canRegisterNow(event.startAt)) {
+    if (!canRegisterNow(event.start_at)) {
       return { ok: false, reason: "WINDOW_CLOSED" };
     }
 
     const [confirmedCount, reserveCount] = await Promise.all([
-      tx.registration.count({ where: { eventId, status: "CONFIRMED" } }),
-      tx.registration.count({ where: { eventId, status: "RESERVED" } }),
+      tx.registration.count({
+        where: { event_id: eventId, status: "CONFIRMED" },
+      }),
+      tx.registration.count({
+        where: { event_id: eventId, status: "RESERVED" },
+      }),
     ]);
 
     const status = decideRegistrationStatus({
       confirmedCount,
       reserveCount,
       confirmedCap: event.capacity,
-      reserveCap: event.reserveCapacity,
+      reserveCap: event.reserve_capacity,
     });
     if (status === "FULL") {
       return { ok: false, reason: "FULL" };
     }
 
     await tx.registration.create({
-      data: { userId, eventId, status },
+      data: { user_id: userId, event_id: eventId, status },
     });
-    return { ok: true, status, alreadyRegistered: false };
+    return { ok: true, status, already_registered: false };
   });
 }
 
@@ -107,15 +111,15 @@ async function promoteWaitlist(
   event: Event,
   limit?: number,
 ): Promise<string[]> {
-  if (event.status === "CANCELLED" || event.startAt.getTime() <= Date.now()) {
+  if (event.status === "CANCELLED" || event.start_at.getTime() <= Date.now()) {
     return [];
   }
   const confirmedCount = await tx.registration.count({
-    where: { eventId: event.id, status: "CONFIRMED" },
+    where: { event_id: event.id, status: "CONFIRMED" },
   });
   const waiting = await tx.registration.findMany({
-    where: { eventId: event.id, status: "RESERVED" },
-    orderBy: { createdAt: "asc" },
+    where: { event_id: event.id, status: "RESERVED" },
+    orderBy: { created_at: "asc" },
     take: limit,
   });
   const promoted = waiting.filter((_, i) =>
@@ -128,7 +132,7 @@ async function promoteWaitlist(
     where: { id: { in: promoted.map((r) => r.id) } },
     data: { status: "CONFIRMED" },
   });
-  return promoted.map((r) => r.userId);
+  return promoted.map((r) => r.user_id);
 }
 
 /** Edit an event; extra places go straight to waiting players. */
@@ -138,9 +142,9 @@ export async function updateEvent(
 ): Promise<{ event: Event; previousStartAt: Date; promotedUserIds: string[] }> {
   return await prisma.$transaction(async (tx) => {
     await lockEventForRegistration(tx, eventId);
-    const { startAt: previousStartAt } = await tx.event.findUniqueOrThrow({
+    const { start_at: previousStartAt } = await tx.event.findUniqueOrThrow({
       where: { id: eventId },
-      select: { startAt: true },
+      select: { start_at: true },
     });
     const event = await tx.event.update({ where: { id: eventId }, data });
     const promotedUserIds = await promoteWaitlist(tx, event);
@@ -156,17 +160,17 @@ export async function cancelRegistration(
     await lockEventForRegistration(tx, eventId);
 
     const deleted = await tx.registration.deleteMany({
-      where: { userId, eventId },
+      where: { user_id: userId, event_id: eventId },
     });
     if (deleted.count === 0) {
-      return { unregistered: false, promotedUserId: null };
+      return { unregistered: false, promoted_user_id: null };
     }
 
     const event = await tx.event.findUnique({ where: { id: eventId } });
     if (!event) {
-      return { unregistered: true, promotedUserId: null };
+      return { unregistered: true, promoted_user_id: null };
     }
     const [promotedUserId = null] = await promoteWaitlist(tx, event, 1);
-    return { unregistered: true, promotedUserId };
+    return { unregistered: true, promoted_user_id: promotedUserId };
   });
 }

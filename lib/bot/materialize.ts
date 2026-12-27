@@ -23,14 +23,14 @@ export async function materializeUpcoming(
   for (const tpl of templates) {
     try {
       const occs = nextOccurrencesUtc({
-        daysOfWeek: tpl.daysOfWeek,
-        localTime: tpl.localTime,
+        daysOfWeek: tpl.days_of_week,
+        localTime: tpl.local_time,
         timezone: tpl.place.timezone,
         fromUtc: now,
         // An event must exist before its announcement is due.
         daysAhead: Math.max(
           MIN_HORIZON_DAYS,
-          Math.ceil(tpl.announceOffsetMinutes / (24 * 60)) + 1,
+          Math.ceil(tpl.announce_offset_minutes / (24 * 60)) + 1,
         ),
       });
       for (const startAt of occs) {
@@ -41,7 +41,7 @@ export async function materializeUpcoming(
       }
     } catch (err) {
       result.errors.push({
-        templateId: tpl.id,
+        template_id: tpl.id,
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -55,11 +55,11 @@ async function insertOccurrence(
     id: string;
     title: string;
     description: string | null;
-    infoUrl: string | null;
-    durationMinutes: number | null;
+    info_url: string | null;
+    duration_minutes: number | null;
     capacity: number | null;
-    reserveCapacity: number | null;
-    placeId: string;
+    reserve_capacity: number | null;
+    place_id: string;
   },
   startAt: Date,
 ): Promise<boolean> {
@@ -70,14 +70,14 @@ async function insertOccurrence(
         id,
         title: tpl.title,
         description: tpl.description,
-        infoUrl: tpl.infoUrl,
-        startAt,
-        durationMinutes: tpl.durationMinutes,
-        placeId: tpl.placeId,
-        templateId: tpl.id,
-        templateSlot: startAt,
+        info_url: tpl.info_url,
+        start_at: startAt,
+        duration_minutes: tpl.duration_minutes,
+        place_id: tpl.place_id,
+        template_id: tpl.id,
+        template_slot: startAt,
         capacity: tpl.capacity,
-        reserveCapacity: tpl.reserveCapacity,
+        reserve_capacity: tpl.reserve_capacity,
       },
     });
     return true;

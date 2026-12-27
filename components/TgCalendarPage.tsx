@@ -68,7 +68,7 @@ function TgCalendar({ placeId }: { placeId: string | null }) {
   const { places, place, events } = state;
   const days = new Map<string, { at: DateTime; event: (typeof events)[0] }[]>();
   for (const event of events) {
-    const at = DateTime.fromISO(event.startAt, { zone: place?.timezone });
+    const at = DateTime.fromISO(event.start_at, { zone: place?.timezone });
     const day = at
       .setLocale(locale)
       .toLocaleString({ weekday: "long", day: "numeric", month: "long" });
