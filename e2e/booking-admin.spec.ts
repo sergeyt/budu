@@ -9,6 +9,9 @@ import { main } from "./helpers/main";
 const table = (page: Page, name: string) =>
   main(page).getByRole("group", { name, exact: true });
 
+const block = (page: Page, name: string) =>
+  main(page).getByRole("button", { name, exact: true });
+
 test("an admin sets up tables, hours and limits", async ({ page, seed }) => {
   await loginAs(page, "testadmin");
   await page.goto("/admin");
@@ -35,8 +38,12 @@ test("an admin sets up tables, hours and limits", async ({ page, seed }) => {
     main(page).getByLabel("Стол 2: можно бронировать"),
   ).not.toBeChecked();
 
-  await main(page).getByLabel("Открытие").fill("12:00");
-  await main(page).getByRole("button", { name: "90 мин" }).click();
+  await block(page, "Пн 10:00–22:00").click();
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("button", { name: "Каждый день" }).click();
+  await drawer.getByLabel("Открытие").fill("12:00");
+  await drawer.getByRole("button", { name: "90 мин" }).click();
+  await drawer.getByRole("button", { name: "Готово" }).click();
   await main(page)
     .getByLabel("До какого момента игрок может отменить")
     .fill("2ч");
@@ -76,6 +83,58 @@ test("an admin sets up tables, hours and limits", async ({ page, seed }) => {
         { name: "У окна", active: true },
       ],
     });
+});
+
+test("an admin sets weekend hours and a break on one day", async ({
+  page,
+  seed,
+}) => {
+  await addTables(seed.place.id, 1);
+  await loginAs(page, "testadmin");
+  await page.goto(`/admin/places/${seed.place.id}/booking/settings`);
+  const drawer = page.getByRole("dialog");
+  const done = drawer.getByRole("button", { name: "Готово" });
+
+  await block(page, "Сб 10:00–14:00").click();
+  await expect(drawer.getByRole("button", { name: "Сб, Вс" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await drawer.getByLabel("Закрытие").fill("20:00");
+  await done.click();
+  await expect(block(page, "Вс 10:00–20:00")).toBeVisible();
+  await expect(block(page, "Пт 10:00–14:00")).toBeVisible();
+
+  await main(page).getByRole("button", { name: "Добавить часы: Ср" }).click();
+  await drawer.getByLabel("Открытие").fill("13:00");
+  await drawer.getByLabel("Закрытие").fill("22:00");
+  await done.click();
+  await expect(drawer.getByRole("alert")).toContainText("пересекаются");
+  await drawer.getByLabel("Открытие").fill("16:00");
+  await done.click();
+  await expect(block(page, "Ср 16:00–22:00")).toBeVisible();
+
+  await main(page)
+    .getByRole("button", { name: "Сохранить", exact: true })
+    .click();
+  const at = (time: string) => new Date(`1970-01-01T${time}Z`);
+  await expect
+    .poll(() =>
+      prisma.bookingHours.findMany({
+        where: { place_id: seed.place.id },
+        orderBy: [{ days_of_week: "asc" }, { opens_at: "asc" }],
+        select: { days_of_week: true, opens_at: true, closes_at: true },
+      }),
+    )
+    .toEqual([
+      {
+        days_of_week: [1, 2, 3, 4, 5],
+        opens_at: at("10:00"),
+        closes_at: at("14:00"),
+      },
+      { days_of_week: [3], opens_at: at("16:00"), closes_at: at("22:00") },
+      { days_of_week: [6, 7], opens_at: at("10:00"), closes_at: at("20:00") },
+    ]);
 });
 
 test("an admin writes down a phone booking and cancels a player's", async ({

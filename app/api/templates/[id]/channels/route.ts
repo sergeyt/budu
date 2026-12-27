@@ -5,6 +5,7 @@ import {
   listTemplateChannels,
   upsertTemplateChannel,
 } from "@/lib/bot/templateChannels";
+import { rejectArchived } from "@/lib/places";
 import { UpsertTemplateChannel } from "@/lib/validation";
 import { errorMiddleware, errors, NotFoundError } from "@/lib/error";
 
@@ -41,7 +42,8 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
   if (!id) {
     throw errors.missingParam("id");
   }
-  await authorizeTemplate(id, userId);
+  const { place_id: placeId } = await authorizeTemplate(id, userId);
+  await rejectArchived(placeId);
 
   const body = await req.json();
   const parsed = UpsertTemplateChannel.safeParse(body);
@@ -60,7 +62,8 @@ export const DELETE = errorMiddleware<Params>(async (req, ctx) => {
   if (!id) {
     throw errors.missingParam("id");
   }
-  await authorizeTemplate(id, userId);
+  const { place_id: placeId } = await authorizeTemplate(id, userId);
+  await rejectArchived(placeId);
 
   const channelId = new URL(req.url).searchParams.get("channelId");
   if (!channelId) {

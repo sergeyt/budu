@@ -3,7 +3,9 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Box, HStack, VStack } from "@chakra-ui/react";
-import { Heading, Link, Text } from "@/ui/index";
+import { LuArrowLeft, LuCalendarClock, LuSettings2 } from "react-icons/lu";
+import IconAction from "@/components/IconAction";
+import { Heading, Text } from "@/ui/index";
 
 export default function AdminBookingHeader({
   placeId,
@@ -32,13 +34,19 @@ export default function AdminBookingHeader({
               {timezone}
             </Text>
           </VStack>
-          <HStack gap={3} fontSize="sm">
+          <HStack gap={1}>
             {screen === "day" ? (
-              <Link href={`${base}/settings`}>{t("settings_link")}</Link>
+              <IconAction label={t("settings_link")} href={`${base}/settings`}>
+                <LuSettings2 />
+              </IconAction>
             ) : (
-              <Link href={base}>{t("day_link")}</Link>
+              <IconAction label={t("day_link")} href={base}>
+                <LuCalendarClock />
+              </IconAction>
             )}
-            <Link href="/admin">{t("back")}</Link>
+            <IconAction label={t("back")} href="/admin">
+              <LuArrowLeft />
+            </IconAction>
           </HStack>
         </HStack>
         {children}

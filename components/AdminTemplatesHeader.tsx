@@ -3,7 +3,9 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Box, HStack, VStack } from "@chakra-ui/react";
-import { Heading, Link, Text } from "@/ui/index";
+import { LuArrowLeft } from "react-icons/lu";
+import IconAction from "@/components/IconAction";
+import { Heading, Text } from "@/ui/index";
 
 export default function AdminTemplatesHeader({
   placeName,
@@ -29,9 +31,9 @@ export default function AdminTemplatesHeader({
               {timezone} · {t("template_count", { count: templateCount })}
             </Text>
           </VStack>
-          <Link href="/admin" fontSize="sm">
-            {t("back")}
-          </Link>
+          <IconAction label={t("back")} href="/admin">
+            <LuArrowLeft />
+          </IconAction>
         </HStack>
         {children}
       </VStack>

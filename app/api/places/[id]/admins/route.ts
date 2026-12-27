@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser, isSuperAdmin, isPlaceAdmin } from "@/lib/api-auth";
 import { AddPlaceAdmin } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
+import { rejectArchived } from "@/lib/places";
 
 type Params = { id?: string };
 
@@ -17,6 +18,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
   if (!allowed) {
     throw errors.forbidden();
   }
+  await rejectArchived(placeId);
   const body = await req.json();
   const parsed = AddPlaceAdmin.safeParse(body);
   if (!parsed.success) {

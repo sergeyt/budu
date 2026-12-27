@@ -7,7 +7,10 @@ import { rejectTakenName } from "@/lib/places";
 import { isValidIanaZone } from "@/lib/templates";
 
 export const GET = errorMiddleware(async () => {
-  const places = await prisma.place.findMany({ orderBy: { name: "asc" } });
+  const places = await prisma.place.findMany({
+    where: { archived_at: null },
+    orderBy: { name: "asc" },
+  });
   return places;
 });
 

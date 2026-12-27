@@ -13,6 +13,7 @@ export async function loadTgCalendar(
   placeId: string | null,
 ) {
   const places = await prisma.place.findMany({
+    where: { archived_at: null },
     orderBy: { name: "asc" },
     select: { id: true, name: true, timezone: true, booking_enabled: true },
   });

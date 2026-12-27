@@ -24,6 +24,11 @@ export const UpdatePlace = z.object({
   timezone: z.string().min(1).optional(),
 });
 
+export const DeletePlace = z.object({
+  // Required when the place has events or bookings.
+  confirm_name: z.string().optional(),
+});
+
 export const AddPlaceAdmin = z.object({
   user_email: z.email(),
 });

@@ -186,6 +186,17 @@ export const errors = {
     new ConflictError("A place with this name already exists", {
       code: "PLACE_NAME_TAKEN",
     }),
+  placeInUse: () =>
+    new ConflictError(
+      "The place has upcoming events or bookings, or active templates",
+      { code: "PLACE_IN_USE" },
+    ),
+  placeHasHistory: () =>
+    new ConflictError("Confirm with the name: the place has history", {
+      code: "PLACE_HAS_HISTORY",
+    }),
+  placeArchived: () =>
+    new ConflictError("The place is archived", { code: "PLACE_ARCHIVED" }),
   timezoneLocked: () =>
     new ConflictError("The place has upcoming events or bookings", {
       code: "TIMEZONE_LOCKED",

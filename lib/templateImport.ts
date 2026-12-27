@@ -1,3 +1,4 @@
+import { lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 import { localTimeToDate } from "@/lib/templates";
 import {
@@ -44,6 +45,7 @@ export async function importTemplatesMarkdown(
   const existingIds = new Set(existing.map((t) => t.id));
 
   const result = await prisma.$transaction(async (tx) => {
+    await lockActivePlace(tx, placeId);
     let created = 0;
     let updated = 0;
     const keptIds = new Set<string>();

@@ -9,6 +9,7 @@ import { refreshAnnouncements } from "@/lib/notifications/announcements";
 import { notifyEventCancelled } from "@/lib/notifications/cancel";
 import { notifyEventMoved } from "@/lib/notifications/moved";
 import { notifyPromoted } from "@/lib/notifications/promotion";
+import { lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -65,7 +66,10 @@ export async function changeEvent(
 async function parseStartAt(eventId: string, raw: string): Promise<Date> {
   const current = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { start_at: true, place: { select: { timezone: true } } },
+    select: {
+      start_at: true,
+      place: { select: { timezone: true } },
+    },
   });
   if (!current) {
     throw errors.eventNotFound();
@@ -89,6 +93,11 @@ export async function cancelEvent(
   const event = await prisma.$transaction(async (tx) => {
     // With sign-ups held back, everyone signed up is told, and only once.
     await lockEventForRegistration(tx, eventId);
+    const { place_id: placeId } = await tx.event.findUniqueOrThrow({
+      where: { id: eventId },
+      select: { place_id: true },
+    });
+    await lockActivePlace(tx, placeId);
     const { count } = await tx.event.updateMany({
       where: { id: eventId, status: "SCHEDULED" },
       data: {

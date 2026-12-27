@@ -19,7 +19,7 @@ export default async function PublicPlaceCalendarPage({
   const [session, place] = await Promise.all([
     auth(),
     prisma.place.findUnique({
-      where: { id: placeId },
+      where: { id: placeId, archived_at: null },
       select: { id: true, name: true, timezone: true, booking_enabled: true },
     }),
   ]);

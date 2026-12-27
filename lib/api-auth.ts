@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { UserRole } from "@/types/model";
 import { errors } from "@/lib/error";
+import { rejectArchived } from "@/lib/places";
 
 export async function requireUser(params: { isSuperAdmin?: boolean } = {}) {
   const { isSuperAdmin } = params;
@@ -37,5 +38,6 @@ export async function requirePlaceManager(placeId: string) {
   if (!(await isSuperAdmin(userId)) && !(await isPlaceAdmin(userId, placeId))) {
     throw errors.forbidden();
   }
+  await rejectArchived(placeId);
   return { userId };
 }

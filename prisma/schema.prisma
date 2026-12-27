@@ -94,6 +94,8 @@ model Place {
   // concrete UTC `Event.start_at` instants. Stored on Place (not template)
   // because a place has one location and thus one canonical zone.
   timezone      String                     @default("Europe/Moscow")
+  // Hidden from players, the bot and place admins; history stays.
+  archived_at   DateTime?
   created_at    DateTime                   @default(now())
   updated_at    DateTime                   @default(now()) @updatedAt
   events        Event[]

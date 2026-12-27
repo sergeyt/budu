@@ -5,6 +5,9 @@
 import type { AnnouncementRef, EventRow, ParticipantRow } from "./types/bot";
 
 const PARTICIPANT_LIST_LIMIT = 12;
+// Telegram refuses longer messages.
+const MESSAGE_LIMIT = 4096;
+const DESCRIPTION_LIMIT = 1000;
 const MAX_EDITS_PER_SYNC = 5;
 const MAX_RETRY_AFTER_SEC = 30;
 
@@ -13,6 +16,17 @@ function byStatus(participants: ParticipantRow[]) {
     confirmed: participants.filter((p) => p.status === "CONFIRMED"),
     reserved: participants.filter((p) => p.status === "RESERVED"),
   };
+}
+
+/** At most `limit` characters, "…" included, without splitting an emoji. */
+function shownDescription(event: EventRow, limit = DESCRIPTION_LIMIT): string {
+  const text = event.description?.trim() ?? "";
+  if (text.length <= limit) {
+    return text;
+  }
+  const cut = text.slice(0, Math.max(0, limit - 1));
+  const kept = cut.replace(/[\uD800-\uDBFF]$/, "").trimEnd();
+  return kept && `${kept}…`;
 }
 
 export function announcementSignature(
@@ -25,6 +39,7 @@ export function announcementSignature(
       .slice(0, PARTICIPANT_LIST_LIMIT)
       .map((p) => p.user_id)
       .join(",");
+  const description = shownDescription(event);
   return [
     event.status,
     event.title,
@@ -33,6 +48,7 @@ export function announcementSignature(
     event.reserve_capacity ?? "∞",
     `c${confirmed.length}:${ids(confirmed)}`,
     `r${reserved.length}:${ids(reserved)}`,
+    ...(description ? [description] : []),
   ].join("|");
 }
 
@@ -113,8 +129,19 @@ export function renderAnnouncement(
     );
   }
 
-  lines.push("");
-  lines.push(renderParticipantList(participants));
+  const list = renderParticipantList(participants);
+  // Long names leave less room for the text. Tags count here but not in
+  // Telegram, so this errs on the safe side.
+  const room = MESSAGE_LIMIT - [...lines, "", "", "", list].join("\n").length;
+  const description = shownDescription(
+    event,
+    Math.min(DESCRIPTION_LIMIT, room),
+  );
+  if (description) {
+    lines.push("", escapeHtml(description));
+  }
+
+  lines.push("", list);
   return lines.join("\n");
 }
 

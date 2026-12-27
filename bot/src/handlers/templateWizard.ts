@@ -166,9 +166,16 @@ async function newTemplateConversation(
     capacity = n;
   }
 
+  await ctx.reply(tr(ctx, "wizard.description_prompt"));
+  const description = await readText(conversation);
+  if (description === null) {
+    return;
+  }
+
   const created = await conversation.external(() =>
     api.admin.createTemplate(place.id, from.id, {
       title,
+      description: description === "-" ? null : description,
       days_of_week: daysOfWeek,
       local_time: localTime,
       capacity,

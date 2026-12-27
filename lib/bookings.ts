@@ -12,6 +12,7 @@ import { errors } from "@/lib/error";
 import { getEventTimes, overlaps } from "@/lib/eventTime";
 import { lockResourceForBooking, lockUserForBooking } from "@/lib/locks";
 import { notifyBookingCancelled } from "@/lib/notifications/booking";
+import { holdPlace, lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 
 const bookingInclude = {
@@ -67,7 +68,7 @@ const overlapping = (resourceIds: string[], start: Date, end: Date) => ({
 /** Places whose online booking is on, with the first and last day offered. */
 export async function listBookablePlaces(now: Date = new Date()) {
   const places = await prisma.place.findMany({
-    where: { booking_enabled: true },
+    where: { booking_enabled: true, archived_at: null },
     orderBy: { name: "asc" },
     select: { id: true, name: true, timezone: true, booking_days_ahead: true },
   });
@@ -86,7 +87,7 @@ export async function getDaySlots(
   now: Date = new Date(),
 ) {
   const place = await prisma.place.findUnique({
-    where: { id: placeId },
+    where: { id: placeId, archived_at: null },
     include: {
       booking_hours: true,
       resources: {
@@ -164,6 +165,7 @@ export async function bookSlot(
       throw errors.resourceNotFound();
     }
     const { place } = resource;
+    const active = await holdPlace(tx, place.id);
     // Always the player first, then the resource, so requests can't deadlock.
     await lockUserForBooking(tx, place.id, userId);
     await lockResourceForBooking(tx, resourceId);
@@ -182,7 +184,7 @@ export async function bookSlot(
     }
 
     const now = new Date();
-    if (!place.booking_enabled || !resource.active) {
+    if (!place.booking_enabled || !active || !resource.active) {
       throw errors.bookingClosed();
     }
     const slot =
@@ -357,6 +359,7 @@ export async function reserveByStaff(
   }
 
   return await prisma.$transaction(async (tx) => {
+    await lockActivePlace(tx, placeId);
     for (const id of ids) {
       await lockResourceForBooking(tx, id);
     }

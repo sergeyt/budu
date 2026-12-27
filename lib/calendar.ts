@@ -5,7 +5,9 @@ import { RegistrationStatus } from "@/types/model";
 export { publicCalendarUrl } from "@/lib/calendarUrl";
 
 export async function getPlaceForCalendar(placeId: string) {
-  const place = await prisma.place.findUnique({ where: { id: placeId } });
+  const place = await prisma.place.findUnique({
+    where: { id: placeId, archived_at: null },
+  });
   if (!place) {
     throw errors.placeNotFound();
   }

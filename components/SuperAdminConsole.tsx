@@ -4,7 +4,9 @@ import { useState } from "react";
 import type { User, Place } from "@/types/model";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { VStack } from "@chakra-ui/react";
+import { HStack, VStack } from "@chakra-ui/react";
+import { LuCopy } from "react-icons/lu";
+import IconAction from "@/components/IconAction";
 import { Button, Text, Card, toast } from "@/ui/index";
 import { api, type TelegramLinkResponse } from "@/lib/api";
 import { ApiError } from "@budu/api-client";
@@ -108,20 +110,20 @@ export function SuperAdminConsole({
               ? t("chat_instructions")
               : t("account_instructions")}
           </Text>
-          <Text
-            as="pre"
-            fontSize="xs"
-            whiteSpace="pre-wrap"
-            wordBreak="break-all"
-            p={3}
-            borderWidth="1px"
-            borderRadius="md"
-          >
-            {`${linkResult.command} ${linkResult.code}`}
-          </Text>
-          <Button w="full" variant="gradient" onClick={copyCommand}>
-            {t("copy")}
-          </Button>
+          <HStack borderWidth="1px" borderRadius="md" p={3}>
+            <Text
+              as="pre"
+              flex={1}
+              fontSize="xs"
+              whiteSpace="pre-wrap"
+              wordBreak="break-all"
+            >
+              {`${linkResult.command} ${linkResult.code}`}
+            </Text>
+            <IconAction label={t("copy")} onClick={copyCommand}>
+              <LuCopy />
+            </IconAction>
+          </HStack>
           <Button
             w="full"
             variant="outline"

@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 import { requireUser } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import { errorMiddleware, errors } from "@/lib/error";
+import { lockActivePlace, rejectArchived } from "@/lib/places";
 import { rejectBookedEventTime } from "@/lib/eventTime";
 import { createLinkCode } from "@/lib/telegramLinkCode";
 import { SuperAdminAction } from "@/lib/validation";
@@ -14,6 +15,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
     throw errors.missingParam("placeId");
   }
   await requireUser({ isSuperAdmin: true });
+  await rejectArchived(placeId);
 
   const body = await req.json();
   const parsed = SuperAdminAction.safeParse(body);
@@ -43,10 +45,7 @@ async function generateTelegramLink(placeId: string) {
 
 async function reuseLatestEvent(placeId: string) {
   return prisma.$transaction(async (tx) => {
-    const place = await tx.place.findUnique({ where: { id: placeId } });
-    if (!place) {
-      throw errors.placeNotFound();
-    }
+    await lockActivePlace(tx, placeId);
     const event = await tx.event.findFirst({
       where: { place_id: placeId },
       orderBy: { start_at: "desc" },

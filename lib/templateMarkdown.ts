@@ -89,6 +89,10 @@ const EVERY_DAY_ALIASES = ["daily", "every day", "ежедневно", "кажд
 const META_FENCE = /^```meta\s*$/i;
 const META_CLOSE = /^```\s*$/;
 const H1 = /^#\s+(.+?)\s*$/;
+// Description lines that would read as a heading or settings block get a
+// leading backslash in the document.
+const NEEDS_ESCAPE = /^(?=\\*(?:#\s|```meta\s*$))/gim;
+const ESCAPED = /^\\(?=\\*(?:#\s|```meta\s*$))/gim;
 
 const DEFAULT_ANNOUNCE = 1440;
 
@@ -156,7 +160,7 @@ capacity: 16
         meta.push("enabled: false");
       }
 
-      const desc = (t.description ?? "").trim();
+      const desc = (t.description ?? "").trim().replace(NEEDS_ESCAPE, "\\");
       const parts = [`# ${t.title.trim()}`];
       if (desc) {
         parts.push("", desc);
@@ -233,7 +237,7 @@ export function parseTemplatesMarkdown(
       continue;
     }
 
-    const description = meta.description.trim() || null;
+    const description = meta.description.trim().replace(ESCAPED, "") || null;
     const fields = meta.fields;
     const when = fields.when;
     if (!when) {

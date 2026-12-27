@@ -27,7 +27,9 @@ export default async function TemplatesPage({
   }
 
   const { id: placeId } = await params;
-  const place = await prisma.place.findUnique({ where: { id: placeId } });
+  const place = await prisma.place.findUnique({
+    where: { id: placeId, archived_at: null },
+  });
   if (!place) {
     notFound();
   }

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { isPlaceAdmin, isSuperAdmin, requireUser } from "@/lib/api-auth";
 import { CreateEventTemplate } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
+import { lockActivePlace } from "@/lib/places";
 import { localTimeToDate } from "@/lib/templates";
 
 type Params = { id?: string };
@@ -51,20 +52,23 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
   }
 
   const data = parsed.data;
-  const tpl = await prisma.eventTemplate.create({
-    data: {
-      place_id: placeId,
-      title: data.title,
-      description: data.description ?? null,
-      info_url: data.info_url ?? null,
-      days_of_week: data.days_of_week,
-      local_time: localTimeToDate(data.local_time),
-      duration_minutes: data.duration_minutes ?? null,
-      capacity: data.capacity ?? null,
-      reserve_capacity: data.reserve_capacity ?? null,
-      announce_offset_minutes: data.announce_offset_minutes ?? 1440,
-      enabled: data.enabled ?? true,
-    },
+  const tpl = await prisma.$transaction(async (tx) => {
+    await lockActivePlace(tx, placeId);
+    return await tx.eventTemplate.create({
+      data: {
+        place_id: placeId,
+        title: data.title,
+        description: data.description ?? null,
+        info_url: data.info_url ?? null,
+        days_of_week: data.days_of_week,
+        local_time: localTimeToDate(data.local_time),
+        duration_minutes: data.duration_minutes ?? null,
+        capacity: data.capacity ?? null,
+        reserve_capacity: data.reserve_capacity ?? null,
+        announce_offset_minutes: data.announce_offset_minutes ?? 1440,
+        enabled: data.enabled ?? true,
+      },
+    });
   });
   return NextResponse.json(tpl, { status: 201 });
 });

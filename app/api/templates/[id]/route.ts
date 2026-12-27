@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { isPlaceAdmin, isSuperAdmin, requireUser } from "@/lib/api-auth";
 import { UpdateEventTemplate } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
+import { lockActivePlace, rejectArchived } from "@/lib/places";
 import { localTimeToDate } from "@/lib/templates";
 
 type Params = { id?: string };
@@ -36,7 +37,7 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
   if (!id) {
     throw errors.missingParam("id");
   }
-  await loadAndAuthorize(id, userId);
+  const { place_id: placeId } = await loadAndAuthorize(id, userId);
 
   const body = await req.json();
   const parsed = UpdateEventTemplate.safeParse(body);
@@ -44,28 +45,31 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
     throw errors.invalidPayload("template", parsed.error.flatten());
   }
   const d = parsed.data;
-  const updated = await prisma.eventTemplate.update({
-    where: { id },
-    data: {
-      ...(d.title !== undefined && { title: d.title }),
-      ...(d.description !== undefined && { description: d.description }),
-      ...(d.info_url !== undefined && { info_url: d.info_url }),
-      ...(d.days_of_week !== undefined && { days_of_week: d.days_of_week }),
-      ...(d.local_time !== undefined && {
-        local_time: localTimeToDate(d.local_time),
-      }),
-      ...(d.duration_minutes !== undefined && {
-        duration_minutes: d.duration_minutes,
-      }),
-      ...(d.capacity !== undefined && { capacity: d.capacity }),
-      ...(d.reserve_capacity !== undefined && {
-        reserve_capacity: d.reserve_capacity,
-      }),
-      ...(d.announce_offset_minutes !== undefined && {
-        announce_offset_minutes: d.announce_offset_minutes,
-      }),
-      ...(d.enabled !== undefined && { enabled: d.enabled }),
-    },
+  const updated = await prisma.$transaction(async (tx) => {
+    await lockActivePlace(tx, placeId);
+    return await tx.eventTemplate.update({
+      where: { id },
+      data: {
+        ...(d.title !== undefined && { title: d.title }),
+        ...(d.description !== undefined && { description: d.description }),
+        ...(d.info_url !== undefined && { info_url: d.info_url }),
+        ...(d.days_of_week !== undefined && { days_of_week: d.days_of_week }),
+        ...(d.local_time !== undefined && {
+          local_time: localTimeToDate(d.local_time),
+        }),
+        ...(d.duration_minutes !== undefined && {
+          duration_minutes: d.duration_minutes,
+        }),
+        ...(d.capacity !== undefined && { capacity: d.capacity }),
+        ...(d.reserve_capacity !== undefined && {
+          reserve_capacity: d.reserve_capacity,
+        }),
+        ...(d.announce_offset_minutes !== undefined && {
+          announce_offset_minutes: d.announce_offset_minutes,
+        }),
+        ...(d.enabled !== undefined && { enabled: d.enabled }),
+      },
+    });
   });
   return updated;
 });
@@ -76,7 +80,8 @@ export const DELETE = errorMiddleware<Params>(async (_req, ctx) => {
   if (!id) {
     throw errors.missingParam("id");
   }
-  await loadAndAuthorize(id, userId);
+  const { place_id: placeId } = await loadAndAuthorize(id, userId);
+  await rejectArchived(placeId);
   await prisma.eventTemplate.delete({ where: { id } });
   return { ok: true, deleted: id };
 });

@@ -4,6 +4,7 @@ import { requireUser, isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
 import { CreateEvent } from "@/lib/validation";
 import { toDateTime } from "@/lib/util";
 import { errorMiddleware, errors } from "@/lib/error";
+import { lockActivePlace } from "@/lib/places";
 import { rejectBookedEventTime } from "@/lib/eventTime";
 
 export const POST = errorMiddleware(async (req) => {
@@ -24,6 +25,7 @@ export const POST = errorMiddleware(async (req) => {
     throw errors.invalidStartAt();
   }
   const event = await prisma.$transaction(async (tx) => {
+    await lockActivePlace(tx, placeId);
     const created = await tx.event.create({
       data: { ...parsed.data, start_at: startDate.toJSDate() },
     });
