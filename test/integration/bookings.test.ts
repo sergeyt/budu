@@ -1,0 +1,486 @@
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const session = vi.hoisted(() => ({
+  user: null as { id: string; role: string } | null,
+}));
+vi.mock("@/lib/auth", () => ({ auth: async () => session }));
+vi.mock("@/lib/locale", async () => {
+  const { createTranslator } = await import("next-intl");
+  const messages = (await import("../../messages/ru.json")).default;
+  return {
+    getTranslations: async (_req: Request, namespace: "notifications") =>
+      createTranslator({ locale: "ru", messages, namespace }),
+  };
+});
+
+import { DELETE as cancelOwn } from "@/app/api/bookings/[id]/route";
+import { POST as book } from "@/app/api/bookings/route";
+import { GET as mine } from "@/app/api/me/bookings/route";
+import {
+  GET as settings,
+  PATCH as setSettings,
+} from "@/app/api/places/[id]/booking/route";
+import { POST as cancelStaff } from "@/app/api/places/[id]/bookings/cancel/route";
+import {
+  GET as dayView,
+  POST as reserve,
+} from "@/app/api/places/[id]/bookings/route";
+import { POST as addResources } from "@/app/api/places/[id]/resources/route";
+import { PATCH as setPlace } from "@/app/api/places/[id]/route";
+import { GET as slots } from "@/app/api/places/[id]/slots/route";
+import { PATCH as setResource } from "@/app/api/resources/[id]/route";
+import { bookSlot } from "@/lib/bookings";
+import { flushAfter } from "./helpers/after";
+import { prisma } from "../helpers/db";
+import { makePlaceAdmin, makeUser } from "../helpers/factories";
+
+// Monday, 12:00 in Tbilisi.
+const NOW = new Date("2027-01-11T08:00:00Z");
+const at = (hour: number, day = 11) =>
+  new Date(Date.UTC(2027, 0, day, hour - 4)).toISOString();
+
+type Handler = (
+  req: NextRequest,
+  ctx: { params: Promise<{ id: string }> },
+) => Promise<Response>;
+
+async function call(handler: unknown, id: string, body?: object, query = "") {
+  const res = await (handler as Handler)(
+    new NextRequest(`http://localhost/x${query}`, {
+      method: body ? "POST" : "GET",
+      body: body && JSON.stringify(body),
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+  return { status: res.status, body: await res.json() };
+}
+
+const signIn = (user: { id: string; role: string } | null) => {
+  session.user = user;
+};
+
+/** A club with two tables, open 10:00-22:00, and its signed-in admin. */
+async function openClub() {
+  const place = await prisma.place.create({
+    data: { name: "Club", timezone: "Asia/Tbilisi" },
+  });
+  const admin = await makeUser({ name: "Owner" });
+  await makePlaceAdmin(admin.id, place.id);
+  signIn(admin);
+  const added = await call(addResources, place.id, {
+    names: ["Table 1", "Table 2"],
+  });
+  expect(added.status).toBe(201);
+  const saved = await call(setSettings, place.id, {
+    booking_enabled: true,
+    booking_hours: [
+      {
+        days_of_week: [1, 2, 3, 4, 5, 6, 7],
+        opens_at: "10:00",
+        closes_at: "22:00",
+        slot_minutes: 60,
+      },
+    ],
+  });
+  expect(saved.status).toBe(200);
+  const [first, second] = added.body.map((r: { id: string }) => r.id);
+  return { place, admin, first, second };
+}
+
+const slot = (resourceId: string, hour: number, day?: number) => ({
+  resource_id: resourceId,
+  start_at: at(hour, day),
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+});
+
+afterEach(async () => {
+  await flushAfter();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("booking a slot", () => {
+  it("gives one of 20 players the slot and the rest a clear answer", async () => {
+    const { first } = await openClub();
+    const players = await Promise.all(
+      Array.from({ length: 20 }, () => makeUser()),
+    );
+    const results = await Promise.allSettled(
+      players.map((p) =>
+        bookSlot(p.id, { resource_id: first, start_at: new Date(at(18)) }),
+      ),
+    );
+    const refused = results.flatMap((r) =>
+      r.status === "rejected" ? [r.reason.code] : [],
+    );
+    expect(refused).toEqual(Array(19).fill("SLOT_TAKEN"));
+    expect(await prisma.booking.count()).toBe(1);
+  });
+
+  it("returns the same booking for a repeated tap", async () => {
+    const { first } = await openClub();
+    signIn(await makeUser());
+    const taps = await Promise.all(
+      [1, 2, 3].map(() => call(book, "", slot(first, 18))),
+    );
+    expect(taps.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(new Set(taps.map((r) => r.body.id)).size).toBe(1);
+    expect(taps[0].body).toMatchObject({
+      resource_name: "Table 1",
+      start_at: at(18),
+      end_at: at(19),
+    });
+  });
+
+  it("holds the limit under simultaneous requests", async () => {
+    const { place, first } = await openClub();
+    await call(setSettings, place.id, { max_bookings_per_user: 2 });
+    signIn(await makeUser());
+    const results = await Promise.all(
+      [14, 15, 16, 17, 18].map((hour) => call(book, "", slot(first, hour))),
+    );
+    expect(results.filter((r) => r.status === 200)).toHaveLength(2);
+    expect(results.find((r) => r.status !== 200)?.body).toMatchObject({
+      code: "BOOKING_LIMIT_REACHED",
+      details: { limit: 2 },
+    });
+  });
+
+  it("refuses times that are not offered", async () => {
+    const { first } = await openClub();
+    signIn(await makeUser());
+    const refused = [
+      slot(first, 11), // past
+      slot(first, 22), // closed
+      { resource_id: first, start_at: at(18).replace(":00:00", ":30:00") },
+      slot(first, 18, 26), // more than 14 days ahead
+    ];
+    for (const body of refused) {
+      const res = await call(book, "", body);
+      expect(res.body.code).toBe("SLOT_NOT_OFFERED");
+    }
+    expect((await call(book, "", slot(first, 18, 25))).status).toBe(200);
+  });
+
+  it("stops when booking is paused or the table is off", async () => {
+    const { place, admin, first, second } = await openClub();
+    await call(setResource, second, { active: false });
+    const player = await makeUser();
+    signIn(player);
+    expect((await call(book, "", slot(second, 18))).body.code).toBe(
+      "BOOKING_CLOSED",
+    );
+    const kept = await call(book, "", slot(first, 18));
+
+    signIn(admin);
+    await call(setSettings, place.id, { booking_enabled: false });
+    signIn(player);
+    expect((await call(book, "", slot(first, 19))).body.code).toBe(
+      "BOOKING_CLOSED",
+    );
+    expect((await call(cancelOwn, kept.body.id)).status).toBe(200);
+  });
+
+  it("needs a signed-in user", async () => {
+    const { first } = await openClub();
+    signIn(null);
+    expect((await call(book, "", slot(first, 18))).status).toBe(401);
+  });
+});
+
+describe("cancelling one's own booking", () => {
+  it("frees the slot, repeats safely, and stops at the cutoff", async () => {
+    const { first } = await openClub();
+    signIn(await makeUser());
+    const late = await call(book, "", slot(first, 13)); // in one hour
+    const early = await call(book, "", slot(first, 14)); // in two hours
+
+    const refused = await call(cancelOwn, late.body.id);
+    expect(refused.body.code).toBe("BOOKING_CANCEL_TOO_LATE");
+    expect((await call(cancelOwn, early.body.id)).status).toBe(200);
+    expect((await call(cancelOwn, early.body.id)).status).toBe(200);
+    expect((await call(mine, "")).body).toMatchObject([{ id: late.body.id }]);
+
+    signIn(await makeUser());
+    expect((await call(book, "", slot(first, 14))).status).toBe(200);
+  });
+
+  it("does not touch another player's booking", async () => {
+    const { first } = await openClub();
+    signIn(await makeUser());
+    const theirs = await call(book, "", slot(first, 18));
+    signIn(await makeUser());
+    expect((await call(cancelOwn, theirs.body.id)).status).toBe(404);
+    expect(await prisma.booking.count({ where: { status: "ACTIVE" } })).toBe(1);
+  });
+});
+
+describe("free slots", () => {
+  it("shows what is free without saying who booked", async () => {
+    const { place, first, second } = await openClub();
+    signIn(await makeUser({ name: "Nino" }));
+    await call(book, "", { ...slot(first, 18), note: "with Gio" });
+
+    signIn(null);
+    const res = await call(slots, place.id, undefined, "?date=2027-01-11");
+    expect(res.body.slots[0].start_at).toBe(at(13));
+    expect(
+      res.body.slots.find((s: { start_at: string }) => s.start_at === at(18))
+        .free_resource_ids,
+    ).toEqual([second]);
+    expect(JSON.stringify(res.body)).not.toMatch(/Nino|Gio|user/);
+  });
+
+  it("keeps bookings when the slot length changes, and hides overlaps", async () => {
+    const { place, admin, first, second } = await openClub();
+    signIn(await makeUser());
+    await call(book, "", slot(first, 18));
+    signIn(admin);
+    await call(setSettings, place.id, {
+      booking_hours: [
+        {
+          days_of_week: [1],
+          opens_at: "17:30",
+          closes_at: "20:30",
+          slot_minutes: 90,
+        },
+      ],
+    });
+    const res = await call(slots, place.id, undefined, "?date=2027-01-11");
+    expect(
+      res.body.slots.map(
+        (s: { free_resource_ids: string[] }) => s.free_resource_ids,
+      ),
+    ).toEqual([[second], [first, second]]);
+    expect(await prisma.booking.findFirst()).toMatchObject({
+      start_at: new Date(at(18)),
+      end_at: new Date(at(19)),
+    });
+  });
+
+  it("offers nothing while booking is off", async () => {
+    const { place } = await openClub();
+    await call(setSettings, place.id, { booking_enabled: false });
+    const res = await call(slots, place.id, undefined, "?date=2027-01-11");
+    expect(res.body).toMatchObject({ booking_enabled: false, slots: [] });
+  });
+});
+
+describe("staff", () => {
+  const tournament = {
+    type: "BLOCK",
+    start_at: "2027-01-11T17:00", // the place's own time
+    end_at: "2027-01-11T20:00",
+    note: "Tournament",
+  };
+
+  it("keeps the whole place for an event and gives it back", async () => {
+    const { place, first } = await openClub();
+    const res = await call(reserve, place.id, tournament);
+    expect(res.status).toBe(201);
+    expect(res.body).toHaveLength(2);
+    expect(res.body[0]).toMatchObject({
+      start_at: at(17),
+      end_at: at(20),
+      note: "Tournament",
+    });
+    expect((await call(book, "", slot(first, 18))).body.code).toBe(
+      "SLOT_TAKEN",
+    );
+
+    await call(cancelStaff, place.id, {
+      booking_ids: res.body.map((b: { id: string }) => b.id),
+    });
+    expect((await call(book, "", slot(first, 18))).status).toBe(200);
+  });
+
+  it("reports who is in the way and blocks nothing", async () => {
+    const { place, admin, first } = await openClub();
+    signIn(await makeUser({ name: "Nino" }));
+    await call(book, "", slot(first, 18));
+    signIn(admin);
+    const res = await call(reserve, place.id, tournament);
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      code: "BOOKING_CONFLICT",
+      details: { bookings: [{ player_name: "Nino", start_at: at(18) }] },
+    });
+    expect(await prisma.booking.count()).toBe(1);
+  });
+
+  it("lets only one of a booking and a block through", async () => {
+    const { place, first } = await openClub();
+    const results = await Promise.all([
+      call(reserve, place.id, tournament),
+      call(book, "", slot(first, 18)),
+      call(reserve, place.id, tournament),
+    ]);
+    expect(results.filter((r) => r.status < 300)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 409)).toHaveLength(2);
+  });
+
+  it("books by phone and sees the day with names", async () => {
+    const { place, admin, first } = await openClub();
+    const phone = await call(reserve, place.id, {
+      type: "STAFF",
+      resource_ids: [first],
+      start_at: "2027-01-11T09:00", // before opening, but still going at noon
+      end_at: "2027-01-11T12:30",
+      note: "Dato, 555",
+    });
+    expect(phone.status).toBe(201);
+    signIn(await makeUser({ name: "Nino" }));
+    await call(book, "", slot(first, 18));
+    signIn(admin);
+    const day = await call(
+      dayView,
+      place.id,
+      undefined,
+      `?from=${at(0)}&to=${at(24)}`,
+    );
+    expect(day.body).toMatchObject([
+      { type: "STAFF", note: "Dato, 555", player_name: null },
+      { type: "PLAYER", player_name: "Nino" },
+    ]);
+  });
+
+  it("refuses a backwards or finished range", async () => {
+    const { place } = await openClub();
+    for (const [start, end] of [
+      ["2027-01-11T20:00", "2027-01-11T17:00"],
+      ["2027-01-11T09:00", "2027-01-11T10:00"],
+    ]) {
+      const res = await call(reserve, place.id, {
+        ...tournament,
+        start_at: start,
+        end_at: end,
+      });
+      expect(res.body.code).toBe("INVALID_BOOKING_RANGE");
+    }
+  });
+
+  it("messages the player whose booking it cancels, once", async () => {
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "123:test");
+    const sent: { chat_id: string; text: string }[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return Response.json({ ok: true, result: {} });
+    });
+    const { place, admin, first } = await openClub();
+    const player = await prisma.user.create({
+      data: { name: "Nino", telegram_user_id: BigInt(777) },
+    });
+    signIn(player);
+    const booking = await call(book, "", slot(first, 18));
+
+    signIn(admin);
+    const cancel = { booking_ids: [booking.body.id], reason: "No light" };
+    await call(cancelStaff, place.id, cancel);
+    const again = await call(cancelStaff, place.id, cancel);
+    expect(again.body.cancelled_ids).toEqual([]);
+    await flushAfter();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].chat_id).toBe("777");
+    expect(sent[0].text).toMatch(/Club, Table 1[\s\S]*18:00[\s\S]*No light/);
+  });
+});
+
+describe("booking settings", () => {
+  it("saves and returns them as entered", async () => {
+    const { place } = await openClub();
+    const hours = [
+      {
+        days_of_week: [5, 6],
+        opens_at: "18:00",
+        closes_at: "02:00",
+        slot_minutes: 90,
+      },
+    ];
+    await call(setSettings, place.id, { booking_hours: hours });
+    expect((await call(settings, place.id)).body).toMatchObject({
+      booking_enabled: true,
+      booking_days_ahead: 14,
+      booking_hours: hours,
+      resources: [{ name: "Table 1" }, { name: "Table 2" }],
+    });
+  });
+
+  it("refuses overlapping hours and keeps the old ones", async () => {
+    const { place } = await openClub();
+    const range = { opens_at: "10:00", closes_at: "14:00", slot_minutes: 60 };
+    const res = await call(setSettings, place.id, {
+      booking_hours: [
+        { days_of_week: [1, 2], ...range },
+        { days_of_week: [2], ...range, opens_at: "13:00" },
+      ],
+    });
+    expect(res.body.code).toBe("BOOKING_HOURS_OVERLAP");
+    expect(await prisma.bookingHours.count()).toBe(1);
+  });
+
+  it("refuses a second table with the same name", async () => {
+    const { place, second } = await openClub();
+    for (const res of [
+      await call(addResources, place.id, { names: ["Table 1"] }),
+      await call(setResource, second, { name: "Table 1" }),
+    ]) {
+      expect(res.body.code).toBe("RESOURCE_NAME_TAKEN");
+    }
+  });
+
+  it("locks the timezone while bookings are ahead", async () => {
+    const { place, first } = await openClub();
+    await call(book, "", slot(first, 18));
+    signIn({ id: "super", role: "SUPERADMIN" });
+    const res = await call(setPlace, place.id, { timezone: "Europe/Berlin" });
+    expect(res.body.code).toBe("TIMEZONE_LOCKED");
+  });
+
+  it("is closed to players and to another place's admin", async () => {
+    const { place, first } = await openClub();
+    const stranger = await makeUser();
+    const otherPlace = await prisma.place.create({ data: { name: "Other" } });
+    await makePlaceAdmin(stranger.id, otherPlace.id);
+    const block = {
+      type: "BLOCK",
+      start_at: at(17),
+      end_at: at(20),
+      note: "x",
+    };
+    const booking = await call(book, "", slot(first, 18));
+
+    for (const user of [stranger, await makeUser()]) {
+      signIn(user);
+      const attempts = [
+        call(settings, place.id),
+        call(setSettings, place.id, { booking_enabled: false }),
+        call(addResources, place.id, { names: ["Mine"] }),
+        call(setResource, first, { active: false }),
+        call(dayView, place.id, undefined, `?from=${at(0)}&to=${at(24)}`),
+        call(reserve, place.id, block),
+        call(cancelStaff, place.id, { booking_ids: [booking.body.id] }),
+      ];
+      for (const res of await Promise.all(attempts)) {
+        expect(res.status).toBe(403);
+      }
+    }
+
+    // Through their own place they still can't reach this one.
+    signIn(stranger);
+    const taken = await call(reserve, otherPlace.id, {
+      ...block,
+      resource_ids: [first],
+    });
+    expect(taken.body.code).toBe("RESOURCE_NOT_FOUND");
+    const lifted = await call(cancelStaff, otherPlace.id, {
+      booking_ids: [booking.body.id],
+    });
+    expect(lifted.body.cancelled_ids).toEqual([]);
+    expect(await prisma.booking.count({ where: { status: "ACTIVE" } })).toBe(1);
+  });
+});

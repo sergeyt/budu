@@ -45,6 +45,12 @@ export const SuperAdminAction = z.object({
 const HHMM = /^([01]?\d|2[0-3]):[0-5]\d$/;
 const localTime = z.string().regex(HHMM, "expected HH:MM (24h)");
 
+// ISO 1 = Mon … 7 = Sun. Materializer + lib/templates.ts use the same.
+const weekdays = z
+  .array(z.number().int().min(1).max(7))
+  .min(1)
+  .transform((days) => [...new Set(days)].sort());
+
 /**
  * Shared shape of all the user-editable fields on `EventTemplate`. Create
  * and Update reuse it via .pick/partial so the form schema is a single
@@ -54,11 +60,7 @@ const EventTemplateBase = z.object({
   title: z.string().min(1),
   description: z.string().nullish(),
   info_url: z.url().nullish(),
-  // ISO 1 = Mon … 7 = Sun. Materializer + lib/templates.ts use the same.
-  days_of_week: z
-    .array(z.number().int().min(1).max(7))
-    .min(1)
-    .transform((days) => [...new Set(days)].sort()),
+  days_of_week: weekdays,
   local_time: localTime,
   duration_minutes: z.number().int().min(1).nullish(),
   capacity: z.number().int().nonnegative().nullish(),
@@ -95,6 +97,69 @@ export const UpdateEvent = z.object({
 
 export const CancelEvent = z.object({
   reason: z.string().trim().min(3).max(2000),
+});
+
+export const UpdateBookingSettings = z.object({
+  booking_enabled: z.boolean().optional(),
+  booking_days_ahead: z.number().int().min(0).max(365).optional(),
+  max_bookings_per_user: z.number().int().min(1).max(100).optional(),
+  booking_cancel_cutoff_minutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(60 * 24 * 30)
+    .optional(),
+  // The whole week; closing at or before opening means the next day.
+  booking_hours: z
+    .array(
+      z.object({
+        days_of_week: weekdays,
+        opens_at: localTime,
+        closes_at: localTime,
+        slot_minutes: z.union([
+          z.literal(30),
+          z.literal(60),
+          z.literal(90),
+          z.literal(120),
+        ]),
+      }),
+    )
+    .max(50)
+    .optional(),
+});
+
+const resourceName = z.string().trim().min(1).max(60);
+
+export const AddResources = z.object({
+  names: z.array(resourceName).min(1).max(100),
+});
+
+export const UpdateResource = z.object({
+  name: resourceName.optional(),
+  sort_order: z.number().int().optional(),
+  active: z.boolean().optional(),
+});
+
+const bookingNote = z.string().trim().max(200);
+
+export const CreateBooking = z.object({
+  resource_id: z.string().min(1),
+  start_at: z.iso.datetime({ offset: true }).transform((s) => new Date(s)),
+  note: bookingNote.nullish(),
+});
+
+export const ReserveByStaff = z.object({
+  type: z.enum(["STAFF", "BLOCK"]),
+  resource_ids: z.array(z.string().min(1)).min(1).optional(),
+  start_at: z.string().min(1), // ISO or datetime-local string
+  end_at: z.string().min(1),
+  // Who called, or what the time is kept for.
+  note: bookingNote.min(1),
+});
+
+export const CancelByStaff = z.object({
+  booking_ids: z.array(z.string().min(1)).min(1).max(100),
+  reason: z.string().trim().min(1).max(2000).optional(),
 });
 
 export const UpdatePreferences = z.object({
