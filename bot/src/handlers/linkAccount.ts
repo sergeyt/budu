@@ -28,7 +28,7 @@ export async function handleLinkAccount(ctx: Context): Promise<void> {
   try {
     const user = await api.users.linkAccount(from.id, code, {
       username: from.username,
-      firstName: from.first_name,
+      first_name: from.first_name,
     });
     await ctx.reply(
       tr(ctx, "link_account.success", {

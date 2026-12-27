@@ -19,7 +19,7 @@ export async function getEffectiveChannelsForEvent(
     where: { id: eventId },
     select: {
       id: true,
-      placeId: true,
+      place_id: true,
       channels: {
         select: {
           type: true,

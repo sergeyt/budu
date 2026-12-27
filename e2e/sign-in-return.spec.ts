@@ -46,7 +46,7 @@ test("a Telegram player stays signed in, even before any place exists", async ({
 }) => {
   await prisma.user.update({
     where: { id: seed.testuser.id },
-    data: { telegramUserId: BigInt(7_300_000_000) },
+    data: { telegram_user_id: BigInt(7_300_000_000) },
   });
   await prisma.place.deleteMany();
 

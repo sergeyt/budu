@@ -19,15 +19,15 @@ export async function changeEvent(
   req: Request,
   eventId: string,
   {
-    startAt,
+    start_at: startAt,
     ...data
-  }: Omit<Prisma.EventUpdateInput, "startAt"> & { startAt?: string },
+  }: Omit<Prisma.EventUpdateInput, "start_at"> & { start_at?: string },
 ) {
   const { event, previousStartAt, promotedUserIds } = await updateEvent(
     eventId,
     {
       ...data,
-      ...(startAt && { startAt: await parseStartAt(eventId, startAt) }),
+      ...(startAt && { start_at: await parseStartAt(eventId, startAt) }),
     },
   ).catch((err) => {
     // The template already has an event at that time.
@@ -44,17 +44,17 @@ export async function changeEvent(
       await notifyPromoted({ req, eventId, userId: promotedId });
     }
     await refreshAnnouncements(eventId);
-    if (event.startAt.getTime() !== previousStartAt.getTime()) {
+    if (event.start_at.getTime() !== previousStartAt.getTime()) {
       try {
         await notifyEventMoved({
           req,
           eventId,
           from: previousStartAt,
-          to: event.startAt,
+          to: event.start_at,
           skipUserIds: promotedUserIds,
         });
       } catch (err) {
-        log.error("notifyEventMoved failed", err, { eventId });
+        log.error("notifyEventMoved failed", err, { event_id: eventId });
       }
     }
   });
@@ -65,7 +65,7 @@ export async function changeEvent(
 async function parseStartAt(eventId: string, raw: string): Promise<Date> {
   const current = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { startAt: true, place: { select: { timezone: true } } },
+    select: { start_at: true, place: { select: { timezone: true } } },
   });
   if (!current) {
     throw errors.eventNotFound();
@@ -74,7 +74,7 @@ async function parseStartAt(eventId: string, raw: string): Promise<Date> {
   if (!next.isValid) {
     throw errors.invalidStartAt();
   }
-  const moved = next.toMillis() !== current.startAt.getTime();
+  const moved = next.toMillis() !== current.start_at.getTime();
   if (moved && next.toMillis() <= Date.now()) {
     throw errors.startInPast();
   }
@@ -93,8 +93,8 @@ export async function cancelEvent(
       where: { id: eventId, status: "SCHEDULED" },
       data: {
         status: "CANCELLED",
-        cancelReason: reason,
-        cancelledAt: new Date(),
+        cancel_reason: reason,
+        cancelled_at: new Date(),
       },
     });
     if (count === 0) {
@@ -107,7 +107,7 @@ export async function cancelEvent(
     try {
       await notifyEventCancelled({ req, eventId, reason });
     } catch (err) {
-      log.error("notifyEventCancelled failed", err, { eventId });
+      log.error("notifyEventCancelled failed", err, { event_id: eventId });
     }
   });
   return event;

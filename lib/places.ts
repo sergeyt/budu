@@ -8,7 +8,11 @@ import { prisma } from "@/lib/prisma";
  */
 export async function hasUpcomingEvents(placeId: string): Promise<boolean> {
   const event = await prisma.event.findFirst({
-    where: { placeId, status: "SCHEDULED", startAt: { gt: new Date() } },
+    where: {
+      place_id: placeId,
+      status: "SCHEDULED",
+      start_at: { gt: new Date() },
+    },
     select: { id: true },
   });
   return event !== null;

@@ -36,7 +36,10 @@ async function placeView(
   userId: number,
   placeId: string,
 ): Promise<View> {
-  const { place, isSuperAdmin } = await api.admin.getPlace(placeId, userId);
+  const { place, is_super_admin: isSuperAdmin } = await api.admin.getPlace(
+    placeId,
+    userId,
+  );
   const keyboard = new InlineKeyboard()
     .text(tr(ctx, "admin.events"), `adm:events:${placeId}`)
     .text(tr(ctx, "admin.templates"), `adm:tpls:${placeId}`)
@@ -73,8 +76,8 @@ async function eventsView(
   const keyboard = new InlineKeyboard();
   for (const event of events) {
     const when = formatEventWhen(
-      event.startAt,
-      event.placeTimezone,
+      event.start_at,
+      event.place_timezone,
       localeFrom(ctx),
     );
     keyboard.text(`${when} · ${event.title}`, `adm:event:${event.id}`).row();
@@ -93,8 +96,10 @@ async function eventText(ctx: BotContext, event: EventRow): Promise<string> {
   const count = (status: string) =>
     participants.filter((p) => p.status === status).length;
   return [
-    `<b>${escapeHtml(event.title)}</b> — ${escapeHtml(event.placeName)}`,
-    `🗓 ${formatEventWhen(event.startAt, event.placeTimezone, localeFrom(ctx))}`,
+    `<b>${escapeHtml(event.title)}</b> — ${escapeHtml(event.place_name)}`,
+    `🗓 ${
+      formatEventWhen(event.start_at, event.place_timezone, localeFrom(ctx))
+    }`,
     tr(ctx, "admin.taken", {
       confirmed: count("CONFIRMED"),
       capacity: event.capacity ?? "∞",
@@ -123,7 +128,7 @@ async function eventView(ctx: BotContext, eventId: string): Promise<View> {
     text: await eventText(ctx, event),
     keyboard: keyboard.text(
       tr(ctx, "admin.back"),
-      `adm:events:${event.placeId}`,
+      `adm:events:${event.place_id}`,
     ),
   };
 }
@@ -136,11 +141,11 @@ async function templatesView(
   const { templates } = await api.admin.getPlace(placeId, userId);
   const keyboard = new InlineKeyboard();
   for (const tpl of templates) {
-    const days = formatDays(tpl.daysOfWeek, localeFrom(ctx));
+    const days = formatDays(tpl.days_of_week, localeFrom(ctx));
     keyboard
       .text(
         `${tpl.enabled ? "✅" : "⏸"} ${days} ${
-          tpl.localTime.slice(0, 5)
+          tpl.local_time.slice(0, 5)
         } · ${tpl.title}`,
         `adm:${tpl.enabled ? "off" : "on"}:${tpl.id}:${placeId}`,
       )
@@ -354,11 +359,13 @@ export async function handleAdminInvite(
     return;
   }
   try {
-    const { placeName, alreadyAdmin } = await api.admin.acceptInvite(
-      token,
-      from.id,
-      { username: from.username, firstName: from.first_name },
-    );
+    const { place_name: placeName, already_admin: alreadyAdmin } = await api
+      .admin
+      .acceptInvite(
+        token,
+        from.id,
+        { username: from.username, first_name: from.first_name },
+      );
     await ctx.reply(
       tr(ctx, alreadyAdmin ? "admin.invite_already" : "admin.invite_accepted", {
         place: placeName,

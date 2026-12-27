@@ -20,14 +20,14 @@ export function createBotUsersApi(client: ApiClient) {
   return {
     findOrCreateTelegram(
       telegramUserId: number,
-      attrs: { username?: string; firstName?: string },
+      attrs: { username?: string; first_name?: string },
     ) {
       return client.fetch<BotUser>(`${PREFIX}/users/telegram`, {
         method: "POST",
         body: {
-          telegramUserId,
+          telegram_user_id: telegramUserId,
           username: attrs.username,
-          firstName: attrs.firstName,
+          first_name: attrs.first_name,
         },
       });
     },
@@ -35,15 +35,15 @@ export function createBotUsersApi(client: ApiClient) {
     linkAccount(
       telegramUserId: number,
       code: string,
-      attrs: { username?: string; firstName?: string } = {},
+      attrs: { username?: string; first_name?: string } = {},
     ) {
       return client.fetch<BotUser>(`${PREFIX}/users/link`, {
         method: "POST",
         body: {
-          telegramUserId,
+          telegram_user_id: telegramUserId,
           code,
           username: attrs.username,
-          firstName: attrs.firstName,
+          first_name: attrs.first_name,
         },
       });
     },
@@ -51,15 +51,15 @@ export function createBotUsersApi(client: ApiClient) {
     /** Mint a short-lived web magic-login URL for this Telegram user. */
     mintWebLogin(
       telegramUserId: number,
-      attrs: { username?: string; firstName?: string; eventId?: string } = {},
+      attrs: { username?: string; first_name?: string; event_id?: string } = {},
     ) {
       return client.fetch<{ url: string }>(`${PREFIX}/users/web-login`, {
         method: "POST",
         body: {
-          telegramUserId,
+          telegram_user_id: telegramUserId,
           username: attrs.username,
-          firstName: attrs.firstName,
-          eventId: attrs.eventId,
+          first_name: attrs.first_name,
+          event_id: attrs.event_id,
         },
       });
     },
@@ -84,14 +84,14 @@ export function createBotAnnouncementsApi(client: ApiClient) {
     register(eventId: string, userId: string) {
       return client.fetch<RegisterOutcome>(
         `${PREFIX}/events/${eventId}/register`,
-        { method: "POST", body: { userId } },
+        { method: "POST", body: { user_id: userId } },
       );
     },
 
     cancel(eventId: string, userId: string) {
       return client.fetch<CancelOutcome>(
         `${PREFIX}/events/${eventId}/register`,
-        { method: "DELETE", body: { userId } },
+        { method: "DELETE", body: { user_id: userId } },
       );
     },
   };
@@ -126,7 +126,7 @@ export function createBotAdminApi(client: ApiClient) {
     ) {
       return client.fetch<{ id: string; title: string }>(
         `${PREFIX}/places/${placeId}/templates`,
-        { method: "POST", body: { telegramUserId, ...body } },
+        { method: "POST", body: { telegram_user_id: telegramUserId, ...body } },
       );
     },
 
@@ -136,9 +136,9 @@ export function createBotAdminApi(client: ApiClient) {
     ): Promise<AdminPlace> {
       const dto = await client.fetch<
         Omit<AdminPlace, "events"> & {
-          events: Array<Omit<EventRow, "startAt"> & { startAt: string }>;
+          events: Array<Omit<EventRow, "start_at"> & { start_at: string }>;
         }
-      >(`${PREFIX}/places/${placeId}/admin?telegramUserId=${telegramUserId}`);
+      >(`${PREFIX}/places/${placeId}/admin?telegram_user_id=${telegramUserId}`);
       return { ...dto, events: dto.events.map(parseEvent) };
     },
 
@@ -146,18 +146,21 @@ export function createBotAdminApi(client: ApiClient) {
     createInvite(placeId: string, telegramUserId: number) {
       return client.fetch<{ token: string }>(
         `${PREFIX}/places/${placeId}/admin-invite`,
-        { method: "POST", body: { telegramUserId } },
+        { method: "POST", body: { telegram_user_id: telegramUserId } },
       );
     },
 
     acceptInvite(
       token: string,
       telegramUserId: number,
-      attrs: { username?: string; firstName?: string },
+      attrs: { username?: string; first_name?: string },
     ) {
-      return client.fetch<{ placeName: string; alreadyAdmin: boolean }>(
+      return client.fetch<{ place_name: string; already_admin: boolean }>(
         `${PREFIX}/admin-invites/accept`,
-        { method: "POST", body: { token, telegramUserId, ...attrs } },
+        {
+          method: "POST",
+          body: { token, telegram_user_id: telegramUserId, ...attrs },
+        },
       );
     },
 
@@ -165,7 +168,7 @@ export function createBotAdminApi(client: ApiClient) {
     mintLinkCode(placeId: string, telegramUserId: number) {
       return client.fetch<{ code: string }>(
         `${PREFIX}/places/${placeId}/link-code`,
-        { method: "POST", body: { telegramUserId } },
+        { method: "POST", body: { telegram_user_id: telegramUserId } },
       );
     },
 
@@ -176,14 +179,14 @@ export function createBotAdminApi(client: ApiClient) {
     ) {
       return client.fetch<{ ok: true }>(`${PREFIX}/events/${eventId}/admin`, {
         method: "PATCH",
-        body: { telegramUserId, capacity },
+        body: { telegram_user_id: telegramUserId, capacity },
       });
     },
 
     cancelEvent(eventId: string, telegramUserId: number, reason: string) {
       return client.fetch<{ ok: true }>(`${PREFIX}/events/${eventId}/admin`, {
         method: "DELETE",
-        body: { telegramUserId, reason },
+        body: { telegram_user_id: telegramUserId, reason },
       });
     },
 
@@ -194,7 +197,7 @@ export function createBotAdminApi(client: ApiClient) {
     ) {
       return client.fetch<{ ok: true }>(`${PREFIX}/templates/${templateId}`, {
         method: "PATCH",
-        body: { telegramUserId, enabled },
+        body: { telegram_user_id: telegramUserId, enabled },
       });
     },
   };

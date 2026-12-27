@@ -19,8 +19,12 @@ export const GET = errorMiddleware<Params>(async (_req, ctx) => {
     throw errors.forbidden();
   }
   return await prisma.eventTemplate.findMany({
-    where: { placeId },
-    orderBy: [{ enabled: "desc" }, { daysOfWeek: "asc" }, { localTime: "asc" }],
+    where: { place_id: placeId },
+    orderBy: [
+      { enabled: "desc" },
+      { days_of_week: "asc" },
+      { local_time: "asc" },
+    ],
   });
 });
 
@@ -49,16 +53,16 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
   const data = parsed.data;
   const tpl = await prisma.eventTemplate.create({
     data: {
-      placeId,
+      place_id: placeId,
       title: data.title,
       description: data.description ?? null,
-      infoUrl: data.infoUrl ?? null,
-      daysOfWeek: data.daysOfWeek,
-      localTime: localTimeToDate(data.localTime),
-      durationMinutes: data.durationMinutes ?? null,
+      info_url: data.info_url ?? null,
+      days_of_week: data.days_of_week,
+      local_time: localTimeToDate(data.local_time),
+      duration_minutes: data.duration_minutes ?? null,
       capacity: data.capacity ?? null,
-      reserveCapacity: data.reserveCapacity ?? null,
-      announceOffsetMinutes: data.announceOffsetMinutes ?? 1440,
+      reserve_capacity: data.reserve_capacity ?? null,
+      announce_offset_minutes: data.announce_offset_minutes ?? 1440,
       enabled: data.enabled ?? true,
     },
   });

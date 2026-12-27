@@ -23,7 +23,7 @@ export async function notifyEventMoved(opts: {
       title: true,
       announcements: true,
       place: { select: { name: true, timezone: true } },
-      regs: { select: { userId: true }, orderBy: { createdAt: "asc" } },
+      regs: { select: { user_id: true }, orderBy: { created_at: "asc" } },
     },
   });
   const announced =
@@ -42,7 +42,7 @@ export async function notifyEventMoved(opts: {
       to: formatEventWhen(to, event.place.timezone),
     }),
   );
-  for (const { userId } of event.regs) {
+  for (const { user_id: userId } of event.regs) {
     if (!opts.skipUserIds.includes(userId)) {
       await messagePlayer({
         req,

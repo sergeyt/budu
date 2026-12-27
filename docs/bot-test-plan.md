@@ -306,7 +306,7 @@ In an unlinked chat:
 ### 3.1 Web admin UI
 
 1. `/admin/places/<id>/templates` — create enabled template (e.g. weekly,
-   `announceOffsetMinutes: 1440`).
+   `announce_offset_minutes: 1440`).
 2. Optional: add **Telegram channel override** on template.
 
 ### 3.2 Bot wizard (DM only)
@@ -366,7 +366,7 @@ keyboard with register buttons + **📋 List** Mini App button.
 
 ### 4.2 Scheduled announce
 
-1. Create event/template whose `startAt − announceOffsetMinutes` is in the past
+1. Create event/template whose `start_at − announce_offset_minutes` is in the past
    (or adjust offset for testing).
 2. Wait for cron tick (~1 min).
 3. **Expect:** announcement appears in resolved channels (place → template →

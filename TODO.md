@@ -87,8 +87,8 @@ All complete. Kept for reference.
 <details>
 <summary>M0–M4 checklist</summary>
 
-**M0 — Schema** — `EventTemplate`, template channels, `Event.templateId`,
-`Event.announcements`, `User.telegramUserId`.
+**M0 — Schema** — `EventTemplate`, template channels, `Event.template_id`,
+`Event.announcements`, `User.telegram_user_id`.
 
 **M1 — Bot skeleton** — `bot/`, `/start` `/link` `/unlink`, internal API
 refactor (bot no longer uses direct Postgres).
@@ -105,6 +105,6 @@ overrides, bot ru/en i18n, Sentry-Deno.
 **Open ops notes**
 
 - Bot needs **Post Messages** + **Edit Messages** in target channels.
-- Times: IANA `Place.timezone` + template `localTime` → UTC `Event.startAt`.
+- Times: IANA `Place.timezone` + template `local_time` → UTC `Event.start_at`.
 
 </details>

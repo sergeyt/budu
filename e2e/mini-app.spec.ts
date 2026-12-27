@@ -38,8 +38,8 @@ async function makeAdmin(placeId: string) {
   await prisma.user.create({
     data: {
       name: "Nino",
-      telegramUserId: 7000000009n,
-      adminPlaces: { create: { placeId } },
+      telegram_user_id: 7000000009n,
+      admin_places: { create: { place_id: placeId } },
     },
   });
 }
@@ -149,7 +149,7 @@ test("an admin edits and cancels an event in the Mini App", async ({
   await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
 
   await prisma.event.updateMany({
-    data: { startAt: new Date(Date.now() + 60 * 60 * 1000) },
+    data: { start_at: new Date(Date.now() + 60 * 60 * 1000) },
   });
   await page.getByRole("link", { name: "Calendar" }).click();
   await expect(page.getByTestId("tg-calendar-event")).toContainText(

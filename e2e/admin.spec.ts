@@ -45,11 +45,11 @@ test("testadmin sees their place and can create a template", async ({
   const saved = () =>
     prisma.eventTemplate.findFirstOrThrow({
       where: { title: "E2E Weekly" },
-      select: { daysOfWeek: true, announceOffsetMinutes: true },
+      select: { days_of_week: true, announce_offset_minutes: true },
     });
   expect(await saved()).toEqual({
-    daysOfWeek: [1, 2, 3, 4, 5, 6],
-    announceOffsetMinutes: 1470,
+    days_of_week: [1, 2, 3, 4, 5, 6],
+    announce_offset_minutes: 1470,
   });
 
   await page.getByRole("button", { name: "Изменить" }).click();
@@ -59,7 +59,7 @@ test("testadmin sees their place and can create a template", async ({
   await main(page).getByLabel("Анонс до начала").fill("2д");
   await page.getByRole("button", { name: "Сохранить" }).click();
   await expect(main(page).getByText("анонс за 2д")).toBeVisible();
-  expect((await saved()).announceOffsetMinutes).toBe(2880);
+  expect((await saved()).announce_offset_minutes).toBe(2880);
 });
 
 test("testadmin can cancel an event from the calendar drawer", async ({
@@ -253,5 +253,5 @@ test("an admin moves an event to another time", async ({ page, seed }) => {
   const event = await prisma.event.findUniqueOrThrow({
     where: { id: seed.event.id },
   });
-  expect(event.startAt.toISOString()).toBe("2030-01-02T16:30:00.000Z");
+  expect(event.start_at.toISOString()).toBe("2030-01-02T16:30:00.000Z");
 });

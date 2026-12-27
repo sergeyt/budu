@@ -19,7 +19,7 @@ const EDIT_DEBOUNCE_MS = 5_000;
 
 const pendingRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
 
-export type KeyboardTarget = { chatId: number | string; botUsername: string };
+export type KeyboardTarget = { chat_id: number | string; botUsername: string };
 
 /**
  * Telegram accepts `web_app` buttons only in private chats (positive ids) and
@@ -28,7 +28,7 @@ export type KeyboardTarget = { chatId: number | string; botUsername: string };
  */
 async function buildListButton(
   eventId: string,
-  { chatId, botUsername }: KeyboardTarget,
+  { chat_id: chatId, botUsername }: KeyboardTarget,
   locale: Locale,
 ): Promise<InlineKeyboardButton> {
   const text = t(locale, "keyboard.list");
@@ -99,7 +99,7 @@ export async function postAnnouncement(
   chatId: number | string,
 ): Promise<AnnouncementRef> {
   const payload = await buildAnnouncement(event, {
-    chatId,
+    chat_id: chatId,
     botUsername: bot.botInfo.username!,
   });
   const sent = await bot.api.sendMessage(chatId, payload.text, {
@@ -108,11 +108,11 @@ export async function postAnnouncement(
     link_preview_options: { is_disabled: true },
   });
   const ref: AnnouncementRef = {
-    chatId: String(chatId),
-    messageId: sent.message_id,
-    lastRenderedAt: new Date().toISOString(),
-    lastSignature: payload.signature,
-    replyMarkup: payload.reply_markup && { ...payload.reply_markup },
+    chat_id: String(chatId),
+    message_id: sent.message_id,
+    last_rendered_at: new Date().toISOString(),
+    last_signature: payload.signature,
+    reply_markup: payload.reply_markup && { ...payload.reply_markup },
   };
   await api.announcements.upsert(event.id, ref);
   return ref;
@@ -156,12 +156,12 @@ export async function refreshAnnouncements(
     },
     keyboard: async (ref) => ({
       ...await buildKeyboard(eventId, {
-        chatId: ref.chatId,
+        chat_id: ref.chat_id,
         botUsername: bot.botInfo.username!,
       }),
     }),
     edit: (ref, text, replyMarkup) =>
-      bot.api.editMessageText(ref.chatId, ref.messageId, text, {
+      bot.api.editMessageText(ref.chat_id, ref.message_id, text, {
         parse_mode: "HTML",
         reply_markup: replyMarkup as InlineKeyboardMarkup | undefined,
         link_preview_options: { is_disabled: true },
@@ -169,9 +169,9 @@ export async function refreshAnnouncements(
     save: (ref) => api.announcements.upsert(eventId, ref),
     onError: (ref, err) =>
       console.error("[announce] edit failed", {
-        eventId,
-        chatId: ref.chatId,
-        messageId: ref.messageId,
+        event_id: eventId,
+        chat_id: ref.chat_id,
+        message_id: ref.message_id,
         err: err instanceof Error ? err.message : String(err),
       }),
   });
@@ -189,7 +189,7 @@ export async function buildFullListMessage(
   const participants = await api.events.listParticipants(eventId);
   const lines = [
     `🏓 <b>${escapeHtml(event.title)}</b>`,
-    `🗓 ${formatEventWhen(event.startAt, event.placeTimezone)}`,
+    `🗓 ${formatEventWhen(event.start_at, event.place_timezone)}`,
     "",
     renderParticipantList(participants, { limit: 500 }),
   ];

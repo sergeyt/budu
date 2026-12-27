@@ -38,7 +38,7 @@ export async function importTemplatesMarkdown(
   }
 
   const existing = await prisma.eventTemplate.findMany({
-    where: { placeId },
+    where: { place_id: placeId },
     select: { id: true },
   });
   const existingIds = new Set(existing.map((t) => t.id));
@@ -59,7 +59,7 @@ export async function importTemplatesMarkdown(
         updated += 1;
       } else {
         const row = await tx.eventTemplate.create({
-          data: { placeId, ...data },
+          data: { place_id: placeId, ...data },
         });
         keptIds.add(row.id);
         created += 1;
@@ -73,18 +73,18 @@ export async function importTemplatesMarkdown(
         .filter((id) => !keptIds.has(id));
       if (toDelete.length > 0) {
         const del = await tx.eventTemplate.deleteMany({
-          where: { placeId, id: { in: toDelete } },
+          where: { place_id: placeId, id: { in: toDelete } },
         });
         deleted = del.count;
       }
     }
 
     const templates = await tx.eventTemplate.findMany({
-      where: { placeId },
+      where: { place_id: placeId },
       orderBy: [
         { enabled: "desc" },
-        { daysOfWeek: "asc" },
-        { localTime: "asc" },
+        { days_of_week: "asc" },
+        { local_time: "asc" },
       ],
     });
 
@@ -98,13 +98,13 @@ function toPrismaData(entry: TemplateMarkdownFields) {
   return {
     title: entry.title,
     description: entry.description,
-    infoUrl: entry.infoUrl,
-    daysOfWeek: entry.daysOfWeek,
-    localTime: localTimeToDate(entry.localTime),
-    durationMinutes: entry.durationMinutes,
+    info_url: entry.info_url,
+    days_of_week: entry.days_of_week,
+    local_time: localTimeToDate(entry.local_time),
+    duration_minutes: entry.duration_minutes,
     capacity: entry.capacity,
-    reserveCapacity: entry.reserveCapacity,
-    announceOffsetMinutes: entry.announceOffsetMinutes,
+    reserve_capacity: entry.reserve_capacity,
+    announce_offset_minutes: entry.announce_offset_minutes,
     enabled: entry.enabled,
   };
 }

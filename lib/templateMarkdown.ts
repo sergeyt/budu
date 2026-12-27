@@ -27,13 +27,13 @@ export type TemplateMarkdownFields = {
   id?: string;
   title: string;
   description: string | null;
-  infoUrl: string | null;
-  daysOfWeek: number[];
-  localTime: string;
-  durationMinutes: number | null;
+  info_url: string | null;
+  days_of_week: number[];
+  local_time: string;
+  duration_minutes: number | null;
   capacity: number | null;
-  reserveCapacity: number | null;
-  announceOffsetMinutes: number;
+  reserve_capacity: number | null;
+  announce_offset_minutes: number;
   enabled: boolean;
 };
 
@@ -98,13 +98,13 @@ export function serializeTemplatesMarkdown(
     id?: string;
     title: string;
     description?: string | null;
-    infoUrl?: string | null;
-    daysOfWeek: number[];
-    localTime: string | Date;
-    durationMinutes?: number | null;
+    info_url?: string | null;
+    days_of_week: number[];
+    local_time: string | Date;
+    duration_minutes?: number | null;
     capacity?: number | null;
-    reserveCapacity?: number | null;
-    announceOffsetMinutes?: number;
+    reserve_capacity?: number | null;
+    announce_offset_minutes?: number;
     enabled?: boolean;
   }>,
 ): string {
@@ -123,34 +123,34 @@ capacity: 16
   return templates
     .map((t) => {
       const localTime =
-        typeof t.localTime === "string"
-          ? normalizeLocalTime(t.localTime)
-          : formatUtcTime(t.localTime);
+        typeof t.local_time === "string"
+          ? normalizeLocalTime(t.local_time)
+          : formatUtcTime(t.local_time);
       const days =
-        t.daysOfWeek.length === 7
+        t.days_of_week.length === 7
           ? "Daily"
-          : t.daysOfWeek.map(weekdayName).join(", ");
+          : t.days_of_week.map(weekdayName).join(", ");
 
       const meta: string[] = [];
       if (t.id) {
         meta.push(`id: ${t.id}`);
       }
       meta.push(`when: ${days} ${localTime}`);
-      if (t.durationMinutes != null) {
-        meta.push(`duration: ${t.durationMinutes}`);
+      if (t.duration_minutes != null) {
+        meta.push(`duration: ${t.duration_minutes}`);
       }
       if (t.capacity != null) {
         meta.push(`capacity: ${t.capacity}`);
       }
-      if (t.reserveCapacity != null) {
-        meta.push(`reserve: ${t.reserveCapacity}`);
+      if (t.reserve_capacity != null) {
+        meta.push(`reserve: ${t.reserve_capacity}`);
       }
-      const announce = t.announceOffsetMinutes ?? DEFAULT_ANNOUNCE;
+      const announce = t.announce_offset_minutes ?? DEFAULT_ANNOUNCE;
       if (announce !== DEFAULT_ANNOUNCE) {
         meta.push(`announce: ${formatDuration(announce)}`);
       }
-      if (t.infoUrl) {
-        meta.push(`url: ${t.infoUrl}`);
+      if (t.info_url) {
+        meta.push(`url: ${t.info_url}`);
       }
       if (t.enabled === false) {
         meta.push("enabled: false");
@@ -340,13 +340,13 @@ export function parseTemplatesMarkdown(
       id,
       title: section.title,
       description,
-      infoUrl,
-      daysOfWeek: parsedWhen.daysOfWeek,
-      localTime: parsedWhen.localTime,
-      durationMinutes: duration.value,
+      info_url: infoUrl,
+      days_of_week: parsedWhen.days_of_week,
+      local_time: parsedWhen.local_time,
+      duration_minutes: duration.value,
       capacity: capacity.value,
-      reserveCapacity: reserve.value,
-      announceOffsetMinutes,
+      reserve_capacity: reserve.value,
+      announce_offset_minutes: announceOffsetMinutes,
       enabled,
     });
   }
@@ -441,7 +441,7 @@ function extractMeta(
 function parseWhen(
   raw: string,
 ):
-  | { ok: true; daysOfWeek: number[]; localTime: string }
+  | { ok: true; days_of_week: number[]; local_time: string }
   | { ok: false; message: string } {
   const m = /^(.+?)\s+(\d{1,2}:\d{2}(?::\d{2})?)$/.exec(raw.trim());
   if (!m) {
@@ -468,8 +468,8 @@ function parseWhen(
   try {
     return {
       ok: true,
-      daysOfWeek: [...new Set(days)].sort(),
-      localTime: normalizeLocalTime(timeRaw),
+      days_of_week: [...new Set(days)].sort(),
+      local_time: normalizeLocalTime(timeRaw),
     };
   } catch {
     return {

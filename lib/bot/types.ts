@@ -3,9 +3,9 @@
 export type BotUserDto = {
   id: string;
   name: string | null;
-  telegramUserId: string | null;
-  telegramUsername: string | null;
-  telegramFirstName: string | null;
+  telegram_user_id: string | null;
+  telegram_username: string | null;
+  telegram_first_name: string | null;
 };
 
 export type PlaceDto = {
@@ -13,41 +13,41 @@ export type PlaceDto = {
   name: string;
   description: string | null;
   location: string | null;
-  infoUrl: string | null;
+  info_url: string | null;
 };
 
 export type EventDto = {
   id: string;
   title: string;
   description: string | null;
-  startAt: string;
-  durationMinutes: number | null;
+  start_at: string;
+  duration_minutes: number | null;
   capacity: number | null;
-  reserveCapacity: number | null;
+  reserve_capacity: number | null;
   status: "SCHEDULED" | "CANCELLED";
-  placeId: string;
-  placeName: string;
-  placeTimezone: string;
+  place_id: string;
+  place_name: string;
+  place_timezone: string;
 };
 
 export type AnnounceableEventDto = EventDto & {
-  announceOffsetMinutes: number;
+  announce_offset_minutes: number;
   announcements: AnnouncementRefDto[] | null;
 };
 
 export type ParticipantDto = {
-  userId: string;
+  user_id: string;
   status: "CONFIRMED" | "RESERVED";
-  createdAt: string;
-  displayName: string;
+  created_at: string;
+  display_name: string;
 };
 
 export type AnnouncementRefDto = {
-  chatId: string;
-  messageId: number;
-  lastRenderedAt: string;
-  lastSignature: string;
-  replyMarkup?: Record<string, unknown>;
+  chat_id: string;
+  message_id: number;
+  last_rendered_at: string;
+  last_signature: string;
+  reply_markup?: Record<string, unknown>;
 };
 
 export type TelegramChannelDto = {
@@ -57,31 +57,31 @@ export type TelegramChannelDto = {
 
 export type TemplateDto = {
   id: string;
-  placeId: string;
-  placeName: string;
-  placeTimezone: string;
+  place_id: string;
+  place_name: string;
+  place_timezone: string;
   title: string;
   description: string | null;
-  infoUrl: string | null;
-  daysOfWeek: number[];
-  localTime: string;
-  durationMinutes: number | null;
+  info_url: string | null;
+  days_of_week: number[];
+  local_time: string;
+  duration_minutes: number | null;
   capacity: number | null;
-  reserveCapacity: number | null;
-  announceOffsetMinutes: number;
+  reserve_capacity: number | null;
+  announce_offset_minutes: number;
   enabled: boolean;
 };
 
 export type AdminPlaceDto = {
   place: PlaceDto;
-  isSuperAdmin: boolean;
+  is_super_admin: boolean;
   events: EventDto[];
   templates: TemplateDto[];
 };
 
 export type RegisterOutcomeDto =
-  | { ok: true; status: "CONFIRMED" | "RESERVED"; alreadyRegistered: false }
-  | { ok: true; status: "CONFIRMED" | "RESERVED"; alreadyRegistered: true }
+  | { ok: true; status: "CONFIRMED" | "RESERVED"; already_registered: false }
+  | { ok: true; status: "CONFIRMED" | "RESERVED"; already_registered: true }
   | {
       ok: false;
       reason: "FULL" | "EVENT_NOT_FOUND" | "EVENT_CANCELLED" | "WINDOW_CLOSED";
@@ -89,11 +89,11 @@ export type RegisterOutcomeDto =
 
 export type CancelOutcomeDto = {
   unregistered: boolean;
-  promotedUserId: string | null;
+  promoted_user_id: string | null;
 };
 
 export type MaterializeResultDto = {
   scanned: number;
   inserted: number;
-  errors: Array<{ templateId: string; error: string }>;
+  errors: Array<{ template_id: string; error: string }>;
 };

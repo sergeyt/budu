@@ -25,7 +25,7 @@ export default async function AdminHome() {
     ? await prisma.place.findMany({ orderBy: { name: "asc" } })
     : (
         await prisma.placeAdmin.findMany({
-          where: { userId: user.id },
+          where: { user_id: user.id },
           include: { place: true },
           orderBy: { place: { name: "asc" } },
         })

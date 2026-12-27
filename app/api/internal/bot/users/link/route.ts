@@ -5,9 +5,9 @@ import { z } from "zod";
 
 const Body = z.object({
   code: z.string().min(1),
-  telegramUserId: z.number().int().positive(),
+  telegram_user_id: z.number().int().positive(),
   username: z.string().optional(),
-  firstName: z.string().optional(),
+  first_name: z.string().optional(),
 });
 
 export const POST = botRoute(async (req) => {

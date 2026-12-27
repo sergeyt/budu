@@ -10,7 +10,7 @@ import {
 
 const PREFIX = "/api/internal/bot";
 
-type EventDto = Omit<EventRow, "startAt"> & { startAt: string };
+type EventDto = Omit<EventRow, "start_at"> & { start_at: string };
 
 export function createBotEventsApi(client: ApiClient) {
   return {
@@ -28,7 +28,7 @@ export function createBotEventsApi(client: ApiClient) {
 
     async findNext(placeId: string): Promise<EventRow | null> {
       const dto = await client.fetch<EventDto | null>(
-        `${PREFIX}/events/next?placeId=${encodeURIComponent(placeId)}`,
+        `${PREFIX}/events/next?place_id=${encodeURIComponent(placeId)}`,
       );
       return dto ? parseEvent(dto) : null;
     },
@@ -38,8 +38,8 @@ export function createBotEventsApi(client: ApiClient) {
     ): Promise<AnnounceableEvent[]> {
       const rows = await client.fetch<
         Array<
-          Omit<AnnounceableEvent, "startAt"> & {
-            startAt: string;
+          Omit<AnnounceableEvent, "start_at"> & {
+            start_at: string;
           }
         >
       >(
@@ -52,7 +52,7 @@ export function createBotEventsApi(client: ApiClient) {
 
     async listParticipants(eventId: string): Promise<ParticipantRow[]> {
       const rows = await client.fetch<
-        Array<Omit<ParticipantRow, "createdAt"> & { createdAt: string }>
+        Array<Omit<ParticipantRow, "created_at"> & { created_at: string }>
       >(`${PREFIX}/events/${eventId}/participants`);
       return rows.map(parseParticipant);
     },

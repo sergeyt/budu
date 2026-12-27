@@ -18,7 +18,7 @@ async function authorizeTemplate(templateId: string, userId: string) {
     throw errors.templateNotFound();
   }
   const allowed =
-    (await isSuperAdmin(userId)) || (await isPlaceAdmin(userId, tpl.placeId));
+    (await isSuperAdmin(userId)) || (await isPlaceAdmin(userId, tpl.place_id));
   if (!allowed) {
     throw errors.forbidden();
   }

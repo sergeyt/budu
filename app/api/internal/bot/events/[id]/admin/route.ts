@@ -9,10 +9,10 @@ type Params = { id?: string };
 
 const telegramUserId = z.number().int().positive();
 const ChangeCapacity = z.object({
-  telegramUserId,
+  telegram_user_id: telegramUserId,
   capacity: z.number().int().nonnegative().nullable(),
 });
-const Cancel = CancelEvent.extend({ telegramUserId });
+const Cancel = CancelEvent.extend({ telegram_user_id: telegramUserId });
 
 /** Change the number of places. */
 export const PATCH = botRoute<Params>(async (req, ctx) => {
@@ -24,7 +24,7 @@ export const PATCH = botRoute<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("event", parsed.error.flatten());
   }
-  const { telegramUserId, capacity } = parsed.data;
+  const { telegram_user_id: telegramUserId, capacity } = parsed.data;
   await requireManageableEvent(telegramUserId, eventId);
   await changeEvent(req, eventId, { capacity });
   return { ok: true };
@@ -40,7 +40,7 @@ export const DELETE = botRoute<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("cancel", parsed.error.flatten());
   }
-  const { telegramUserId, reason } = parsed.data;
+  const { telegram_user_id: telegramUserId, reason } = parsed.data;
   await requireManageableEvent(telegramUserId, eventId);
   await cancelEvent(req, eventId, reason);
   return { ok: true };

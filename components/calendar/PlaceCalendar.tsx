@@ -20,8 +20,8 @@ export type CalendarEventItem = {
   id: string;
   title: string;
   description?: string | null;
-  startAt: string;
-  durationMinutes?: number | null;
+  start_at: string;
+  duration_minutes?: number | null;
   status?: string;
 };
 
@@ -68,7 +68,11 @@ export default function PlaceCalendar({
   const mapped = useMemo(
     () =>
       events.map((e) => {
-        const { start, end } = toZoned(e.startAt, e.durationMinutes, timezone);
+        const { start, end } = toZoned(
+          e.start_at,
+          e.duration_minutes,
+          timezone,
+        );
         return {
           id: e.id,
           title: e.title,

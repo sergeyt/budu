@@ -54,14 +54,14 @@ Look for:
   CONFIRMED / RESERVED / unregistered; capacity or reserveCapacity ignored
   or misread (`null`/`undefined` means unlimited).
 - **Waitlist promotion** — cancel/unregister must promote the next RESERVED
-  user when a confirmed slot opens; order should follow `createdAt`.
+  user when a confirmed slot opens; order should follow `created_at`.
 - **Registration window** — web and bot must agree on the 24h-before-start
   rule (`lib/registration.ts` / `bot/src/services/registrationWindow.ts`).
 - **Advisory locks** (`lib/locks.ts`) — concurrent register/unregister on
   the same event must run under `pg_advisory_xact_lock`; missing lock or
   lock key collision across events.
 - **Idempotency** — double-tap register, materialize
-  `(templateId, startAt)`, announcement post per channel, callback retries.
+  `(template_id, start_at)`, announcement post per channel, callback retries.
 - **Edge cases** — zero capacity, full event + full waitlist, event in the
   past, disabled templates, missing place timezone.
 - **Broken conditionals** — wrong `null` vs `0` vs `undefined` for optional
@@ -82,10 +82,10 @@ Look for:
   `initData` (`lib/telegramInitData.ts`).
 - **Prisma queries** that race under concurrency — register/unregister should
   use transactions + advisory lock, not read-then-write without protection.
-- **`Event.startAt`** stored as `TIMESTAMP WITHOUT TIME ZONE` — treating it
+- **`Event.start_at`** stored as `TIMESTAMP WITHOUT TIME ZONE` — treating it
   as local wall time vs UTC incorrectly (especially bot materialization and
   announce scheduling).
-- **`BigInt`** for `User.telegramUserId` — JSON serialization surprises,
+- **`BigInt`** for `User.telegram_user_id` — JSON serialization surprises,
   comparing as number when ID exceeds `Number.MAX_SAFE_INTEGER`.
 - **Cascade / SetNull** behavior on template delete vs event history.
 - Notifications **blocking** the user request — sends must stay fire-and-forget
@@ -190,8 +190,8 @@ Look for:
 - **IANA timezone** on `Place` — hardcoded offsets, `Date` math without
   Luxon/`lib/templates.ts` helpers.
 - **DST transitions** — weekly template materialization around spring/fall
-  clock changes; `dayOfWeek` + `localTime` → UTC `startAt`.
-- **`announceOffsetMinutes`** — off-by-one on boundary; `0` vs default 1440.
+  clock changes; `dayOfWeek` + `local_time` → UTC `start_at`.
+- **`announce_offset_minutes`** — off-by-one on boundary; `0` vs default 1440.
 - **Channel precedence** — event > template > place
   (`lib/notifications/effectiveChannels.ts`); override accidentally ignored.
 - **Telegram Mini App URL** — `WEB_APP_BASE_URL` vs `API_BASE_URL` mismatch

@@ -22,7 +22,7 @@ export async function sendToEventChannels(eventId: string, text: string) {
       }
     } catch (err) {
       log.error("channel message failed", err, {
-        eventId,
+        event_id: eventId,
         channelType: channel.type,
       });
     }

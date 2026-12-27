@@ -23,14 +23,14 @@ export function announcementSignature(
   const ids = (rows: ParticipantRow[]) =>
     rows
       .slice(0, PARTICIPANT_LIST_LIMIT)
-      .map((p) => p.userId)
+      .map((p) => p.user_id)
       .join(",");
   return [
     event.status,
     event.title,
-    event.startAt.toISOString(),
+    event.start_at.toISOString(),
     event.capacity ?? "∞",
-    event.reserveCapacity ?? "∞",
+    event.reserve_capacity ?? "∞",
     `c${confirmed.length}:${ids(confirmed)}`,
     `r${reserved.length}:${ids(reserved)}`,
   ].join("|");
@@ -68,7 +68,7 @@ export function renderParticipantList(
     lines.push("  <i>пока никого</i>");
   } else {
     for (const p of confirmed.slice(0, limit)) {
-      lines.push(`  • ${escapeHtml(p.displayName)}`);
+      lines.push(`  • ${escapeHtml(p.display_name)}`);
     }
     if (confirmed.length > limit) {
       lines.push(`  … и ещё ${confirmed.length - limit}`);
@@ -79,7 +79,7 @@ export function renderParticipantList(
     lines.push("");
     lines.push(`⏳ <b>Резерв (${reserved.length})</b>`);
     for (const p of reserved.slice(0, limit)) {
-      lines.push(`  • ${escapeHtml(p.displayName)}`);
+      lines.push(`  • ${escapeHtml(p.display_name)}`);
     }
     if (reserved.length > limit) {
       lines.push(`  … и ещё ${reserved.length - limit}`);
@@ -100,14 +100,14 @@ export function renderAnnouncement(
     lines.push("❌ <b>Событие отменено</b>");
   }
   lines.push(
-    `🏓 <b>${escapeHtml(event.title)}</b> — ${escapeHtml(event.placeName)}`,
+    `🏓 <b>${escapeHtml(event.title)}</b> — ${escapeHtml(event.place_name)}`,
   );
-  lines.push(`🗓 ${formatEventWhen(event.startAt, event.placeTimezone)}`);
+  lines.push(`🗓 ${formatEventWhen(event.start_at, event.place_timezone)}`);
   if (event.capacity != null) {
     lines.push(
       `👥 Мест: ${confirmed.length}/${event.capacity}${
-        event.reserveCapacity
-          ? ` · резерв ${reserved.length}/${event.reserveCapacity}`
+        event.reserve_capacity
+          ? ` · резерв ${reserved.length}/${event.reserve_capacity}`
           : ""
       }`,
     );
@@ -166,7 +166,7 @@ export async function syncAnnouncements(deps: SyncDeps): Promise<void> {
 async function syncOne(deps: SyncDeps, ref: AnnouncementRef): Promise<void> {
   const sleep =
     deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
-  let shown = ref.lastSignature;
+  let shown = ref.last_signature;
 
   for (let i = 0; i < MAX_EDITS_PER_SYNC; i++) {
     const state = await deps.load();
@@ -204,9 +204,9 @@ async function syncOne(deps: SyncDeps, ref: AnnouncementRef): Promise<void> {
     shown = next;
     await deps.save({
       ...ref,
-      lastRenderedAt: new Date().toISOString(),
-      lastSignature: next,
-      ...(replyMarkup && { replyMarkup }),
+      last_rendered_at: new Date().toISOString(),
+      last_signature: next,
+      ...(replyMarkup && { reply_markup: replyMarkup }),
     });
   }
 }

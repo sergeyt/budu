@@ -30,7 +30,7 @@ export default function TgEventAdmin({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const savedStart = toDateTimeInput(event.startAt, event.placeTimezone);
+  const savedStart = toDateTimeInput(event.start_at, event.place_timezone);
 
   const open = (next: "edit" | "cancel") => {
     setTitle(event.title);
@@ -69,7 +69,7 @@ export default function TgEventAdmin({
       ...(next.description !== event.description && {
         description: next.description,
       }),
-      ...(startAt !== savedStart && { startAt }),
+      ...(startAt !== savedStart && { start_at: startAt }),
       ...(next.capacity !== event.capacity && { capacity: next.capacity }),
     };
     submit(() => onSave(changes));
@@ -112,7 +112,7 @@ export default function TgEventAdmin({
               onChange={(e) => setStartAt(e.target.value)}
             />
             <Field.HelperText>
-              {t("start_hint", { timezone: event.placeTimezone })}
+              {t("start_hint", { timezone: event.place_timezone })}
             </Field.HelperText>
           </Field.Root>
           <Field.Root>

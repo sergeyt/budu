@@ -75,7 +75,7 @@ describe("editing a place", () => {
 
   it("keeps the timezone while events are upcoming", async () => {
     const place = await makePlace();
-    const event = await makeEvent({ placeId: place.id });
+    const event = await makeEvent({ place_id: place.id });
     const move = { timezone: "Asia/Tbilisi" };
 
     const refused = await edit(place.id, move);

@@ -13,7 +13,7 @@ vi.mock("@/lib/api-auth", async () => {
       if (!store) {
         throw errors.unauthorized();
       }
-      return { session: null, userId: store.userId };
+      return { session: null, userId: store.user_id };
     },
     isSuperAdmin: async () => false,
     isPlaceAdmin: async () => false,
@@ -60,13 +60,13 @@ describe("POST /api/events/[id]/register", () => {
     expect(body.status).toBe("CONFIRMED");
 
     const stored = await prisma.registration.findFirst({
-      where: { eventId: event.id, userId: user.id },
+      where: { event_id: event.id, user_id: user.id },
     });
     expect(stored?.status).toBe("CONFIRMED");
   });
 
   it("waitlists when confirmed cap is full and reserve has room", async () => {
-    const event = await makeEvent({ capacity: 1, reserveCapacity: 5 });
+    const event = await makeEvent({ capacity: 1, reserve_capacity: 5 });
     const [u1, u2] = await makeUsers(2);
 
     const r1 = await withUser(u1.id, () => postRegister(event.id));
@@ -77,7 +77,7 @@ describe("POST /api/events/[id]/register", () => {
   });
 
   it("returns 409 when event and reserve list are both full", async () => {
-    const event = await makeEvent({ capacity: 1, reserveCapacity: 0 });
+    const event = await makeEvent({ capacity: 1, reserve_capacity: 0 });
     const [u1, u2] = await makeUsers(2);
 
     await withUser(u1.id, () => postRegister(event.id));
@@ -103,7 +103,7 @@ describe("POST /api/events/[id]/register", () => {
 
     const event = await makeEvent({
       capacity: CAPACITY,
-      reserveCapacity: RESERVE,
+      reserve_capacity: RESERVE,
     });
     const users = await makeUsers(CONCURRENCY);
 
@@ -114,10 +114,10 @@ describe("POST /api/events/[id]/register", () => {
     expect(results.every((r) => r.status === "fulfilled")).toBe(true);
 
     const confirmedCount = await prisma.registration.count({
-      where: { eventId: event.id, status: "CONFIRMED" },
+      where: { event_id: event.id, status: "CONFIRMED" },
     });
     const reservedCount = await prisma.registration.count({
-      where: { eventId: event.id, status: "RESERVED" },
+      where: { event_id: event.id, status: "RESERVED" },
     });
 
     // The advisory lock must enforce these invariants exactly.
@@ -151,13 +151,13 @@ describe("DELETE /api/events/[id]/register", () => {
     expect(body.promoted).toBe(false);
 
     const remaining = await prisma.registration.count({
-      where: { eventId: event.id, userId: user.id },
+      where: { event_id: event.id, user_id: user.id },
     });
     expect(remaining).toBe(0);
   });
 
   it("promotes the next waitlisted user when a confirmed slot frees up", async () => {
-    const event = await makeEvent({ capacity: 1, reserveCapacity: 5 });
+    const event = await makeEvent({ capacity: 1, reserve_capacity: 5 });
     const [u1, u2] = await makeUsers(2);
 
     await withUser(u1.id, () => postRegister(event.id));
@@ -173,7 +173,7 @@ describe("DELETE /api/events/[id]/register", () => {
     expect(body.promoted).toBe(true);
 
     const promoted = await prisma.registration.findFirst({
-      where: { eventId: event.id, userId: u2.id },
+      where: { event_id: event.id, user_id: u2.id },
     });
     expect(promoted?.status).toBe("CONFIRMED");
   });
@@ -197,7 +197,7 @@ describe("DELETE /api/events/[id]/register", () => {
 describe("auto-update timestamps", () => {
   it("bumps Event.updatedAt on update", async () => {
     const event = await makeEvent({ capacity: 5 });
-    const before = event.updatedAt.getTime();
+    const before = event.updated_at.getTime();
 
     // Postgres timestamp has microsecond resolution; sleep a couple ms so the
     // updated value is observably different even on very fast machines.
@@ -207,6 +207,6 @@ describe("auto-update timestamps", () => {
       where: { id: event.id },
       data: { title: "Updated" },
     });
-    expect(updated.updatedAt.getTime()).toBeGreaterThan(before);
+    expect(updated.updated_at.getTime()).toBeGreaterThan(before);
   });
 });

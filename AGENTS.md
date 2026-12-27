@@ -120,6 +120,11 @@ security details from `private/` into tracked files, commits, or PRs.
   `lib/tg-api-auth.ts`.
 - **Typed client:** browser mutations go through `lib/api.ts`, not raw
   `fetch` in components.
+- **Data fields:** snake_case, the same in Postgres, Prisma, API JSON, DTOs and
+  Zod schemas (`start_at`, `place_id`). Variables, function parameters and
+  React props stay camelCase: `{ place_id: placeId }`. `Account`, `Session`
+  and `User.emailVerified` keep the camelCase names Auth.js expects and are
+  mapped to snake_case columns.
 - **Strings:** user-facing text goes through `messages/` (web) and
   `bot/messages/` (bot); keep keys matching across locales.
 - **Comments:** only for non-obvious business logic; code should read clearly
@@ -131,7 +136,7 @@ security details from `private/` into tracked files, commits, or PRs.
 
 - FSM in `lib/registration.ts`; Postgres advisory lock per event in
   `lib/locks.ts`. Keep these invariants intact when touching sign-up flow.
-- `(userId, eventId)` is unique. Waitlist promotion follows sign-up order and
+- `(user_id, event_id)` is unique. Waitlist promotion follows sign-up order and
   happens once per freed place.
 - Web, bot, and Mini App must apply the same rules (capacity, window, event
   status) and show the same result. A repeated tap returns the current status;
@@ -141,7 +146,7 @@ security details from `private/` into tracked files, commits, or PRs.
 
 - Take the acting user from the web session, verified `initData`, or the
   internal bot API. Never trust a user id sent by a browser.
-- `User.telegramUserId` identifies a Telegram player on every surface.
+- `User.telegram_user_id` identifies a Telegram player on every surface.
   Usernames and display names are for presentation only. Resolve conflicts
   through the account-linking flow, keeping registrations and permissions.
 - Check admin rights on the server against the resource's own venue. Test both

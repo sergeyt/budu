@@ -23,7 +23,7 @@ Full E2E matrix: [`bot-test-plan.md`](bot-test-plan.md). Deploy: [`deploy/README
 Sign in on the web once, then in Postgres:
 
 ```sql
-UPDATE "User" SET role = 'SUPERADMIN' WHERE "telegramUsername" = 'you';
+UPDATE users SET role = 'SUPERADMIN' WHERE telegram_username = 'you';
 ```
 
 Accounts created through Telegram have no email. For an OAuth account, match on
@@ -98,7 +98,7 @@ Expect a post with register buttons and **📋 List**.
 | **📋 List** on phone | Mini App opens on prod; lists load |
 | Web `/?place=<placeId>` | Same event counts as the announcement |
 
-Optional: wait for cron to announce when `startAt − announceOffsetMinutes` is
+Optional: wait for cron to announce when `start_at − announce_offset_minutes` is
 reached (instead of `/announce_next`).
 
 ---

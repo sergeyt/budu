@@ -30,23 +30,23 @@ export async function refreshAnnouncements(eventId: string): Promise<void> {
           participants: participants.map(parseParticipant),
         };
       },
-      keyboard: async (ref) => ref.replyMarkup ?? null,
+      keyboard: async (ref) => ref.reply_markup ?? null,
       edit: (ref, html, replyMarkup) =>
         editTelegramMessage({
-          chatId: ref.chatId,
-          messageId: ref.messageId,
+          chatId: ref.chat_id,
+          messageId: ref.message_id,
           html,
           replyMarkup,
         }),
       save: (ref) => upsertAnnouncement(eventId, ref),
       onError: (ref, err) =>
         log.error("announcement edit failed", err, {
-          eventId,
-          chatId: ref.chatId,
-          messageId: ref.messageId,
+          event_id: eventId,
+          chat_id: ref.chat_id,
+          message_id: ref.message_id,
         }),
     });
   } catch (err) {
-    log.error("refreshAnnouncements failed", err, { eventId });
+    log.error("refreshAnnouncements failed", err, { event_id: eventId });
   }
 }

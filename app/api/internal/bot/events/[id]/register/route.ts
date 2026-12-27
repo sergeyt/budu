@@ -11,7 +11,7 @@ import { z } from "zod";
 type Params = { id?: string };
 
 const Body = z.object({
-  userId: z.string().min(1),
+  user_id: z.string().min(1),
 });
 
 export const POST = botRoute<Params>(async (req, ctx) => {
@@ -23,7 +23,7 @@ export const POST = botRoute<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("register", parsed.error.flatten());
   }
-  return await registerUserForEvent(eventId, parsed.data.userId);
+  return await registerUserForEvent(eventId, parsed.data.user_id);
 });
 
 export const DELETE = botRoute<Params>(async (req, ctx) => {
@@ -35,8 +35,8 @@ export const DELETE = botRoute<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("register", parsed.error.flatten());
   }
-  const outcome = await cancelRegistration(eventId, parsed.data.userId);
-  const { promotedUserId } = outcome;
+  const outcome = await cancelRegistration(eventId, parsed.data.user_id);
+  const { promoted_user_id: promotedUserId } = outcome;
   if (promotedUserId) {
     after(() => notifyPromoted({ req, eventId, userId: promotedUserId }));
   }

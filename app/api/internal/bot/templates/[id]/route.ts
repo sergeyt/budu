@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 type Params = { id?: string };
 
 const Body = z.object({
-  telegramUserId: z.number().int().positive(),
+  telegram_user_id: z.number().int().positive(),
   enabled: z.boolean(),
 });
 
@@ -21,15 +21,15 @@ export const PATCH = botRoute<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("template", parsed.error.flatten());
   }
-  const { telegramUserId, enabled } = parsed.data;
+  const { telegram_user_id: telegramUserId, enabled } = parsed.data;
   const template = await prisma.eventTemplate.findUnique({
     where: { id },
-    select: { placeId: true },
+    select: { place_id: true },
   });
   if (!template) {
     throw errors.templateNotFound();
   }
-  if (!(await isTelegramUserPlaceAdmin(telegramUserId, template.placeId))) {
+  if (!(await isTelegramUserPlaceAdmin(telegramUserId, template.place_id))) {
     throw errors.forbidden();
   }
   await prisma.eventTemplate.update({ where: { id }, data: { enabled } });

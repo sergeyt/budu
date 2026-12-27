@@ -47,7 +47,7 @@ export function createWebPlacesApi(client: ApiClient) {
     update: (id: string, body: UpdatePlaceBody) =>
       client.fetch<WebPlace>(`/api/places/${id}`, { method: "PATCH", body }),
     addAdmin: (placeId: string, body: AddPlaceAdminBody) =>
-      client.fetch<{ id: string; userId: string; placeId: string }>(
+      client.fetch<{ id: string; user_id: string; place_id: string }>(
         `/api/places/${placeId}/admins`,
         { method: "POST", body },
       ),

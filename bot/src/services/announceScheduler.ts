@@ -7,16 +7,16 @@ export type AnnounceSchedulerResult = {
   scanned: number;
   posted: number;
   skipped: number;
-  errors: Array<{ eventId: string; chatId: string; error: string }>;
+  errors: Array<{ event_id: string; chat_id: string; error: string }>;
 };
 
 function announcedChatIds(event: AnnounceableEvent): Set<string> {
   const refs = event.announcements ?? [];
-  return new Set(refs.map((r) => r.chatId));
+  return new Set(refs.map((r) => r.chat_id));
 }
 
 /**
- * Post announcements for every event whose `startAt - announceOffsetMinutes`
+ * Post announcements for every event whose `start_at - announce_offset_minutes`
  * has passed. Skips channels that already have a live message recorded in
  * `Event.announcements` so the cron tick is idempotent.
  */
@@ -50,8 +50,8 @@ export async function postDueAnnouncements(
         done.add(ch.target);
       } catch (err) {
         result.errors.push({
-          eventId: event.id,
-          chatId: ch.target,
+          event_id: event.id,
+          chat_id: ch.target,
           error: err instanceof Error ? err.message : String(err),
         });
       }

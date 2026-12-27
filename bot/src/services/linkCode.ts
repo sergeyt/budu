@@ -7,8 +7,8 @@ import { loadConfig } from "@/config.ts";
  *
  * Format: `<base64url(payload)>.<base64url(HMAC-SHA256(payload))>` where
  * payload is either:
- *   - place: `{"placeId":"...","exp":<unix-seconds>}`
- *   - user:  `{"kind":"user","userId":"...","exp":<unix-seconds>}`
+ *   - place: `{"place_id":"...","exp":<unix-seconds>}`
+ *   - user:  `{"kind":"user","user_id":"...","exp":<unix-seconds>}`
  */
 
 const encoder = new TextEncoder();
@@ -109,7 +109,7 @@ export async function createLinkCode(
   ttlSeconds: number = 15 * 60,
 ): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
-  return await signPayload({ placeId, exp });
+  return await signPayload({ place_id: placeId, exp });
 }
 
 export async function createUserLinkCode(
@@ -117,15 +117,15 @@ export async function createUserLinkCode(
   ttlSeconds: number = 15 * 60,
 ): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
-  return await signPayload({ kind: "user", userId, exp });
+  return await signPayload({ kind: "user", user_id: userId, exp });
 }
 
 export type LinkVerifyResult =
-  | { ok: true; placeId: string }
+  | { ok: true; place_id: string }
   | { ok: false; error: string };
 
 export type UserLinkVerifyResult =
-  | { ok: true; userId: string }
+  | { ok: true; user_id: string }
   | { ok: false; error: string };
 
 export async function verifyLinkCode(code: string): Promise<LinkVerifyResult> {
@@ -137,19 +137,19 @@ export async function verifyLinkCode(code: string): Promise<LinkVerifyResult> {
   }
   const parsed = verified.payload as {
     kind?: unknown;
-    placeId?: unknown;
+    place_id?: unknown;
     exp?: unknown;
   };
   if (parsed.kind === "user") {
     return { ok: false, error: "Invalid payload" };
   }
-  const placeId = typeof parsed.placeId === "string" ? parsed.placeId : null;
+  const placeId = typeof parsed.place_id === "string" ? parsed.place_id : null;
   const exp = typeof parsed.exp === "number" ? parsed.exp : null;
   if (!placeId || !exp) return { ok: false, error: "Invalid payload" };
   if (exp < Math.floor(Date.now() / 1000)) {
     return { ok: false, error: "Code expired" };
   }
-  return { ok: true, placeId };
+  return { ok: true, place_id: placeId };
 }
 
 export async function verifyUserLinkCode(
@@ -163,17 +163,17 @@ export async function verifyUserLinkCode(
   }
   const parsed = verified.payload as {
     kind?: unknown;
-    userId?: unknown;
+    user_id?: unknown;
     exp?: unknown;
   };
   if (parsed.kind !== "user") {
     return { ok: false, error: "Invalid payload" };
   }
-  const userId = typeof parsed.userId === "string" ? parsed.userId : null;
+  const userId = typeof parsed.user_id === "string" ? parsed.user_id : null;
   const exp = typeof parsed.exp === "number" ? parsed.exp : null;
   if (!userId || !exp) return { ok: false, error: "Invalid payload" };
   if (exp < Math.floor(Date.now() / 1000)) {
     return { ok: false, error: "Code expired" };
   }
-  return { ok: true, userId };
+  return { ok: true, user_id: userId };
 }

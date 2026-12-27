@@ -45,7 +45,7 @@ async function handleEventDeepLink(
 
   await api.users.findOrCreateTelegram(from.id, {
     username: from.username,
-    firstName: from.first_name,
+    first_name: from.first_name,
   });
 
   const event = await api.events.findById(eventId);
@@ -55,12 +55,12 @@ async function handleEventDeepLink(
   }
 
   const payload = await buildAnnouncement(event, {
-    chatId: ctx.chat?.id ?? from.id,
+    chat_id: ctx.chat?.id ?? from.id,
     botUsername: bot.botInfo.username!,
   });
   const hint = event.status === "CANCELLED"
     ? tr(ctx, "registration.event_cancelled")
-    : canRegisterNow(event.startAt)
+    : canRegisterNow(event.start_at)
     ? tr(ctx, "start.register_open")
     : tr(ctx, "start.register_closed");
 
@@ -77,7 +77,7 @@ export function handleStart(bot: Bot<BotContext>) {
     const payload = parseStartPayload(ctx.message?.text);
     const login = parseLoginPayload(payload);
     if (login) {
-      await handleLogin(ctx, login.eventId);
+      await handleLogin(ctx, login.event_id);
       return;
     }
 
@@ -99,7 +99,7 @@ export function handleStart(bot: Bot<BotContext>) {
     if (from) {
       await api.users.findOrCreateTelegram(from.id, {
         username: from.username,
-        firstName: from.first_name,
+        first_name: from.first_name,
       });
     }
 

@@ -39,6 +39,7 @@ const {
       delete: deleteAdmin,
       update: updateAdmin,
     },
+    booking: { updateMany: vi.fn() },
   };
   const transaction = vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx));
   return {
@@ -69,9 +70,9 @@ function row(
     id: string;
     name: string | null;
     email: string | null;
-    telegramUserId: bigint | null;
-    telegramUsername: string | null;
-    telegramFirstName: string | null;
+    telegram_user_id: bigint | null;
+    telegram_username: string | null;
+    telegram_first_name: string | null;
     accounts: number;
   }>,
 ) {
@@ -79,9 +80,9 @@ function row(
     id: partial.id ?? "user_1",
     name: partial.name ?? "Ada",
     email: partial.email ?? null,
-    telegramUserId: partial.telegramUserId ?? null,
-    telegramUsername: partial.telegramUsername ?? null,
-    telegramFirstName: partial.telegramFirstName ?? null,
+    telegram_user_id: partial.telegram_user_id ?? null,
+    telegram_username: partial.telegram_username ?? null,
+    telegram_first_name: partial.telegram_first_name ?? null,
     _count: { accounts: partial.accounts ?? 0 },
   };
 }
@@ -104,30 +105,30 @@ describe("linkTelegramAccount", () => {
         id: "web_user",
         email: "a@b.c",
         accounts: 1,
-        telegramUserId: 42n,
-        telegramUsername: "ada",
-        telegramFirstName: "Ada",
+        telegram_user_id: 42n,
+        telegram_username: "ada",
+        telegram_first_name: "Ada",
       }),
     );
 
     const result = await linkTelegramAccount({
       code,
-      telegramUserId: 42,
+      telegram_user_id: 42,
       username: "ada",
-      firstName: "Ada",
+      first_name: "Ada",
     });
 
     expect(result).toEqual({
       id: "web_user",
       name: "Ada",
-      telegramUserId: "42",
-      telegramUsername: "ada",
-      telegramFirstName: "Ada",
+      telegram_user_id: "42",
+      telegram_username: "ada",
+      telegram_first_name: "Ada",
     });
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "web_user" },
-        data: expect.objectContaining({ telegramUserId: 42n }),
+        data: expect.objectContaining({ telegram_user_id: 42n }),
       }),
     );
   });
@@ -139,7 +140,7 @@ describe("linkTelegramAccount", () => {
         id: "web_user",
         email: "a@b.c",
         accounts: 1,
-        telegramUserId: 42n,
+        telegram_user_id: 42n,
       }),
     );
     update.mockResolvedValueOnce(
@@ -147,19 +148,19 @@ describe("linkTelegramAccount", () => {
         id: "web_user",
         email: "a@b.c",
         accounts: 1,
-        telegramUserId: 42n,
-        telegramUsername: "ada",
-        telegramFirstName: "Ada",
+        telegram_user_id: 42n,
+        telegram_username: "ada",
+        telegram_first_name: "Ada",
       }),
     );
 
     const result = await linkTelegramAccount({
       code,
-      telegramUserId: 42,
+      telegram_user_id: 42,
       username: "ada",
-      firstName: "Ada",
+      first_name: "Ada",
     });
-    expect(result.telegramUserId).toBe("42");
+    expect(result.telegram_user_id).toBe("42");
     expect(findUnique).toHaveBeenCalledTimes(1);
   });
 
@@ -170,12 +171,12 @@ describe("linkTelegramAccount", () => {
         id: "web_user",
         email: "a@b.c",
         accounts: 1,
-        telegramUserId: 99n,
+        telegram_user_id: 99n,
       }),
     );
 
     await expect(
-      linkTelegramAccount({ code, telegramUserId: 42 }),
+      linkTelegramAccount({ code, telegram_user_id: 42 }),
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
@@ -190,12 +191,12 @@ describe("linkTelegramAccount", () => {
           id: "other_oauth",
           email: "x@y.z",
           accounts: 1,
-          telegramUserId: 42n,
+          telegram_user_id: 42n,
         }),
       );
 
     await expect(
-      linkTelegramAccount({ code, telegramUserId: 42 }),
+      linkTelegramAccount({ code, telegram_user_id: 42 }),
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
@@ -204,7 +205,7 @@ describe("linkTelegramAccount", () => {
     const target = row({ id: "web_user", email: "a@b.c", accounts: 1 });
     const orphan = row({
       id: "tg_orphan",
-      telegramUserId: 42n,
+      telegram_user_id: 42n,
       accounts: 0,
     });
     findUnique.mockResolvedValueOnce(target).mockResolvedValueOnce(orphan);
@@ -215,39 +216,39 @@ describe("linkTelegramAccount", () => {
           id: "web_user",
           email: "a@b.c",
           accounts: 1,
-          telegramUserId: 42n,
-          telegramUsername: "ada",
+          telegram_user_id: 42n,
+          telegram_username: "ada",
         }),
       );
-    findManyRegs.mockResolvedValueOnce([{ id: "reg1", eventId: "ev1" }]);
+    findManyRegs.mockResolvedValueOnce([{ id: "reg1", event_id: "ev1" }]);
     findUniqueReg.mockResolvedValueOnce(null);
     updateReg.mockResolvedValueOnce({});
-    findManyAdmins.mockResolvedValueOnce([{ id: "pa1", placeId: "pl1" }]);
+    findManyAdmins.mockResolvedValueOnce([{ id: "pa1", place_id: "pl1" }]);
     findUniqueAdmin.mockResolvedValueOnce(null);
     updateAdmin.mockResolvedValueOnce({});
     deleteUser.mockResolvedValueOnce({});
 
     const result = await linkTelegramAccount({
       code,
-      telegramUserId: 42,
+      telegram_user_id: 42,
       username: "ada",
     });
 
-    expect(result.telegramUserId).toBe("42");
+    expect(result.telegram_user_id).toBe("42");
     expect(updateReg).toHaveBeenCalledWith({
       where: { id: "reg1" },
-      data: { userId: "web_user" },
+      data: { user_id: "web_user" },
     });
     expect(updateAdmin).toHaveBeenCalledWith({
       where: { id: "pa1" },
-      data: { userId: "web_user" },
+      data: { user_id: "web_user" },
     });
     expect(deleteUser).toHaveBeenCalledWith({ where: { id: "tg_orphan" } });
   });
 
   it("rejects a bad code", async () => {
     await expect(
-      linkTelegramAccount({ code: "not-a-code", telegramUserId: 42 }),
+      linkTelegramAccount({ code: "not-a-code", telegram_user_id: 42 }),
     ).rejects.toBeInstanceOf(BadRequestError);
   });
 
@@ -255,7 +256,7 @@ describe("linkTelegramAccount", () => {
     const code = createUserLinkCode("missing");
     findUnique.mockResolvedValueOnce(null);
     await expect(
-      linkTelegramAccount({ code, telegramUserId: 42 }),
+      linkTelegramAccount({ code, telegram_user_id: 42 }),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 });

@@ -6,7 +6,7 @@ vi.mock("@/lib/api-auth", async () => {
   return {
     requireUser: async () => ({
       session: null,
-      userId: userALS.getStore()?.userId,
+      userId: userALS.getStore()?.user_id,
     }),
   };
 });
@@ -74,7 +74,7 @@ afterEach(async () => {
 
 describe("Mini App registration", () => {
   it("signs up, repeats safely, and cancels the Telegram user", async () => {
-    const event = await makeEvent({ capacity: 1, reserveCapacity: 1 });
+    const event = await makeEvent({ capacity: 1, reserve_capacity: 1 });
     const status = async (res: Response) => (await res.json()).myStatus;
 
     expect(await status(await GET(as("GET", NINO), ctx(event.id)))).toBeNull();
@@ -97,7 +97,7 @@ describe("Mini App registration", () => {
     const left = await (await DELETE(as("DELETE", NINO), ctx(event.id))).json();
     expect(left.myStatus).toBeNull();
     expect(left.participants).toMatchObject([
-      { displayName: "Gio", status: "CONFIRMED" },
+      { display_name: "Gio", status: "CONFIRMED" },
     ]);
   });
 
@@ -116,7 +116,7 @@ describe("Mini App registration", () => {
   });
 
   it("explains a refusal with a code", async () => {
-    const event = await makeEvent({ capacity: 0, reserveCapacity: 0 });
+    const event = await makeEvent({ capacity: 0, reserve_capacity: 0 });
     const res = await POST(as("POST", NINO), ctx(event.id));
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("EVENT_AND_RESERVE_FULL");
@@ -131,7 +131,7 @@ async function telegramUser(
   const { id } = await makeUser({ name: user.first_name, role });
   await prisma.user.update({
     where: { id },
-    data: { telegramUserId: BigInt(user.id) },
+    data: { telegram_user_id: BigInt(user.id) },
   });
   if (placeId) {
     await makePlaceAdmin(id, placeId);
@@ -152,29 +152,29 @@ describe("Mini App editing", () => {
 
   it("lets the place's admin edit and cancel, once", async () => {
     const event = await makeEvent({ title: "Old", capacity: 1 });
-    await telegramUser(NINO, { placeId: event.placeId });
+    await telegramUser(NINO, { placeId: event.place_id });
 
     const seen = await (await GET(as("GET", NINO), ctx(event.id))).json();
     expect(seen.canEdit).toBe(true);
 
     const edited = await edit(event.id, NINO, {
       title: "New",
-      startAt: "2030-01-01T19:00",
-      placeId: "elsewhere",
+      start_at: "2030-01-01T19:00",
+      place_id: "elsewhere",
     });
     expect(edited.status).toBe(200);
     expect((await edited.json()).event).toMatchObject({
       title: "New",
       capacity: 1,
       // 19:00 in Moscow, the place's zone.
-      startAt: "2030-01-01T16:00:00.000Z",
-      placeId: event.placeId,
+      start_at: "2030-01-01T16:00:00.000Z",
+      place_id: event.place_id,
     });
 
     const cancelled = await cancel(event.id, NINO);
     expect((await cancelled.json()).event.status).toBe("CANCELLED");
     expect(await prisma.event.findUnique({ where: { id: event.id } })).toEqual(
-      expect.objectContaining({ cancelReason: "No hall" }),
+      expect.objectContaining({ cancel_reason: "No hall" }),
     );
     expect((await cancel(event.id, NINO)).status).not.toBe(200);
     expect((await edit(event.id, NINO, { title: "X" })).status).not.toBe(200);
@@ -211,8 +211,8 @@ describe("Mini App editing", () => {
   });
 
   it("gives a new place to the first player waiting", async () => {
-    const event = await makeEvent({ capacity: 1, reserveCapacity: 2 });
-    await telegramUser(NINO, { placeId: event.placeId });
+    const event = await makeEvent({ capacity: 1, reserve_capacity: 2 });
+    await telegramUser(NINO, { placeId: event.place_id });
     await POST(as("POST", NINO), ctx(event.id));
     await POST(as("POST", GIO), ctx(event.id));
     const { participants } = await (
@@ -242,21 +242,21 @@ describe("Mini App calendar", () => {
     const a = await makePlace({ name: "A club" });
     const b = await makePlace({ name: "B club" });
     const later = await makeEvent({
-      placeId: b.id,
-      startAt: new Date(Date.now() + 3 * day),
+      place_id: b.id,
+      start_at: new Date(Date.now() + 3 * day),
     });
-    const soon = await makeEvent({ placeId: b.id });
+    const soon = await makeEvent({ place_id: b.id });
     const off = await makeEvent({
-      placeId: b.id,
-      startAt: new Date(Date.now() + 2 * day),
+      place_id: b.id,
+      start_at: new Date(Date.now() + 2 * day),
     });
     await prisma.event.update({
       where: { id: off.id },
       data: { status: "CANCELLED" },
     });
     await makeEvent({
-      placeId: b.id,
-      startAt: new Date(Date.now() - 2 * day),
+      place_id: b.id,
+      start_at: new Date(Date.now() - 2 * day),
     });
     await telegramUser(NINO, { placeId: b.id });
     await telegramUser(GIO, { placeId: a.id });
@@ -282,16 +282,16 @@ describe("waitlist promotion message", () => {
     const event = await makeEvent({
       title: "Friday",
       capacity: 1,
-      reserveCapacity: 1,
-      startAt: new Date(Date.now() + 60 * 60 * 1000),
+      reserve_capacity: 1,
+      start_at: new Date(Date.now() + 60 * 60 * 1000),
     });
     const place = await prisma.place.update({
-      where: { id: event.placeId },
+      where: { id: event.place_id },
       data: { timezone: "Asia/Tbilisi" },
     });
     const leaver = await makeUser({ name: "Leaver" });
     await prisma.registration.create({
-      data: { eventId: event.id, userId: leaver.id },
+      data: { event_id: event.id, user_id: leaver.id },
     });
     await POST(as("POST", GIO), ctx(event.id));
     await flushAfter();
@@ -308,7 +308,7 @@ describe("waitlist promotion message", () => {
             new NextRequest("http://localhost/x", {
               method: "DELETE",
               headers: { authorization: "Bearer integration-bot-token" },
-              body: JSON.stringify({ userId: leaver.id }),
+              body: JSON.stringify({ user_id: leaver.id }),
             }),
             ctx(event.id),
           );
@@ -320,7 +320,7 @@ describe("waitlist promotion message", () => {
     expect(sent[0].chat_id).toBe(String(GIO.id));
     expect(sent[0].text).toContain("Friday");
     expect(sent[0].text).toContain(place.name);
-    const time = event.startAt.toLocaleTimeString("ru-RU", {
+    const time = event.start_at.toLocaleTimeString("ru-RU", {
       hour: "2-digit",
       minute: "2-digit",
       timeZone: "Asia/Tbilisi",

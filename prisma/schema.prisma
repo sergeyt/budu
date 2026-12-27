@@ -9,47 +9,55 @@ datasource db {
 enum RegistrationStatus {
   CONFIRMED
   RESERVED
+
+  @@map("registration_status")
 }
 
 enum UserRole {
   USER
   SUPERADMIN
+
+  @@map("user_role")
 }
 
 model User {
-  id                String         @id @default(cuid())
-  name              String?
-  email             String?        @unique
-  emailVerified     DateTime?
-  image             String?
-  rttfProfileUrl    String?
-  role              UserRole       @default(USER)
+  id                  String         @id @default(cuid())
+  name                String?
+  email               String?        @unique
+  emailVerified       DateTime?      @map("email_verified")
+  image               String?
+  rttf_profile_url    String?
+  role                UserRole       @default(USER)
   // Populated when the user registers via the Telegram bot (or links their
   // web account through the bot). Bot-only users have a User row with all
-  // OAuth fields null and telegramUserId set.
-  telegramUserId    BigInt?        @unique
-  telegramUsername  String?
-  telegramFirstName String?
+  // OAuth fields null and telegram_user_id set.
+  telegram_user_id    BigInt?        @unique
+  telegram_username   String?
+  telegram_first_name String?
   // Optional username/password for test/dev login (AUTH_PASSWORD_LOGIN).
   // Telegram and OAuth users leave both null.
-  username          String?        @unique
-  passwordHash      String?
+  username            String?        @unique
+  password_hash       String?
   // Interface language ("ru" | "en"); null until the user picks one.
-  locale            String?
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @default(now()) @updatedAt
-  accounts          Account[]
-  sessions          Session[]
-  registrations     Registration[]
-  adminPlaces       PlaceAdmin[]
+  locale              String?
+  created_at          DateTime       @default(now())
+  updated_at          DateTime       @default(now()) @updatedAt
+  accounts            Account[]
+  sessions            Session[]
+  registrations       Registration[]
+  admin_places        PlaceAdmin[]
+  bookings            Booking[]      @relation("BookingUser")
+  created_bookings    Booking[]      @relation("BookingCreator")
+
+  @@map("users")
 }
 
 model Account {
   id                String  @id @default(cuid())
-  userId            String
+  userId            String  @map("user_id")
   type              String
   provider          String
-  providerAccountId String
+  providerAccountId String  @map("provider_account_id")
   refresh_token     String? @db.Text
   access_token      String? @db.Text
   expires_at        Int?
@@ -61,173 +69,197 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
+  @@map("accounts")
 }
 
 model Session {
   id           String   @id @default(cuid())
-  sessionToken String   @unique
-  userId       String
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
   expires      DateTime
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
 }
 
 model Place {
-  id           String                     @id @default(cuid())
-  name         String                     @unique
-  location     String?
-  description  String?
-  infoUrl      String?
+  id            String                     @id @default(cuid())
+  name          String                     @unique
+  location      String?
+  description   String?
+  info_url      String?
   // IANA timezone for the place's physical location (e.g. "Europe/Moscow",
   // "Asia/Tbilisi"). Event templates inherit this when materializing into
-  // concrete UTC `Event.startAt` instants. Stored on Place (not template)
+  // concrete UTC `Event.start_at` instants. Stored on Place (not template)
   // because a place has one location and thus one canonical zone.
-  timezone     String                     @default("Europe/Moscow")
-  createdAt    DateTime                   @default(now())
-  updatedAt    DateTime                   @default(now()) @updatedAt
-  events       Event[]
-  templates    EventTemplate[]
-  admins       PlaceAdmin[]
-  adminInvites PlaceAdminInvite[]
+  timezone      String                     @default("Europe/Moscow")
+  created_at    DateTime                   @default(now())
+  updated_at    DateTime                   @default(now()) @updatedAt
+  events        Event[]
+  templates     EventTemplate[]
+  admins        PlaceAdmin[]
+  admin_invites PlaceAdminInvite[]
   // default channels under for all events for this place
-  channels     PlaceNotificationChannel[]
+  channels      PlaceNotificationChannel[]
+
+  // Resource booking; stays off until an admin turns it on.
+  booking_enabled               Boolean        @default(false)
+  booking_days_ahead            Int            @default(14)
+  // Upcoming active bookings one player may hold here.
+  max_bookings_per_user         Int            @default(3)
+  // How long before the start a player can still cancel.
+  booking_cancel_cutoff_minutes Int            @default(120)
+  resources                     Resource[]
+  booking_hours                 BookingHours[]
+
+  @@map("places")
 }
 
 model PlaceAdmin {
-  id        String   @id @default(cuid())
-  userId    String
-  placeId   String
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  user_id    String
+  place_id   String
+  created_at DateTime @default(now())
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  place Place @relation(fields: [place_id], references: [id], onDelete: Cascade)
 
-  @@unique([userId, placeId])
+  @@unique([user_id, place_id])
+  @@map("place_admins")
 }
 
 /// Single-use link that makes whoever opens it in the bot a place admin.
 model PlaceAdminInvite {
   // SHA-256 of the token in the link; the token itself is never stored.
-  tokenHash String    @id
-  placeId   String
-  place     Place     @relation(fields: [placeId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
+  token_hash String    @id
+  place_id   String
+  place      Place     @relation(fields: [place_id], references: [id], onDelete: Cascade)
+  expires_at DateTime
+  used_at    DateTime?
+  created_at DateTime  @default(now())
+
+  @@map("place_admin_invites")
 }
 
 enum EventStatus {
   SCHEDULED
   CANCELLED
+
+  @@map("event_status")
 }
 
 model Event {
-  id              String                     @id @default(cuid())
-  title           String
-  description     String?
+  id               String                     @id @default(cuid())
+  title            String
+  description      String?
   // it could be also used for RTTF tournaments
-  infoUrl         String?
-  startAt         DateTime
+  info_url         String?
+  start_at         DateTime
   // event length in minutes; nullable so callers can opt out
-  durationMinutes Int?                       @default(60)
-  status          EventStatus                @default(SCHEDULED)
-  cancelReason    String?
-  cancelledAt     DateTime?
-  placeId         String
-  place           Place                      @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  duration_minutes Int?                       @default(60)
+  status           EventStatus                @default(SCHEDULED)
+  cancel_reason    String?
+  cancelled_at     DateTime?
+  place_id         String
+  place            Place                      @relation(fields: [place_id], references: [id], onDelete: Cascade)
   // Set when an event was materialized from a recurring template.
   // SetNull (not Cascade) so deleting a template doesn't wipe history.
-  templateId      String?
-  template        EventTemplate?             @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  template_id      String?
+  template         EventTemplate?             @relation(fields: [template_id], references: [id], onDelete: SetNull)
   // The template's time this event was made for. Stays put when the event is
   // moved, so the template doesn't create the original again.
-  templateSlot    DateTime?
+  template_slot    DateTime?
   // Records every live announcement posted for this event so the bot can
   // edit the same message instead of reposting. Shape:
-  //   [{ chatId: string, messageId: number, lastRenderedAt: string,
-  //      lastSignature: string }]
-  // chatId is stored as string to keep big chat ids out of JSON number land.
-  announcements   Json?
-  createdAt       DateTime                   @default(now())
-  updatedAt       DateTime                   @default(now()) @updatedAt
-  capacity        Int?
-  reserveCapacity Int?
-  regs            Registration[]
-  channels        EventNotificationChannel[] // overrides/additions specific to this event
+  //   [{ chat_id: string, message_id: number, last_rendered_at: string,
+  //      last_signature: string }]
+  // chat_id is stored as string to keep big chat ids out of JSON number land.
+  announcements    Json?
+  created_at       DateTime                   @default(now())
+  updated_at       DateTime                   @default(now()) @updatedAt
+  capacity         Int?
+  reserve_capacity Int?
+  regs             Registration[]
+  channels         EventNotificationChannel[] // overrides/additions specific to this event
 
-  @@unique([templateId, startAt])
-  @@unique([templateId, templateSlot])
-  @@index([placeId, startAt])
-  @@index([placeId, status, startAt])
+  @@unique([template_id, start_at])
+  @@unique([template_id, template_slot])
+  @@index([place_id, start_at])
+  @@index([place_id, status, start_at])
+  @@map("events")
 }
 
 /// Weekly recurring "show" run by a place. A scheduler materializes one
 /// `Event` row per occurrence ahead of time and the bot posts an
-/// announcement to the configured channels at `startAt -
-/// announceOffsetMinutes`.
+/// announcement to the configured channels at `start_at -
+/// announce_offset_minutes`.
 ///
-/// Time is decomposed into (daysOfWeek, localTime, place.timezone). The
-/// materializer converts that to a UTC `Event.startAt`; the timezone
+/// Time is decomposed into (days_of_week, local_time, place.timezone). The
+/// materializer converts that to a UTC `Event.start_at`; the timezone
 /// lives on Place rather than here so all templates at one venue share
 /// it and admins can't typo it per-template.
 model EventTemplate {
-  id                    String                             @id @default(cuid())
-  placeId               String
-  place                 Place                              @relation(fields: [placeId], references: [id], onDelete: Cascade)
-  title                 String
-  description           String?
-  infoUrl               String?
+  id                      String                             @id @default(cuid())
+  place_id                String
+  place                   Place                              @relation(fields: [place_id], references: [id], onDelete: Cascade)
+  title                   String
+  description             String?
+  info_url                String?
   // ISO weekdays: 1 = Monday … 7 = Sunday (matches Luxon's `weekday`),
   // sorted and unique; all seven = every day.
-  daysOfWeek            Int[]
+  days_of_week            Int[]
   // Local time of day in `place.timezone`. Postgres TIME(0) rejects
   // invalid values at insert; Prisma surfaces it as a Date whose date
   // portion is the epoch — extract HH:MM:SS at the materializer.
-  localTime             DateTime                           @db.Time(0)
-  durationMinutes       Int?                               @default(60)
-  capacity              Int?
-  reserveCapacity       Int?
-  // How many minutes before startAt to post the announcement.
+  local_time              DateTime                           @db.Time(0)
+  duration_minutes        Int?                               @default(60)
+  capacity                Int?
+  reserve_capacity        Int?
+  // How many minutes before start_at to post the announcement.
   // Default 24h. 0 = post immediately on materialization.
-  announceOffsetMinutes Int                                @default(1440)
-  enabled               Boolean                            @default(true)
-  createdAt             DateTime                           @default(now())
-  updatedAt             DateTime                           @default(now()) @updatedAt
-  events                Event[]
+  announce_offset_minutes Int                                @default(1440)
+  enabled                 Boolean                            @default(true)
+  created_at              DateTime                           @default(now())
+  updated_at              DateTime                           @default(now()) @updatedAt
+  events                  Event[]
   // Per-template overrides; otherwise the bot falls back to the place's
   // channels via the same precedence rule used at event level.
-  channels              EventTemplateNotificationChannel[]
+  channels                EventTemplateNotificationChannel[]
 
-  @@index([placeId, enabled])
+  @@index([place_id, enabled])
+  @@map("event_templates")
 }
 
 model EventTemplateNotificationChannel {
-  id         String                  @id @default(cuid())
-  templateId String
-  template   EventTemplate           @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  type       NotificationChannelType
-  target     String
-  meta       Json?
-  label      String?
+  id          String                  @id @default(cuid())
+  template_id String
+  template    EventTemplate           @relation(fields: [template_id], references: [id], onDelete: Cascade)
+  type        NotificationChannelType
+  target      String
+  meta        Json?
+  label       String?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now()) @updatedAt
 
-  @@unique([templateId, type, target])
+  @@unique([template_id, type, target])
+  @@map("event_template_notification_channels")
 }
 
 model Registration {
-  id        String             @id @default(cuid())
-  userId    String
-  eventId   String
-  status    RegistrationStatus @default(CONFIRMED)
-  createdAt DateTime           @default(now())
+  id         String             @id @default(cuid())
+  user_id    String
+  event_id   String
+  status     RegistrationStatus @default(CONFIRMED)
+  created_at DateTime           @default(now())
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [event_id], references: [id], onDelete: Cascade)
 
-  @@unique([userId, eventId])
-  @@index([eventId, status, createdAt])
+  @@unique([user_id, event_id])
+  @@index([event_id, status, created_at])
+  @@map("registrations")
 }
 
 enum NotificationChannelType {
@@ -237,36 +269,126 @@ enum NotificationChannelType {
   MAX
   EMAIL
   WEBHOOK
+
+  @@map("notification_channel_type")
 }
 
 model PlaceNotificationChannel {
-  id      String                  @id @default(cuid())
-  placeId String
-  place   Place                   @relation(fields: [placeId], references: [id], onDelete: Cascade)
-  type    NotificationChannelType
+  id       String                  @id @default(cuid())
+  place_id String
+  place    Place                   @relation(fields: [place_id], references: [id], onDelete: Cascade)
+  type     NotificationChannelType
   // For TELEGRAM, store chat id as string; for WEBHOOK, store URL; for EMAIL, store address.
-  target  String
+  target   String
   // optional metadata (JSON) if you need parse_mode, thread ids, etc.
-  meta    Json?
-  label   String?
+  meta     Json?
+  label    String?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now()) @updatedAt
 
-  @@unique([placeId, type, target]) // prevents duplicates in same scope
+  @@unique([place_id, type, target]) // prevents duplicates in same scope
+  @@map("place_notification_channels")
 }
 
 model EventNotificationChannel {
-  id      String                  @id @default(cuid())
-  eventId String
-  event   Event                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  type    NotificationChannelType
-  target  String
-  meta    Json?
-  label   String?
+  id       String                  @id @default(cuid())
+  event_id String
+  event    Event                   @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  type     NotificationChannelType
+  target   String
+  meta     Json?
+  label    String?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now()) @updatedAt
 
-  @@unique([eventId, type, target])
+  @@unique([event_id, type, target])
+  @@map("event_notification_channels")
+}
+
+/// Something one party takes for a time range: a table, a court, a hall.
+/// All resources of a place are of one sort and share its booking settings.
+model Resource {
+  id         String    @id @default(cuid())
+  place_id   String
+  place      Place     @relation(fields: [place_id], references: [id], onDelete: Cascade)
+  // As the club calls it, e.g. "Table 3"; not translated.
+  name       String
+  sort_order Int       @default(0)
+  // Switch off instead of deleting, so past bookings stay.
+  active     Boolean   @default(true)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+  bookings   Booking[]
+
+  @@unique([place_id, name])
+  @@map("resources")
+}
+
+/// When a place's resources can be booked. Slots are calculated from this and
+/// never stored. Several rows allow different hours on different days.
+model BookingHours {
+  id           String   @id @default(cuid())
+  place_id     String
+  place        Place    @relation(fields: [place_id], references: [id], onDelete: Cascade)
+  // ISO weekdays, as in EventTemplate.
+  days_of_week Int[]
+  // Local time in `place.timezone`. Closing at or before opening means the
+  // next day.
+  opens_at     DateTime @db.Time(0)
+  closes_at    DateTime @db.Time(0)
+  slot_minutes Int      @default(60)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @default(now()) @updatedAt
+
+  @@index([place_id])
+  @@map("booking_hours")
+}
+
+enum BookingType {
+  // Made by the player.
+  PLAYER
+  // Made by staff for someone, e.g. over the phone.
+  STAFF
+  // Closed by staff: tournament, training, repair.
+  BLOCK
+
+  @@map("booking_type")
+}
+
+enum BookingStatus {
+  ACTIVE
+  CANCELLED
+
+  @@map("booking_status")
+}
+
+/// One resource taken for one time range.
+///
+/// The migration also adds what Prisma can't express: the `bookings_no_overlap`
+/// exclusion constraint, which stops two active bookings of a resource from
+/// overlapping, and `bookings_time_order`.
+model Booking {
+  id            String        @id @default(cuid())
+  resource_id   String
+  resource      Resource      @relation(fields: [resource_id], references: [id], onDelete: Restrict)
+  start_at      DateTime
+  end_at        DateTime
+  type          BookingType   @default(PLAYER)
+  status        BookingStatus @default(ACTIVE)
+  // Null for blocks and for people without an account.
+  user_id       String?
+  user          User?         @relation("BookingUser", fields: [user_id], references: [id], onDelete: Cascade)
+  created_by_id String?
+  created_by    User?         @relation("BookingCreator", fields: [created_by_id], references: [id], onDelete: SetNull)
+  note          String?
+  cancelled_at  DateTime?
+  cancel_reason String?
+  created_at    DateTime      @default(now())
+  updated_at    DateTime      @default(now()) @updatedAt
+
+  @@index([resource_id, start_at])
+  @@index([user_id, start_at])
+  @@map("bookings")
 }

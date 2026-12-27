@@ -14,7 +14,7 @@ async function loadAndAuthorize(templateId: string, userId: string) {
     throw errors.templateNotFound();
   }
   const allowed =
-    (await isSuperAdmin(userId)) || (await isPlaceAdmin(userId, tpl.placeId));
+    (await isSuperAdmin(userId)) || (await isPlaceAdmin(userId, tpl.place_id));
   if (!allowed) {
     throw errors.forbidden();
   }
@@ -49,20 +49,20 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
     data: {
       ...(d.title !== undefined && { title: d.title }),
       ...(d.description !== undefined && { description: d.description }),
-      ...(d.infoUrl !== undefined && { infoUrl: d.infoUrl }),
-      ...(d.daysOfWeek !== undefined && { daysOfWeek: d.daysOfWeek }),
-      ...(d.localTime !== undefined && {
-        localTime: localTimeToDate(d.localTime),
+      ...(d.info_url !== undefined && { info_url: d.info_url }),
+      ...(d.days_of_week !== undefined && { days_of_week: d.days_of_week }),
+      ...(d.local_time !== undefined && {
+        local_time: localTimeToDate(d.local_time),
       }),
-      ...(d.durationMinutes !== undefined && {
-        durationMinutes: d.durationMinutes,
+      ...(d.duration_minutes !== undefined && {
+        duration_minutes: d.duration_minutes,
       }),
       ...(d.capacity !== undefined && { capacity: d.capacity }),
-      ...(d.reserveCapacity !== undefined && {
-        reserveCapacity: d.reserveCapacity,
+      ...(d.reserve_capacity !== undefined && {
+        reserve_capacity: d.reserve_capacity,
       }),
-      ...(d.announceOffsetMinutes !== undefined && {
-        announceOffsetMinutes: d.announceOffsetMinutes,
+      ...(d.announce_offset_minutes !== undefined && {
+        announce_offset_minutes: d.announce_offset_minutes,
       }),
       ...(d.enabled !== undefined && { enabled: d.enabled }),
     },

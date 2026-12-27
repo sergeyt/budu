@@ -9,8 +9,8 @@ const { parseLoginPayload } = await import("../src/handlers/login.ts");
 
 Deno.test("login payload: plain, with an event, and unrelated", () => {
   assertEquals(parseLoginPayload("login"), {});
-  assertEquals(parseLoginPayload("login_ev_abc"), { eventId: "ev_abc" });
-  assertEquals(parseLoginPayload("login_"), { eventId: undefined });
+  assertEquals(parseLoginPayload("login_ev_abc"), { event_id: "ev_abc" });
+  assertEquals(parseLoginPayload("login_"), { event_id: undefined });
   assertEquals(parseLoginPayload("ev_abc"), null);
   assertEquals(parseLoginPayload(null), null);
 });

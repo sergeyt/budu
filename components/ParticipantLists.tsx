@@ -15,16 +15,16 @@ import { type Registration, RegistrationStatus } from "@/types/model";
 
 export type ParticipantRow = {
   id?: string;
-  userId: string;
+  user_id: string;
   status: "CONFIRMED" | "RESERVED" | RegistrationStatus;
-  createdAt?: string | Date | number;
-  displayName?: string;
+  created_at?: string | Date | number;
+  display_name?: string;
   user?: { name?: string | null; email?: string | null; image?: string | null };
 };
 
 function sortByCreatedAt(a: ParticipantRow, b: ParticipantRow) {
-  const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-  const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+  const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+  const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
   return ta - tb;
 }
 
@@ -40,7 +40,7 @@ export default function ParticipantLists({
   const t = useTranslations("participants");
   const locale = useLocale();
   const nameOf = (p: ParticipantRow) =>
-    p.displayName ?? p.user?.name ?? t("anonymous");
+    p.display_name ?? p.user?.name ?? t("anonymous");
   const { confirmed, reserved } = useMemo(() => {
     const list = [...participants] as ParticipantRow[];
     const confirmed = list
@@ -64,10 +64,10 @@ export default function ParticipantLists({
           </Text>
         ) : (
           rows.map((it, i) => {
-            const isYou = highlightUserId && it.userId === highlightUserId;
+            const isYou = highlightUserId && it.user_id === highlightUserId;
             return (
               <HStack
-                key={it.id ?? `${it.userId}-${i}`}
+                key={it.id ?? `${it.user_id}-${i}`}
                 borderWidth="1px"
                 rounded="xl"
                 p={3}
@@ -83,9 +83,9 @@ export default function ParticipantLists({
                     {isYou ? ` (${t("you")})` : ""}
                   </Text>
                 </Box>
-                {it.createdAt && (
+                {it.created_at && (
                   <Text fontSize="xs" muted>
-                    {new Date(it.createdAt).toLocaleTimeString(locale)}
+                    {new Date(it.created_at).toLocaleTimeString(locale)}
                   </Text>
                 )}
               </HStack>

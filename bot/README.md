@@ -77,7 +77,7 @@ Authorization: Bearer <BOT_INTERNAL_TOKEN>
 | `GET /places/by-chat/:chatId` | places for a chat |
 | `POST /places/:id/templates` | create template (bot wizard) |
 | `GET /events/:id` | event details |
-| `GET /events/next?placeId=` | next upcoming event |
+| `GET /events/next?place_id=` | next upcoming event |
 | `GET /events/due-for-announcement` | scheduler query |
 | `GET /events/:id/participants` | participant list |
 | `GET/PUT /events/:id/announcements` | live message refs |

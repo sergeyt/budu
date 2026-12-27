@@ -32,11 +32,11 @@ import type { EventTemplate, Place } from "@/types/model";
 
 type Draft = {
   title: string;
-  daysOfWeek: number[];
-  localTime: string;
+  days_of_week: number[];
+  local_time: string;
   duration: string;
   capacity: string;
-  reserveCapacity: string;
+  reserve_capacity: string;
   announce: string;
 };
 
@@ -46,11 +46,11 @@ const MAX_ANNOUNCE_MINUTES = 30 * 24 * 60;
 function emptyDraft(locale: Locale): Draft {
   return {
     title: "",
-    daysOfWeek: [3],
-    localTime: "19:00",
+    days_of_week: [3],
+    local_time: "19:00",
     duration: formatDuration(60, locale),
     capacity: "",
-    reserveCapacity: "",
+    reserve_capacity: "",
     announce: formatDuration(1440, locale),
   };
 }
@@ -58,15 +58,15 @@ function emptyDraft(locale: Locale): Draft {
 function templateToDraft(t: EventTemplate, locale: Locale): Draft {
   return {
     title: t.title,
-    daysOfWeek: t.daysOfWeek,
-    localTime: dateToLocalTime(new Date(t.localTime)),
+    days_of_week: t.days_of_week,
+    local_time: dateToLocalTime(new Date(t.local_time)),
     duration:
-      t.durationMinutes == null
+      t.duration_minutes == null
         ? ""
-        : formatDuration(t.durationMinutes, locale),
+        : formatDuration(t.duration_minutes, locale),
     capacity: t.capacity?.toString() ?? "",
-    reserveCapacity: t.reserveCapacity?.toString() ?? "",
-    announce: formatDuration(t.announceOffsetMinutes, locale),
+    reserve_capacity: t.reserve_capacity?.toString() ?? "",
+    announce: formatDuration(t.announce_offset_minutes, locale),
   };
 }
 
@@ -89,11 +89,11 @@ function draftError(d: Draft) {
   if (!d.title.trim()) {
     return problem("title", "title_required");
   }
-  if (d.daysOfWeek.length === 0) {
-    return problem("daysOfWeek", "days_required");
+  if (d.days_of_week.length === 0) {
+    return problem("days_of_week", "days_required");
   }
-  if (!d.localTime) {
-    return problem("localTime", "time_required");
+  if (!d.local_time) {
+    return problem("local_time", "time_required");
   }
   if (!isValidDuration(d.duration)) {
     return problem("duration", "duration_hint");
@@ -101,8 +101,8 @@ function draftError(d: Draft) {
   if (!isValidCount(d.capacity)) {
     return problem("capacity", "number_invalid");
   }
-  if (!isValidCount(d.reserveCapacity)) {
-    return problem("reserveCapacity", "number_invalid");
+  if (!isValidCount(d.reserve_capacity)) {
+    return problem("reserve_capacity", "number_invalid");
   }
   if (!isValidAnnounce(d.announce)) {
     return problem("announce", "announce_hint");
@@ -114,12 +114,12 @@ function draftError(d: Draft) {
 function draftToBody(d: Draft): CreateEventTemplateBody {
   return {
     title: d.title.trim(),
-    daysOfWeek: d.daysOfWeek,
-    localTime: d.localTime,
-    durationMinutes: d.duration.trim() ? parseDuration(d.duration) : null,
+    days_of_week: d.days_of_week,
+    local_time: d.local_time,
+    duration_minutes: d.duration.trim() ? parseDuration(d.duration) : null,
     capacity: countOrNull(d.capacity),
-    reserveCapacity: countOrNull(d.reserveCapacity),
-    announceOffsetMinutes: parseDuration(d.announce) ?? undefined,
+    reserve_capacity: countOrNull(d.reserve_capacity),
+    announce_offset_minutes: parseDuration(d.announce) ?? undefined,
   };
 }
 
@@ -268,13 +268,13 @@ function templatesToMarkdown(templates: EventTemplate[]): string {
       id: t.id,
       title: t.title,
       description: t.description,
-      infoUrl: t.infoUrl,
-      daysOfWeek: t.daysOfWeek,
-      localTime: dateToLocalTime(new Date(t.localTime)),
-      durationMinutes: t.durationMinutes,
+      info_url: t.info_url,
+      days_of_week: t.days_of_week,
+      local_time: dateToLocalTime(new Date(t.local_time)),
+      duration_minutes: t.duration_minutes,
       capacity: t.capacity,
-      reserveCapacity: t.reserveCapacity,
-      announceOffsetMinutes: t.announceOffsetMinutes,
+      reserve_capacity: t.reserve_capacity,
+      announce_offset_minutes: t.announce_offset_minutes,
       enabled: t.enabled,
     })),
   );
@@ -498,17 +498,17 @@ function DraftForm({
       </LabeledField>
 
       <DaysField
-        value={draft.daysOfWeek}
-        onChange={(days) => set("daysOfWeek", days)}
+        value={draft.days_of_week}
+        onChange={(days) => set("days_of_week", days)}
       />
 
       <HStack gap={3} align="start">
         <LabeledField label={t("time")}>
           <Input
             type="time"
-            name="localTime"
-            value={draft.localTime}
-            onChange={(e) => set("localTime", e.target.value)}
+            name="local_time"
+            value={draft.local_time}
+            onChange={(e) => set("local_time", e.target.value)}
           />
         </LabeledField>
         <LabeledField
@@ -537,10 +537,10 @@ function DraftForm({
         <LabeledField label={t("reserve")}>
           <Input
             inputMode="numeric"
-            name="reserveCapacity"
-            value={draft.reserveCapacity}
+            name="reserve_capacity"
+            value={draft.reserve_capacity}
             placeholder="∞"
-            onChange={(e) => set("reserveCapacity", e.target.value)}
+            onChange={(e) => set("reserve_capacity", e.target.value)}
           />
         </LabeledField>
       </HStack>
@@ -587,7 +587,7 @@ function DaysField({
         {EVERY_DAY.map((day) => (
           <Button
             key={day}
-            name="daysOfWeek"
+            name="days_of_week"
             size="sm"
             variant={value.includes(day) ? "solid" : "outline"}
             aria-pressed={value.includes(day)}
@@ -648,19 +648,19 @@ function TemplateRow({
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState(false);
   const labels = weekdayLabels(locale);
-  const announce = template.announceOffsetMinutes;
+  const announce = template.announce_offset_minutes;
   const summary = [
     `${
-      template.daysOfWeek.length === EVERY_DAY.length
+      template.days_of_week.length === EVERY_DAY.length
         ? t("every_day")
-        : template.daysOfWeek.map((d) => labels[d - 1]).join(", ")
-    } ${dateToLocalTime(new Date(template.localTime))}`,
-    template.durationMinutes != null &&
-      formatDuration(template.durationMinutes, locale),
+        : template.days_of_week.map((d) => labels[d - 1]).join(", ")
+    } ${dateToLocalTime(new Date(template.local_time))}`,
+    template.duration_minutes != null &&
+      formatDuration(template.duration_minutes, locale),
     template.capacity != null &&
       t("summary_capacity", { count: template.capacity }),
-    template.reserveCapacity != null &&
-      t("summary_reserve", { count: template.reserveCapacity }),
+    template.reserve_capacity != null &&
+      t("summary_reserve", { count: template.reserve_capacity }),
     announce === 0
       ? t("summary_announce_now")
       : t("summary_announce", { duration: formatDuration(announce, locale) }),

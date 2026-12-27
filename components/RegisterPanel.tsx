@@ -57,8 +57,8 @@ export default function RegisterPanel({
           <>
             ({reg.reservedCount}/
             {formatCapacity(
-              typeof event.reserveCapacity === "number"
-                ? event.reserveCapacity
+              typeof event.reserve_capacity === "number"
+                ? event.reserve_capacity
                 : Infinity,
             )}
             )
@@ -72,7 +72,7 @@ export default function RegisterPanel({
     </HStack>
   );
 
-  const at = formatEventDate(event.startAt, {
+  const at = formatEventDate(event.start_at, {
     t,
     locale,
     timezone: place.timezone,
@@ -100,7 +100,7 @@ export default function RegisterPanel({
             <RegistrationCta
               state={reg}
               timezone={place.timezone}
-              startAt={event.startAt}
+              startAt={event.start_at}
             />
           </Box>
         </Card.Body>

@@ -7,7 +7,7 @@ import { z } from "zod";
 type Params = { id?: string };
 
 const Body = CreateEventTemplate.extend({
-  telegramUserId: z.number().int().positive(),
+  telegram_user_id: z.number().int().positive(),
 });
 
 export const POST = botRoute<Params>(async (req, ctx) => {
@@ -20,7 +20,7 @@ export const POST = botRoute<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("template", parsed.error.flatten());
   }
-  const { telegramUserId, ...body } = parsed.data;
+  const { telegram_user_id: telegramUserId, ...body } = parsed.data;
   const tpl = await createTemplateForTelegramAdmin({
     telegramUserId,
     placeId,

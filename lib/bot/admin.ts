@@ -8,14 +8,14 @@ function toPlaceDto(p: {
   name: string;
   description: string | null;
   location: string | null;
-  infoUrl: string | null;
+  info_url: string | null;
 }): PlaceDto {
   return {
     id: p.id,
     name: p.name,
     description: p.description,
     location: p.location,
-    infoUrl: p.infoUrl,
+    info_url: p.info_url,
   };
 }
 
@@ -23,7 +23,7 @@ async function userIdForTelegram(
   telegramUserId: number,
 ): Promise<string | null> {
   const row = await prisma.user.findUnique({
-    where: { telegramUserId: BigInt(telegramUserId) },
+    where: { telegram_user_id: BigInt(telegramUserId) },
     select: { id: true },
   });
   return row?.id ?? null;
@@ -45,7 +45,7 @@ export async function isTelegramUserPlaceAdmin(
     return true;
   }
   const admin = await prisma.placeAdmin.findUnique({
-    where: { userId_placeId: { userId, placeId } },
+    where: { user_id_place_id: { user_id: userId, place_id: placeId } },
   });
   return !!admin;
 }
@@ -67,7 +67,7 @@ export async function listAdminPlacesForTelegramUser(
     return rows.map(toPlaceDto);
   }
   const rows = await prisma.place.findMany({
-    where: { admins: { some: { userId } } },
+    where: { admins: { some: { user_id: userId } } },
     orderBy: { name: "asc" },
   });
   return rows.map(toPlaceDto);
@@ -77,7 +77,7 @@ export async function isTelegramSuperAdmin(
   telegramUserId: number,
 ): Promise<boolean> {
   const user = await prisma.user.findUnique({
-    where: { telegramUserId: BigInt(telegramUserId) },
+    where: { telegram_user_id: BigInt(telegramUserId) },
     select: { role: true },
   });
   return user?.role === UserRole.SUPERADMIN;
@@ -90,12 +90,12 @@ export async function requireManageableEvent(
 ): Promise<void> {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { placeId: true, status: true },
+    select: { place_id: true, status: true },
   });
   if (!event) {
     throw errors.eventNotFound();
   }
-  if (!(await isTelegramUserPlaceAdmin(telegramUserId, event.placeId))) {
+  if (!(await isTelegramUserPlaceAdmin(telegramUserId, event.place_id))) {
     throw errors.forbidden();
   }
   if (event.status === "CANCELLED") {

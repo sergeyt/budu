@@ -22,7 +22,7 @@ Deno.test("linkCode: round-trips placeId", async () => {
   try {
     const code = await createLinkCode("place_abc123");
     const result = await verifyLinkCode(code);
-    assertEquals(result, { ok: true, placeId: "place_abc123" });
+    assertEquals(result, { ok: true, place_id: "place_abc123" });
   } finally {
     time.restore();
   }
@@ -97,7 +97,7 @@ Deno.test("linkCode: accepts code one second before expiry", async () => {
     time.now = Date.parse("2025-06-01T12:00:59.000Z");
     assertEquals(await verifyLinkCode(code), {
       ok: true,
-      placeId: "place_abc123",
+      place_id: "place_abc123",
     });
   } finally {
     time.restore();
@@ -110,7 +110,7 @@ Deno.test("linkCode: user link codes round-trip and stay distinct from place", a
     const userCode = await createUserLinkCode("user_abc123");
     assertEquals(await verifyUserLinkCode(userCode), {
       ok: true,
-      userId: "user_abc123",
+      user_id: "user_abc123",
     });
     const placeCode = await createLinkCode("place_abc123");
     assertEquals(await verifyUserLinkCode(placeCode), {

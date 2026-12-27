@@ -13,10 +13,10 @@ export const GET = botRoute<Params>(async (req, ctx) => {
     throw errors.missingParam("placeId");
   }
   const parsed = TelegramUserId.safeParse(
-    new URL(req.url).searchParams.get("telegramUserId"),
+    new URL(req.url).searchParams.get("telegram_user_id"),
   );
   if (!parsed.success) {
-    throw errors.invalidPayload("telegramUserId", parsed.error.flatten());
+    throw errors.invalidPayload("telegram_user_id", parsed.error.flatten());
   }
   return await getAdminPlace(parsed.data, placeId);
 });

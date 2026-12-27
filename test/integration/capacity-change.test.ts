@@ -34,20 +34,20 @@ let messaged: string[];
 
 /** One confirmed player and three waiting, in order. */
 async function busyEvent() {
-  const event = await makeEvent({ capacity: 1, reserveCapacity: 5 });
+  const event = await makeEvent({ capacity: 1, reserve_capacity: 5 });
   const users = [];
   for (let i = 0; i < 4; i++) {
     const user = await makeUser();
     await prisma.user.update({
       where: { id: user.id },
-      data: { telegramUserId: BigInt(TELEGRAM_BASE + i) },
+      data: { telegram_user_id: BigInt(TELEGRAM_BASE + i) },
     });
     await prisma.registration.create({
       data: {
-        eventId: event.id,
-        userId: user.id,
+        event_id: event.id,
+        user_id: user.id,
         status: i === 0 ? "CONFIRMED" : "RESERVED",
-        createdAt: new Date(Date.now() - 60_000 + i * 1000),
+        created_at: new Date(Date.now() - 60_000 + i * 1000),
       },
     });
     users.push(user);
@@ -58,8 +58,8 @@ async function busyEvent() {
 const order = async (eventId: string) =>
   (
     await prisma.registration.findMany({
-      where: { eventId },
-      orderBy: { createdAt: "asc" },
+      where: { event_id: eventId },
+      orderBy: { created_at: "asc" },
     })
   ).map((r) => r.status[0]);
 
@@ -108,7 +108,7 @@ describe("changing the number of places", () => {
     const { event } = await busyEvent();
     await prisma.event.update({
       where: { id: event.id },
-      data: { startAt: new Date(Date.now() - 1000) },
+      data: { start_at: new Date(Date.now() - 1000) },
     });
     await patch(event.id, { capacity: 3 });
     expect(await order(event.id)).toEqual(["C", "R", "R", "R"]);

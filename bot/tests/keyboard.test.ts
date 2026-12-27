@@ -10,7 +10,7 @@ const { loadConfig } = await import("../src/config.ts");
 
 const listButton = async (chatId: string | number) => {
   const { inline_keyboard } = await buildKeyboard("ev_1", {
-    chatId,
+    chat_id: chatId,
     botUsername: "budu_bot",
   });
   return { ...inline_keyboard[1][1] } as Record<string, unknown>;
