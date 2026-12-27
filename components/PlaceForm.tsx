@@ -1,9 +1,16 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Field, HStack, NativeSelect, VStack } from "@chakra-ui/react";
+import {
+  Combobox,
+  Field,
+  HStack,
+  Portal,
+  useListCollection,
+  VStack,
+} from "@chakra-ui/react";
 import { ApiError } from "@budu/api-client";
 import { api } from "@/lib/api";
 import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
@@ -22,6 +29,11 @@ type Props = {
   timezoneLocked?: boolean;
 };
 
+// Lets "new york" find "America/New_York".
+function searchable(text: string) {
+  return text.toLowerCase().replaceAll("_", " ");
+}
+
 export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
   const t = useTranslations("place_form");
   const router = useRouter();
@@ -30,6 +42,19 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
   const [location, setLocation] = useState(place?.location ?? "");
   const [description, setDescription] = useState(place?.description ?? "");
   const [saving, setSaving] = useState(false);
+  const [timezoneText, setTimezoneText] = useState(timezone);
+  const timezoneInput = useRef<HTMLInputElement>(null);
+  const { collection, filter } = useListCollection({
+    initialItems: timezones,
+    filter: (zone, query) =>
+      searchable(zone).includes(searchable(query.trim())),
+  });
+
+  // `required` only sees the typed text, which may not be a picked zone.
+  const timezoneError = timezoneText === timezone ? "" : t("timezone_choose");
+  useEffect(() => {
+    timezoneInput.current?.setCustomValidity(timezoneError);
+  }, [timezoneError]);
 
   const confirmDiscard = useUnsavedChanges(
     name !== (place?.name ?? "") ||
@@ -82,20 +107,48 @@ export function PlaceForm({ place, timezones, timezoneLocked }: Props) {
         </Field.Root>
         <Field.Root required disabled={timezoneLocked}>
           <Field.Label>{t("timezone")}</Field.Label>
-          <NativeSelect.Root>
-            <NativeSelect.Field
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-            >
-              <option value="">{t("timezone_choose")}</option>
-              {timezones.map((zone) => (
-                <option key={zone} value={zone}>
-                  {zone}
-                </option>
-              ))}
-            </NativeSelect.Field>
-            <NativeSelect.Indicator />
-          </NativeSelect.Root>
+          <Combobox.Root
+            collection={collection}
+            value={timezone ? [timezone] : []}
+            onValueChange={(e) => setTimezone(e.value[0] ?? "")}
+            onInputValueChange={(e) => {
+              setTimezoneText(e.inputValue);
+              if (e.reason === "input-change") {
+                filter(e.inputValue);
+              }
+            }}
+            onOpenChange={(e) => {
+              // Typing can open the list: keep the search then.
+              if (e.open && e.reason !== "input-change") {
+                filter("");
+              }
+            }}
+            openOnClick
+          >
+            <Combobox.Control>
+              <Combobox.Input
+                ref={timezoneInput}
+                placeholder={t("timezone_choose")}
+                onFocus={(e) => e.target.select()}
+              />
+              <Combobox.IndicatorGroup>
+                <Combobox.Trigger />
+              </Combobox.IndicatorGroup>
+            </Combobox.Control>
+            <Portal>
+              <Combobox.Positioner>
+                <Combobox.Content>
+                  <Combobox.Empty>{t("timezone_not_found")}</Combobox.Empty>
+                  {collection.items.map((zone) => (
+                    <Combobox.Item item={zone} key={zone}>
+                      {zone}
+                      <Combobox.ItemIndicator />
+                    </Combobox.Item>
+                  ))}
+                </Combobox.Content>
+              </Combobox.Positioner>
+            </Portal>
+          </Combobox.Root>
           <Field.HelperText>
             {timezoneLocked ? t("timezone_locked") : t("timezone_hint")}
           </Field.HelperText>

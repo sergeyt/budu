@@ -146,6 +146,7 @@
     "name": "Название",
     "timezone": "Часовой пояс",
     "timezone_choose": "Выберите часовой пояс",
+    "timezone_not_found": "Такой часовой пояс не найден",
     "timezone_hint": "По этому поясу считается время событий.",
     "timezone_locked": "Чтобы сменить часовой пояс, сначала отмените предстоящие события этого места.",
     "location": "Ссылка на карту",
@@ -299,6 +300,7 @@
     "moved_dm": "🕒 Время начала изменилось\n📍 {place}, {event}\n🗓 {to} (было {from})\n\nВаша запись сохранена. Не сможете прийти? Отмените запись, чтобы место досталось следующему.",
     "cancelled_dm": "❌ Событие отменено\n📍 {place}, {event}\n🗓 {when}\n\nПричина: {reason}",
     "cancelled_header": "❌ Отменено: 📍 {place}, {event} 🗓 {when}",
-    "cancelled_reason": "Причина: {reason}"
+    "cancelled_reason": "Причина: {reason}",
+    "booking_cancelled_dm": "❌ Ваша бронь отменена\n📍 {place}, {resource}\n🗓 {when}"
   }
 }
