@@ -130,6 +130,7 @@
     "field_title": "Название",
     "capacity": "Количество мест",
     "capacity_unlimited": "Места (пусто = без ограничений)",
+    "number_invalid": "Количество мест — целое число от 0",
     "description": "Описание",
     "cancel_event": "Отменить событие",
     "cancel_reason_title": "Почему событие отменяется?",

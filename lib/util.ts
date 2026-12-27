@@ -37,6 +37,13 @@ export function toDateTime(val: DateLike): DateTime {
   return DateTime.invalid("Invalid DateLike value");
 }
 
+/** Whether a typed number of places is empty (no limit) or a whole number. */
+export const isValidCount = (raw: string) => /^\d{0,9}$/.test(raw.trim());
+
+/** Call only when `isValidCount` is true. */
+export const countOrNull = (raw: string) =>
+  raw.trim() === "" ? null : Number(raw);
+
 export function canRegisterNow(start: DateLike) {
   const startMs = toDateTime(start).toMillis();
   if (!Number.isFinite(startMs)) {

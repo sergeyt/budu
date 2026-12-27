@@ -133,6 +133,60 @@ test("saving a new title keeps places changed by another admin", async ({
     .toEqual({ title: "Renamed event", capacity: 30 });
 });
 
+test("adding places keeps text changed by another admin", async ({
+  page,
+  seed,
+}) => {
+  await loginAs(page, "testadmin");
+  await page.goto(
+    `/admin/places/${seed.place.id}/calendar?event=${seed.event.id}`,
+  );
+  const drawer = page.getByTestId("event-drawer");
+  await drawer.getByRole("button", { name: "Изменить" }).click();
+  await expect(drawer.getByLabel("Количество мест")).toBeVisible();
+  const text = { title: "New title", description: "New description" };
+  await prisma.event.update({ where: { id: seed.event.id }, data: text });
+
+  await drawer.getByLabel("Количество мест").fill("24");
+  await drawer.getByRole("button", { name: "Сохранить" }).click();
+  await expect
+    .poll(() =>
+      prisma.event.findUnique({
+        where: { id: seed.event.id },
+        select: { title: true, description: true, capacity: true },
+      }),
+    )
+    .toEqual({ ...text, capacity: 24 });
+});
+
+test("a mistyped number of places doesn't remove the limit", async ({
+  page,
+  seed,
+}) => {
+  await loginAs(page, "testadmin");
+  await page.goto(
+    `/admin/places/${seed.place.id}/calendar?event=${seed.event.id}`,
+  );
+  const drawer = page.getByTestId("event-drawer");
+  await drawer.getByRole("button", { name: "Изменить" }).click();
+  const places = drawer.getByLabel("Количество мест");
+  await places.clear();
+  await places.pressSequentially("1e999");
+  await drawer.getByRole("button", { name: "Сохранить" }).click();
+  await expect(page.getByText("целое число от 0")).toBeVisible();
+  const event = await prisma.event.findUniqueOrThrow({
+    where: { id: seed.event.id },
+  });
+  expect(event.capacity).toBe(10);
+
+  await page.goto(`/admin/places/${seed.place.id}/templates`);
+  await main(page).getByLabel("Название").fill("Mistyped");
+  await main(page).locator('[name="capacity"]').pressSequentially("1e999");
+  await page.getByRole("button", { name: "Создать" }).click();
+  await expect(page.getByText("целое число от 0").first()).toBeVisible();
+  expect(await prisma.eventTemplate.count()).toBe(0);
+});
+
 test("a template error moves focus to its field, and closing asks first", async ({
   page,
   seed,

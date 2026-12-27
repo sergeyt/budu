@@ -27,6 +27,7 @@ import {
   parseTemplatesMarkdown,
   serializeTemplatesMarkdown,
 } from "@/lib/templateMarkdown";
+import { countOrNull, isValidCount } from "@/lib/util";
 import type { EventTemplate, Place } from "@/types/model";
 
 type Draft = {
@@ -79,8 +80,6 @@ function isValidAnnounce(raw: string): boolean {
   return minutes !== null && minutes <= MAX_ANNOUNCE_MINUTES;
 }
 
-const isValidCount = (raw: string) => /^\d*$/.test(raw.trim());
-
 /** The first problem, or null when the draft can be saved. */
 function draftError(d: Draft) {
   const problem = <K extends string>(field: keyof Draft, message: K) => ({
@@ -110,8 +109,6 @@ function draftError(d: Draft) {
   }
   return null;
 }
-
-const countOrNull = (raw: string) => (raw.trim() === "" ? null : Number(raw));
 
 /** Call only when `draftError` is null. */
 function draftToBody(d: Draft): CreateEventTemplateBody {
@@ -530,9 +527,7 @@ function DraftForm({
       <HStack gap={3} align="start">
         <LabeledField label={t("capacity")}>
           <Input
-            type="number"
             inputMode="numeric"
-            min={0}
             name="capacity"
             value={draft.capacity}
             placeholder="∞"
@@ -541,9 +536,7 @@ function DraftForm({
         </LabeledField>
         <LabeledField label={t("reserve")}>
           <Input
-            type="number"
             inputMode="numeric"
-            min={0}
             name="reserveCapacity"
             value={draft.reserveCapacity}
             placeholder="∞"

@@ -23,6 +23,7 @@ import {
 import { ApiError } from "@budu/api-client";
 import { formatEventDate, toDateTimeInput } from "@/lib/format";
 import { api } from "@/lib/api";
+import { countOrNull, isValidCount } from "@/lib/util";
 import type { EventStatus, Registration, WorldEvent } from "@/types/model";
 import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
 import { useEventRegistration } from "@/lib/hooks/useEventRegistration";
@@ -162,13 +163,20 @@ export default function EventDetailDrawer({
     if (!event) {
       return;
     }
-    const newCapacity = capacity === "" ? null : Number(capacity);
+    if (!isValidCount(capacity)) {
+      toast.error({ title: t("number_invalid") });
+      return;
+    }
+    const newDescription = description || null;
+    const newCapacity = countOrNull(capacity);
     setSaving(true);
     try {
       await api.events.update(event.id, {
-        title,
-        description: description || null,
-        // Sent only when edited, so a title edit can't undo another admin's change.
+        // Only what was edited, so it can't undo another admin's change.
+        ...(title !== event.title && { title }),
+        ...(newDescription !== (event.description || null) && {
+          description: newDescription,
+        }),
         ...(startAt !== savedStart && { startAt }),
         ...(newCapacity !== (event.capacity ?? null) && {
           capacity: newCapacity,
@@ -283,9 +291,7 @@ export default function EventDetailDrawer({
                       </Field.HelperText>
                     </Field.Root>
                     <Input
-                      type="number"
-                      min={0}
-                      step={1}
+                      inputMode="numeric"
                       value={capacity}
                       onChange={(e) => setCapacity(e.target.value)}
                       aria-label={t("capacity")}

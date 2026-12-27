@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canRegisterNow, countBy, isDefined, toDateTime } from "@/lib/util";
+import {
+  canRegisterNow,
+  countBy,
+  countOrNull,
+  isDefined,
+  isValidCount,
+  toDateTime,
+} from "@/lib/util";
 
 describe("isDefined", () => {
   it.each([
@@ -13,6 +20,25 @@ describe("isDefined", () => {
   ])("isDefined(%p) === %p", (input, expected) => {
     expect(isDefined(input)).toBe(expected);
   });
+});
+
+describe("number of places", () => {
+  it.each([
+    ["", null],
+    [" ", null],
+    ["0", 0],
+    [" 12 ", 12],
+  ])("reads %j as %j", (raw, expected) => {
+    expect(isValidCount(raw)).toBe(true);
+    expect(countOrNull(raw)).toBe(expected);
+  });
+
+  it.each(["1e999", "1e", "-", "-5", "1.5", "9".repeat(400)])(
+    "rejects %j",
+    (raw) => {
+      expect(isValidCount(raw)).toBe(false);
+    },
+  );
 });
 
 describe("toDateTime", () => {

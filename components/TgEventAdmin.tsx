@@ -6,6 +6,7 @@ import { Field, HStack, VStack } from "@chakra-ui/react";
 import { errorKey, TgError } from "@/components/TgShell";
 import type { TgEventState, UpdateTgEventBody } from "@/lib/api";
 import { toDateTimeInput } from "@/lib/format";
+import { countOrNull, isValidCount } from "@/lib/util";
 import { Button, Input, Textarea } from "@/ui/index";
 
 /** Edit and cancel, for admins of the event's place. */
@@ -53,10 +54,14 @@ export default function TgEventAdmin({
     });
 
   const save = () => {
+    if (!isValidCount(capacity)) {
+      setError(t("number_invalid"));
+      return;
+    }
     const next = {
       title: title.trim(),
       description: description.trim() || null,
-      capacity: capacity === "" ? null : Number(capacity),
+      capacity: countOrNull(capacity),
     };
     // Only what was edited, so it can't undo another admin's change.
     const changes: UpdateTgEventBody = {
@@ -113,10 +118,7 @@ export default function TgEventAdmin({
           <Field.Root>
             <Field.Label>{t("capacity")}</Field.Label>
             <Input
-              type="number"
               inputMode="numeric"
-              min={0}
-              step={1}
               placeholder="∞"
               value={capacity}
               onChange={(e) => setCapacity(e.target.value)}

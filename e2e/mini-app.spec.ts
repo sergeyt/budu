@@ -116,7 +116,14 @@ test("an admin edits and cancels an event in the Mini App", async ({
   await page.getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("Title").fill("Evening Session");
   await page.getByLabel("Description").fill("Bring indoor shoes");
-  await page.getByLabel("Number of places").fill("12");
+  const places = page.getByLabel("Number of places");
+  await places.clear();
+  await places.pressSequentially("1e999");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("mini-app-error")).toContainText(
+    "whole number",
+  );
+  await places.fill("12");
   await page.getByLabel("Start").fill("2020-01-01T19:00");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByTestId("mini-app-error")).toContainText("future");
