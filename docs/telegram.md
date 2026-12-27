@@ -105,8 +105,9 @@ have started the bot. Work runs after the response and never fails the user's re
 When an admin changes the start time, the event's channels get a message with
 the old and new time, and so does everyone signed up or waiting who has started
 the bot ([`lib/notifications/moved.ts`](../lib/notifications/moved.ts)). Nothing
-is sent while nobody has signed up and nothing has been announced. A
-cancellation goes to the channels only.
+is sent while nobody has signed up and nothing has been announced.
+
+A cancellation goes to the same people, with the reason.
 
 Legacy [`app/api/webhook/telegram`](../app/api/webhook/telegram/route.ts) may
 still exist for link/unlink during migration; the Deno bot is the primary

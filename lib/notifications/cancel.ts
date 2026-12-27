@@ -3,8 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { getTranslations } from "@/lib/locale";
 import { log } from "@/lib/log";
 import { sendToEventChannels } from "./channels";
+import { messagePlayer } from "./player";
 
-/** Notify place channels that an event was cancelled (fire-and-forget safe). */
+/** Tell the event's channels and everyone signed up or waiting. */
 export async function notifyEventCancelled(opts: {
   req: Request;
   eventId: string;
@@ -12,7 +13,10 @@ export async function notifyEventCancelled(opts: {
 }) {
   const event = await prisma.event.findUnique({
     where: { id: opts.eventId },
-    include: { place: true },
+    include: {
+      place: true,
+      regs: { select: { userId: true }, orderBy: { createdAt: "asc" } },
+    },
   });
   if (!event) {
     log.warn("notifyEventCancelled: event not found", {
@@ -33,4 +37,18 @@ export async function notifyEventCancelled(opts: {
   ].join("\n");
 
   await sendToEventChannels(event.id, text);
+  for (const { userId } of event.regs) {
+    await messagePlayer({
+      req: opts.req,
+      eventId: event.id,
+      userId,
+      text: ({ t, event, place, when, startAt }) =>
+        t("cancelled_dm", {
+          event,
+          place,
+          when: when(startAt),
+          reason: opts.reason,
+        }),
+    });
+  }
 }

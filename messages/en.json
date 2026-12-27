@@ -300,6 +300,7 @@
     "event_button": "Open event",
     "moved": "🕒 New start time: 📍 {place}, {event}\n🗓 {to} (was {from})",
     "moved_dm": "🕒 The start time has changed\n📍 {place}, {event}\n🗓 {to} (was {from})\n\nYour registration is kept. Can't make it? Please cancel so the next person gets the place.",
+    "cancelled_dm": "❌ The event is cancelled\n📍 {place}, {event}\n🗓 {when}\n\nReason: {reason}",
     "cancelled_header": "❌ Cancelled: 📍 {place}, {event} 🗓 {when}",
     "cancelled_reason": "Reason: {reason}"
   }

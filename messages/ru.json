@@ -296,6 +296,7 @@
     "event_button": "Открыть событие",
     "moved": "🕒 Новое время начала: 📍 {place}, {event}\n🗓 {to} (было {from})",
     "moved_dm": "🕒 Время начала изменилось\n📍 {place}, {event}\n🗓 {to} (было {from})\n\nВаша запись сохранена. Не сможете прийти? Отмените запись, чтобы место досталось следующему.",
+    "cancelled_dm": "❌ Событие отменено\n📍 {place}, {event}\n🗓 {when}\n\nПричина: {reason}",
     "cancelled_header": "❌ Отменено: 📍 {place}, {event} 🗓 {when}",
     "cancelled_reason": "Причина: {reason}"
   }

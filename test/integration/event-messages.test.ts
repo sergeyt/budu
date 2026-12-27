@@ -21,6 +21,7 @@ vi.mock("@/lib/locale", async () => {
   };
 });
 
+import { POST as cancelPOST } from "@/app/api/events/[id]/cancel/route";
 import { PATCH } from "@/app/api/events/[id]/route";
 import { materializeUpcoming } from "@/lib/bot/materialize";
 import { localTimeToDate } from "@/lib/templates";
@@ -177,6 +178,45 @@ describe("changing the start time", () => {
     });
     expect(saved.startAt).toEqual(BEFORE);
     expect(sent).toEqual([]);
+  });
+});
+
+describe("cancelling an event", () => {
+  const cancel = async (id: string) =>
+    (
+      await cancelPOST(
+        new NextRequest("http://localhost/x", {
+          method: "POST",
+          body: JSON.stringify({ reason: "No heating" }),
+        }),
+        { params: Promise.resolve({ id }) },
+      )
+    ).status;
+
+  it("tells the chat and every player once, even when cancelled twice", async () => {
+    const event = await eventWithPlayers();
+    const statuses = await Promise.all([cancel(event.id), cancel(event.id)]);
+    await flushAfter();
+    expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+
+    expect(chats()).toEqual([CHAT, FIRST, SECOND]);
+    for (const { text } of sent) {
+      expect(text).toContain("Friday");
+      expect(text).toContain("No heating");
+    }
+    const to = (chat: string) => sent.find((m) => m.chat_id === chat)?.text;
+    expect(to(FIRST)).toContain("The event is cancelled");
+    expect(to(SECOND)).toContain("Событие отменено");
+    expect(to(SECOND)).toContain("19:00");
+    expect(await prisma.registration.count()).toBe(3);
+  });
+
+  it("still reaches the others when one player blocked the bot", async () => {
+    const event = await eventWithPlayers();
+    blocked = FIRST;
+    expect(await cancel(event.id)).toBe(200);
+    await flushAfter();
+    expect(chats()).toEqual([CHAT, SECOND]);
   });
 });
 

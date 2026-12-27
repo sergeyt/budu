@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 import { after } from "next/server";
 import { updateEvent } from "@/lib/bot/registrations";
 import { errors } from "@/lib/error";
+import { lockEventForRegistration } from "@/lib/locks";
 import { log } from "@/lib/log";
 import { refreshAnnouncements } from "@/lib/notifications/announcements";
 import { notifyEventCancelled } from "@/lib/notifications/cancel";
@@ -85,13 +86,21 @@ export async function cancelEvent(
   eventId: string,
   reason: string,
 ) {
-  const event = await prisma.event.update({
-    where: { id: eventId },
-    data: {
-      status: "CANCELLED",
-      cancelReason: reason,
-      cancelledAt: new Date(),
-    },
+  const event = await prisma.$transaction(async (tx) => {
+    // With sign-ups held back, everyone signed up is told, and only once.
+    await lockEventForRegistration(tx, eventId);
+    const { count } = await tx.event.updateMany({
+      where: { id: eventId, status: "SCHEDULED" },
+      data: {
+        status: "CANCELLED",
+        cancelReason: reason,
+        cancelledAt: new Date(),
+      },
+    });
+    if (count === 0) {
+      throw errors.eventCancelled();
+    }
+    return await tx.event.findUniqueOrThrow({ where: { id: eventId } });
   });
   after(async () => {
     await refreshAnnouncements(eventId);
