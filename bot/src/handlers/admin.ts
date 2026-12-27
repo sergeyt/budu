@@ -1,12 +1,19 @@
 import { type Bot, type Context, InlineKeyboard } from "grammy";
 import { createConversation } from "@grammyjs/conversations";
 import { escapeHtml, formatEventWhen } from "@budu/api-client/announcement";
-import { api, ApiError, type EventRow } from "@/api/client.ts";
+import {
+  type AdminBookings,
+  api,
+  ApiError,
+  type EventRow,
+} from "@/api/client.ts";
 import { webAppBaseUrl } from "@/config.ts";
 import type { BotContext, BotConversation } from "@/context.ts";
-import { localeFrom, tr } from "@/i18n.ts";
+import { type Locale, localeFrom, t, tr } from "@/i18n.ts";
 import { readText } from "@/services/conversation.ts";
+import { dayText, timesText } from "@/services/bookingText.ts";
 import { formatDays } from "@/services/days.ts";
+import { editMenu } from "@/services/menu.ts";
 
 /** `t.me/<bot>?start=adm_<token>` opens an admin invite. */
 const INVITE_PREFIX = "adm_";
@@ -43,6 +50,8 @@ async function placeView(
   const keyboard = new InlineKeyboard()
     .text(tr(ctx, "admin.events"), `adm:events:${placeId}`)
     .text(tr(ctx, "admin.templates"), `adm:tpls:${placeId}`)
+    .row()
+    .text(tr(ctx, "admin.bookings"), `adm:bookings:${placeId}`)
     .row()
     .text(tr(ctx, "admin.invite"), `adm:invite:${placeId}`)
     .row();
@@ -160,6 +169,99 @@ async function templatesView(
   };
 }
 
+/** Telegram allows 4096 characters; the rest is for the texts around. */
+const MAX_LIST_CHARS = 3000;
+
+/** What is still ahead today, one line per time and purpose. */
+export function bookingLines(
+  day: AdminBookings,
+  now: number,
+  locale: Locale,
+): string[] {
+  const rows = new Map<string, { start_at: string; tables: string[] }>();
+  const add = (
+    range: { start_at: string; end_at: string },
+    what: string,
+    table?: string,
+  ) => {
+    if (Date.parse(range.end_at) <= now) {
+      return;
+    }
+    // Tables closed or booked together share a line.
+    const key = `${timesText(range, day.timezone)} · ${what}`;
+    const row = rows.get(key) ?? { start_at: range.start_at, tables: [] };
+    rows.set(key, table ? { ...row, tables: [...row.tables, table] } : row);
+  };
+  for (const event of day.events) {
+    add(event, `🏆 ${event.title}`);
+  }
+  for (const b of day.bookings) {
+    const who = [b.player_name, b.note].filter(Boolean).join(", ") ||
+      t(locale, "admin.booking_player");
+    add(b, b.type === "BLOCK" ? `⛔ ${who}` : who, b.resource_name);
+  }
+  return [...rows]
+    .sort(([, a], [, b]) => a.start_at.localeCompare(b.start_at))
+    .map(([key, { tables }]) =>
+      escapeHtml(tables.length > 0 ? `${key} · ${tables.join(", ")}` : key)
+    );
+}
+
+async function bookingsView(
+  ctx: BotContext,
+  userId: number,
+  placeId: string,
+): Promise<View> {
+  const day = await api.admin.todayBookings(placeId, userId);
+  const lines = bookingLines(day, Date.now(), localeFrom(ctx));
+  const listed: string[] = [];
+  let size = 0;
+  for (const line of lines) {
+    size += line.length + 1;
+    if (size > MAX_LIST_CHARS) {
+      break;
+    }
+    listed.push(line);
+  }
+  const ready = day.has_tables && day.has_hours;
+  const text = [
+    `<b>${
+      tr(ctx, "admin.bookings_title", {
+        day: dayText(day.date, localeFrom(ctx)),
+      })
+    }</b>`,
+    listed.join("\n") || tr(ctx, "admin.bookings_empty"),
+    listed.length < lines.length &&
+    tr(ctx, "admin.bookings_more", { count: lines.length - listed.length }),
+    tr(
+      ctx,
+      !ready
+        ? "admin.booking_setup"
+        : day.booking_enabled
+        ? "admin.booking_on"
+        : "admin.booking_off",
+    ),
+  ].filter(Boolean).join("\n\n");
+
+  const keyboard = new InlineKeyboard();
+  if (day.booking_enabled) {
+    keyboard.text(tr(ctx, "admin.booking_pause"), `adm:pause:${placeId}`).row();
+  } else if (ready) {
+    keyboard.text(tr(ctx, "admin.booking_open"), `adm:open:${placeId}`).row();
+  }
+  keyboard.text(tr(ctx, "admin.refresh"), `adm:bookings:${placeId}`).row();
+  const base = webAppBaseUrl();
+  if (base.startsWith("https://")) {
+    keyboard
+      .url(tr(ctx, "admin.web"), `${base}/admin/places/${placeId}/booking`)
+      .row();
+  }
+  return {
+    text,
+    keyboard: keyboard.text(tr(ctx, "admin.back"), `adm:place:${placeId}`),
+  };
+}
+
 function errorText(ctx: Context, err: unknown): string {
   const code = err instanceof ApiError ? err.code : undefined;
   if (code === "FORBIDDEN") {
@@ -173,7 +275,7 @@ function errorText(ctx: Context, err: unknown): string {
 }
 
 async function show(ctx: BotContext, view: View): Promise<void> {
-  await ctx.editMessageText(view.text, {
+  await editMenu(ctx, view.text, {
     parse_mode: "HTML",
     reply_markup: view.keyboard,
   });
@@ -208,6 +310,14 @@ async function handleMenuTap(ctx: BotContext): Promise<void> {
       case "off":
         await api.admin.setTemplateEnabled(id, from.id, action === "on");
         await show(ctx, await templatesView(ctx, from.id, placeId));
+        break;
+      case "bookings":
+        await show(ctx, await bookingsView(ctx, from.id, id));
+        break;
+      case "open":
+      case "pause":
+        await api.admin.setBookingEnabled(id, from.id, action === "open");
+        await show(ctx, await bookingsView(ctx, from.id, id));
         break;
       case "invite": {
         const { token } = await api.admin.createInvite(id, from.id);

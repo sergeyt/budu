@@ -46,6 +46,7 @@ export {
 } from "./rest";
 
 export type {
+  AdminBookings,
   AdminPlace,
   AnnounceableEvent,
   AnnouncementRef,

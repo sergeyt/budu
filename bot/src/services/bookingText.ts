@@ -18,6 +18,15 @@ export function slotText(
   return slot.end_at ? `${start}–${at(slot.end_at).toFormat("HH:mm")}` : start;
 }
 
+/** "18:00–19:00" at the place. */
+export const timesText = (
+  range: { start_at: string; end_at: string },
+  timezone: string,
+): string =>
+  [range.start_at, range.end_at]
+    .map((iso) => DateTime.fromISO(iso, { zone: timezone }).toFormat("HH:mm"))
+    .join("–");
+
 /**
  * A slot's start as it travels in a button: minutes since 1970 in base 36,
  * because Telegram allows only 64 bytes there.

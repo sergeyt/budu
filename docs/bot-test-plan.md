@@ -333,6 +333,8 @@ In an unlinked chat:
 | Event → change number of places | Waitlist moves up; announcement updates |
 | Event → cancel, send a reason | Event cancelled; announcement marked |
 | Send `/cancel` instead of a reason | Event is kept |
+| **Today's bookings** | What is still ahead today, with names; tables closed together share a line |
+| Pause online booking, then `/book` as a player | Place is no longer offered; bookings already made stay in `/my` |
 | Tap a template | Turns off (⏸) or on (✅) |
 | Invite an admin, open the link from another account | That account manages the place via `/admin` |
 | Open the same link from a third account | “Used or expired” |

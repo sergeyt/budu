@@ -11,6 +11,7 @@ with a shared `BOT_INTERNAL_TOKEN`.
 - `/link` / `/unlink`, `/templates`, `/announce_next`
 - `/new_template` — DM wizard for place admins (grammy-conversations)
 - `/admin` — DM menu: cancel events, change places, turn templates on/off,
+  see today's table bookings, pause online booking,
   invite another admin with a single-use link;
   super-admins also get chat link codes
 - Scheduled cron: materialize templates + post due announcements
@@ -85,6 +86,7 @@ Authorization: Bearer <BOT_INTERNAL_TOKEN>
 | `GET/PUT /events/:id/announcements` | live message refs |
 | `GET /events/:id/telegram-channels` | announce targets |
 | `POST/DELETE /events/:id/register` | register / cancel |
+| `GET/PATCH /places/:id/bookings` | today's bookings with names / pause booking (place admins) |
 | `GET /bookings/places` | places with online booking on |
 | `GET /bookings/slots?date=&place_id=` | free tables per slot (or `resource_id=`) |
 | `GET /bookings?user_id=`, `POST /bookings` | the player's plans / book a slot |

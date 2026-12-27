@@ -1,3 +1,5 @@
+import type { PlaceBookings } from "./web";
+
 /** Wire DTOs from `/api/internal/bot/*` (dates as ISO strings over HTTP). */
 
 export type BotUser = {
@@ -78,6 +80,16 @@ export type AdminPlace = {
   is_super_admin: boolean;
   events: EventRow[];
   templates: TemplateRow[];
+};
+
+/** Today's bookings as the place's admins see them. */
+export type AdminBookings = PlaceBookings & {
+  /** "YYYY-MM-DD" at the place. */
+  date: string;
+  timezone: string;
+  booking_enabled: boolean;
+  has_tables: boolean;
+  has_hours: boolean;
 };
 
 export type RegisterOutcome =

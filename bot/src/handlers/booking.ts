@@ -1,10 +1,11 @@
-import { type Bot, GrammyError, InlineKeyboard } from "grammy";
+import { type Bot, InlineKeyboard } from "grammy";
 import { DateTime } from "luxon";
 import { api, ApiError, type BotDaySlots } from "@/api/client.ts";
 import type { BotContext } from "@/context.ts";
 import { localeFrom, tr } from "@/i18n.ts";
 import { scheduleAnnouncementRefresh } from "@/services/announce.ts";
 import { dayText, packTime, slotText } from "@/services/bookingText.ts";
+import { editMenu } from "@/services/menu.ts";
 
 /**
  * `/book` and `/my` — booking a table with buttons, in a private chat.
@@ -198,19 +199,8 @@ const markup = ({ keyboard }: View) => ({
   inline_keyboard: keyboard.inline_keyboard.filter((row) => row.length > 0),
 });
 
-/** Edit the menu message; a repeated tap leaves it as it is. */
-async function show(ctx: BotContext, view: View): Promise<void> {
-  try {
-    await ctx.editMessageText(view.text, { reply_markup: markup(view) });
-  } catch (err) {
-    if (
-      !(err instanceof GrammyError &&
-        err.description.includes("message is not modified"))
-    ) {
-      throw err;
-    }
-  }
-}
+const show = (ctx: BotContext, view: View) =>
+  editMenu(ctx, view.text, { reply_markup: markup(view) });
 
 const ERROR_KEYS: Record<string, string> = {
   SLOT_TAKEN: "booking.slot_taken",

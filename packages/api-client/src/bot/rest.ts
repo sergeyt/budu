@@ -1,6 +1,7 @@
 import type { ApiClient } from "../client";
 import { parseEvent } from "../types/bot";
 import type {
+  AdminBookings,
   AdminPlace,
   AnnouncementRef,
   BotPlace,
@@ -140,6 +141,26 @@ export function createBotAdminApi(client: ApiClient) {
         }
       >(`${PREFIX}/places/${placeId}/admin?telegram_user_id=${telegramUserId}`);
       return { ...dto, events: dto.events.map(parseEvent) };
+    },
+
+    todayBookings(placeId: string, telegramUserId: number) {
+      return client.fetch<AdminBookings>(
+        `${PREFIX}/places/${placeId}/bookings?telegram_user_id=${telegramUserId}`,
+      );
+    },
+
+    setBookingEnabled(
+      placeId: string,
+      telegramUserId: number,
+      enabled: boolean,
+    ) {
+      return client.fetch<{ ok: true }>(
+        `${PREFIX}/places/${placeId}/bookings`,
+        {
+          method: "PATCH",
+          body: { telegram_user_id: telegramUserId, booking_enabled: enabled },
+        },
+      );
     },
 
     /** Token for a single-use `start=adm_<token>` link. */

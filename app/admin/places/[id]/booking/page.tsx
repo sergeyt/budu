@@ -1,12 +1,8 @@
-import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
 import AdminBookingHeader from "@/components/booking/AdminBookingHeader";
 import BookingDay from "@/components/booking/BookingDay";
-import { getBookingSettings } from "@/lib/bookingAdmin";
-import { listPlaceBookings } from "@/lib/bookings";
-import { slotsForDay } from "@/lib/bookingSlots";
+import { getBookingDay } from "@/lib/bookingAdmin";
 import { prisma } from "@/lib/prisma";
-import { localTimeToDate } from "@/lib/templates";
 import { requirePlaceManagerPage } from "./access";
 
 export const dynamic = "force-dynamic";
@@ -29,31 +25,10 @@ export default async function BookingDayPage({
     notFound();
   }
 
-  const settings = await getBookingSettings(placeId);
-  const { timezone } = settings;
-  const now = DateTime.now().setZone(timezone);
   const { date: asked } = await searchParams;
-  const parsed = DateTime.fromISO(String(asked), { zone: timezone });
-  const day = (parsed.isValid ? parsed : now).startOf("day");
-  const date = day.toFormat("yyyy-MM-dd");
-
-  const slots = slotsForDay(
-    settings.booking_hours.map((h) => ({
-      ...h,
-      opens_at: localTimeToDate(h.opens_at),
-      closes_at: localTimeToDate(h.closes_at),
-    })),
-    timezone,
-    date,
-  );
-  // A place open past midnight still shows its whole evening.
-  const midnight = day.plus({ days: 1 }).toMillis();
-  const lastEnd = slots.at(-1)?.end.getTime() ?? midnight;
-  const { bookings, events } = await listPlaceBookings(
-    placeId,
-    day.toJSDate(),
-    new Date(Math.max(lastEnd, midnight)),
-  );
+  const { settings, date, today, slots, bookings, events } =
+    await getBookingDay(placeId, typeof asked === "string" ? asked : undefined);
+  const { timezone } = settings;
 
   return (
     <AdminBookingHeader
@@ -66,16 +41,14 @@ export default async function BookingDayPage({
         placeId={placeId}
         timezone={timezone}
         date={date}
-        today={now.toFormat("yyyy-MM-dd")}
+        today={today}
         resources={settings.resources}
         bookings={bookings}
         events={events}
-        slots={slots
-          .filter((slot) => slot.end > now.toJSDate())
-          .map((slot) => ({
-            start_at: slot.start.toISOString(),
-            end_at: slot.end.toISOString(),
-          }))}
+        slots={slots.map((slot) => ({
+          start_at: slot.start.toISOString(),
+          end_at: slot.end.toISOString(),
+        }))}
       />
     </AdminBookingHeader>
   );

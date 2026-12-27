@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
+import { DateTime } from "luxon";
 import type { z } from "zod";
-import { hoursOverlap } from "@/lib/bookingSlots";
+import { listPlaceBookings } from "@/lib/bookings";
+import { hoursOverlap, slotsForDay } from "@/lib/bookingSlots";
 import { errors } from "@/lib/error";
 import { prisma } from "@/lib/prisma";
 import { dateToLocalTime, localTimeToDate } from "@/lib/templates";
@@ -36,6 +38,41 @@ export async function getBookingSettings(placeId: string) {
       closes_at: dateToLocalTime(h.closes_at),
       slot_minutes: h.slot_minutes,
     })),
+  };
+}
+
+/** One day at the place, with names; today unless `asked` is a valid date. */
+export async function getBookingDay(placeId: string, asked?: string) {
+  const settings = await getBookingSettings(placeId);
+  const { timezone } = settings;
+  const now = DateTime.now().setZone(timezone);
+  const parsed = DateTime.fromISO(String(asked), { zone: timezone });
+  const day = (parsed.isValid ? parsed : now).startOf("day");
+  const date = day.toFormat("yyyy-MM-dd");
+  const slots = slotsForDay(
+    settings.booking_hours.map((h) => ({
+      ...h,
+      opens_at: localTimeToDate(h.opens_at),
+      closes_at: localTimeToDate(h.closes_at),
+    })),
+    timezone,
+    date,
+  );
+  // A place open past midnight still shows its whole evening.
+  const midnight = day.plus({ days: 1 }).toMillis();
+  const lastEnd = slots.at(-1)?.end.getTime() ?? midnight;
+  const { bookings, events } = await listPlaceBookings(
+    placeId,
+    day.toJSDate(),
+    new Date(Math.max(lastEnd, midnight)),
+  );
+  return {
+    settings,
+    date,
+    today: now.toFormat("yyyy-MM-dd"),
+    slots: slots.filter((slot) => slot.end > now.toJSDate()),
+    bookings,
+    events,
   };
 }
 
