@@ -5,7 +5,8 @@
 import type { AnnouncementRef, EventRow, ParticipantRow } from "./types/bot";
 
 const PARTICIPANT_LIST_LIMIT = 12;
-// Telegram refuses messages over 4096 characters.
+// Telegram refuses longer messages.
+const MESSAGE_LIMIT = 4096;
 const DESCRIPTION_LIMIT = 1000;
 const MAX_EDITS_PER_SYNC = 5;
 const MAX_RETRY_AFTER_SEC = 30;
@@ -17,11 +18,15 @@ function byStatus(participants: ParticipantRow[]) {
   };
 }
 
-function shownDescription(event: EventRow): string {
-  const chars = Array.from(event.description?.trim() ?? "");
-  return chars.length > DESCRIPTION_LIMIT
-    ? `${chars.slice(0, DESCRIPTION_LIMIT).join("").trimEnd()}…`
-    : chars.join("");
+/** At most `limit` characters, "…" included, without splitting an emoji. */
+function shownDescription(event: EventRow, limit = DESCRIPTION_LIMIT): string {
+  const text = event.description?.trim() ?? "";
+  if (text.length <= limit) {
+    return text;
+  }
+  const cut = text.slice(0, Math.max(0, limit - 1));
+  const kept = cut.replace(/[\uD800-\uDBFF]$/, "").trimEnd();
+  return kept && `${kept}…`;
 }
 
 export function announcementSignature(
@@ -124,13 +129,19 @@ export function renderAnnouncement(
     );
   }
 
-  const description = shownDescription(event);
+  const list = renderParticipantList(participants);
+  // Long names leave less room for the text. Tags count here but not in
+  // Telegram, so this errs on the safe side.
+  const room = MESSAGE_LIMIT - [...lines, "", "", "", list].join("\n").length;
+  const description = shownDescription(
+    event,
+    Math.min(DESCRIPTION_LIMIT, room),
+  );
   if (description) {
     lines.push("", escapeHtml(description));
   }
 
-  lines.push("");
-  lines.push(renderParticipantList(participants));
+  lines.push("", list);
   return lines.join("\n");
 }
 

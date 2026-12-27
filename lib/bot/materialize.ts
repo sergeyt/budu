@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { holdPlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 import { nextOccurrencesUtc } from "@/lib/templates";
 import type { MaterializeResultDto } from "@/lib/bot/types";
@@ -65,22 +66,27 @@ async function insertOccurrence(
 ): Promise<boolean> {
   const id = `ev_${crypto.randomUUID().replace(/-/g, "")}`;
   try {
-    await prisma.event.create({
-      data: {
-        id,
-        title: tpl.title,
-        description: tpl.description,
-        info_url: tpl.info_url,
-        start_at: startAt,
-        duration_minutes: tpl.duration_minutes,
-        place_id: tpl.place_id,
-        template_id: tpl.id,
-        template_slot: startAt,
-        capacity: tpl.capacity,
-        reserve_capacity: tpl.reserve_capacity,
-      },
+    return await prisma.$transaction(async (tx) => {
+      if (!(await holdPlace(tx, tpl.place_id))) {
+        return false;
+      }
+      await tx.event.create({
+        data: {
+          id,
+          title: tpl.title,
+          description: tpl.description,
+          info_url: tpl.info_url,
+          start_at: startAt,
+          duration_minutes: tpl.duration_minutes,
+          place_id: tpl.place_id,
+          template_id: tpl.id,
+          template_slot: startAt,
+          capacity: tpl.capacity,
+          reserve_capacity: tpl.reserve_capacity,
+        },
+      });
+      return true;
     });
-    return true;
   } catch (err) {
     if (
       err instanceof Prisma.PrismaClientKnownRequestError &&

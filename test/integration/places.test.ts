@@ -11,9 +11,13 @@ import {
   DELETE as restore,
   POST as archive,
 } from "@/app/api/places/[id]/archive/route";
+import { POST as cancelEvent } from "@/app/api/events/[id]/cancel/route";
+import { PATCH as changeEvent } from "@/app/api/events/[id]/route";
+import { DELETE as deleteTemplate } from "@/app/api/templates/[id]/route";
 import { DELETE, PATCH } from "@/app/api/places/[id]/route";
 import { GET as list, POST } from "@/app/api/places/route";
 import { isTelegramUserPlaceAdmin } from "@/lib/bot/admin";
+import { bookSlot } from "@/lib/bookings";
 import { UserRole } from "@/types/model";
 import { prisma } from "../helpers/db";
 import {
@@ -180,6 +184,71 @@ describe("archiving and deleting a place", () => {
       { params: Promise.resolve({}) },
     );
     expect(res.status).toBe(409);
+    expect(await prisma.event.count()).toBe(0);
+  });
+
+  it("keeps an archived place's events and templates as they are", async () => {
+    const place = await makePlace();
+    const event = await makeEvent({
+      place_id: place.id,
+      start_at: new Date("2020-01-01"),
+    });
+    const template = await prisma.eventTemplate.create({
+      data: {
+        place_id: place.id,
+        title: "Weekly",
+        days_of_week: [1],
+        local_time: new Date("1970-01-01T19:00Z"),
+        enabled: false,
+      },
+    });
+    const admin = await makeUser();
+    await makePlaceAdmin(admin.id, place.id);
+    await act(archive, place.id);
+    session.user = { id: admin.id, role: "USER" };
+    const refused = { status: 409, code: "PLACE_ARCHIVED" };
+    expect(await act(changeEvent, event.id, { title: "New" })).toEqual(refused);
+    expect(await act(cancelEvent, event.id, { reason: "Closed" })).toEqual(
+      refused,
+    );
+    expect(await act(deleteTemplate, template.id)).toEqual(refused);
+  });
+
+  it("refuses an event and a booking that arrive while it is archived", async () => {
+    const place = await makePlace();
+    const table = await makeResource({ place_id: place.id });
+    const user = await makeUser({ role: UserRole.SUPERADMIN });
+    session.user = { id: user.id, role: "SUPERADMIN" };
+    await prisma.place.update({
+      where: { id: place.id },
+      data: { booking_enabled: true },
+    });
+
+    let late: Promise<unknown[]> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.place.update({
+        where: { id: place.id },
+        data: { archived_at: new Date() },
+      });
+      // Both start before the archiving commits.
+      late = Promise.all([
+        createEvent(
+          request("POST", {
+            place_id: place.id,
+            title: "Late",
+            description: null,
+            start_at: "2030-01-01T10:00",
+          }),
+          { params: Promise.resolve({}) },
+        ).then((res) => res.status),
+        bookSlot(user.id, {
+          resource_id: table.id,
+          start_at: new Date("2030-01-01T10:00Z"),
+        }).catch((err) => err.code),
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(await late).toEqual([409, "BOOKING_CLOSED"]);
     expect(await prisma.event.count()).toBe(0);
   });
 

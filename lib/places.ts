@@ -33,7 +33,7 @@ export async function hasUpcoming(
   return event !== null || booking !== null;
 }
 
-/** Nothing new may be planned at an archived place. */
+/** For changes that plan nothing new; those use `lockActivePlace`. */
 export async function rejectArchived(placeId: string): Promise<void> {
   const place = await prisma.place.findUnique({
     where: { id: placeId },
@@ -44,7 +44,34 @@ export async function rejectArchived(placeId: string): Promise<void> {
   }
 }
 
-/** Also makes new events of the place wait until the transaction ends. */
+/**
+ * Whether the place is active, and keeps it so until the transaction ends:
+ * archiving waits for it, and it waits for archiving.
+ */
+export async function holdPlace(
+  tx: Prisma.TransactionClient,
+  placeId: string,
+): Promise<boolean> {
+  const [place] = await tx.$queryRaw<{ archived_at: Date | null }[]>`
+    SELECT archived_at FROM places WHERE id = ${placeId} FOR SHARE
+  `;
+  if (!place) {
+    throw errors.placeNotFound();
+  }
+  return place.archived_at === null;
+}
+
+/** Call before planning anything at a place, in the same transaction. */
+export async function lockActivePlace(
+  tx: Prisma.TransactionClient,
+  placeId: string,
+): Promise<void> {
+  if (!(await holdPlace(tx, placeId))) {
+    throw errors.placeArchived();
+  }
+}
+
+/** Makes `holdPlace` in other transactions wait until this one ends. */
 async function lockPlace(tx: Prisma.TransactionClient, placeId: string) {
   const rows = await tx.$queryRaw<unknown[]>`
     SELECT id FROM places WHERE id = ${placeId} FOR UPDATE

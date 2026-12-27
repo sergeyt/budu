@@ -117,3 +117,20 @@ export function weekSegments(week: WeekBlock[]): Segment[] {
       : [evening, { block, day: (block.day % 7) + 1, from: 0, to: closes }];
   });
 }
+
+/** Two hours after the day's last block, or before the first if none are left. */
+export function suggestHours(
+  week: WeekBlock[],
+  day: number,
+): { from: number; to: number } {
+  const blocks = weekSegments(week).filter((s) => s.day === day);
+  if (blocks.length === 0) {
+    return { from: 10 * 60, to: 22 * 60 };
+  }
+  const end = Math.max(...blocks.map((s) => s.to));
+  if (end < DAY) {
+    return { from: end, to: Math.min(DAY, end + 120) };
+  }
+  const start = Math.min(...blocks.map((s) => s.from));
+  return { from: Math.max(0, start - 120), to: start };
+}

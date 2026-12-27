@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isTelegramUserPlaceAdmin } from "@/lib/bot/admin";
 import { botRoute } from "@/lib/bot-api-route";
 import { errors } from "@/lib/error";
+import { lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 
 type Params = { id?: string };
@@ -32,6 +33,9 @@ export const PATCH = botRoute<Params>(async (req, ctx) => {
   if (!(await isTelegramUserPlaceAdmin(telegramUserId, template.place_id))) {
     throw errors.forbidden();
   }
-  await prisma.eventTemplate.update({ where: { id }, data: { enabled } });
+  await prisma.$transaction(async (tx) => {
+    await lockActivePlace(tx, template.place_id);
+    await tx.eventTemplate.update({ where: { id }, data: { enabled } });
+  });
   return { ok: true };
 });

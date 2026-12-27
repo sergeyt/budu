@@ -3,6 +3,7 @@ import {
   blockScopes,
   changeWeek,
   rowsToWeek,
+  suggestHours,
   weekOverlaps,
   weekSegments,
   weekToRows,
@@ -62,6 +63,17 @@ describe("booking week", () => {
     const { day: _, ...hours } = week[0];
     expect(weekOverlaps(week)).toBe(false);
     expect(weekOverlaps(changeWeek(week, [1], null, hours))).toBe(true);
+  });
+
+  it.each([
+    ["a closed day", [], [600, 1320]],
+    ["a morning", [row([1], "10:00", "14:00")], [840, 960]],
+    ["a late block", [row([1], "10:00", "23:00")], [1380, 1440]],
+    ["a block until midnight", [row([1], "16:00", "00:00")], [840, 960]],
+    ["a block past midnight", [row([1], "16:00", "02:00")], [840, 960]],
+    ["only last night's hours", [row([7], "20:00", "02:00")], [120, 240]],
+  ])("suggests free time next to %s", (_, rows, [from, to]) => {
+    expect(suggestHours(rowsToWeek(rows), 1)).toEqual({ from, to });
   });
 
   it("continues Sunday night on Monday", () => {

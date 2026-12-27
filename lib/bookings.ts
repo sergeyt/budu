@@ -12,6 +12,7 @@ import { errors } from "@/lib/error";
 import { getEventTimes, overlaps } from "@/lib/eventTime";
 import { lockResourceForBooking, lockUserForBooking } from "@/lib/locks";
 import { notifyBookingCancelled } from "@/lib/notifications/booking";
+import { holdPlace, lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 
 const bookingInclude = {
@@ -164,6 +165,7 @@ export async function bookSlot(
       throw errors.resourceNotFound();
     }
     const { place } = resource;
+    const active = await holdPlace(tx, place.id);
     // Always the player first, then the resource, so requests can't deadlock.
     await lockUserForBooking(tx, place.id, userId);
     await lockResourceForBooking(tx, resourceId);
@@ -182,7 +184,7 @@ export async function bookSlot(
     }
 
     const now = new Date();
-    if (!place.booking_enabled || place.archived_at || !resource.active) {
+    if (!place.booking_enabled || !active || !resource.active) {
       throw errors.bookingClosed();
     }
     const slot =
@@ -357,6 +359,7 @@ export async function reserveByStaff(
   }
 
   return await prisma.$transaction(async (tx) => {
+    await lockActivePlace(tx, placeId);
     for (const id of ids) {
       await lockResourceForBooking(tx, id);
     }

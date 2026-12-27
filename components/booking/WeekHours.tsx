@@ -7,6 +7,7 @@ import { Button, Text } from "@/ui/index";
 import HoursDrawer from "@/components/booking/HoursDrawer";
 import { EVERY_DAY } from "@/components/fields";
 import {
+  suggestHours,
   toMinutes,
   toTime,
   type WeekBlock,
@@ -53,13 +54,8 @@ export default function WeekHours({
     });
 
   const addToDay = (day: number) => {
-    const last = week.filter((b) => b.day === day).at(-1);
-    if (last) {
-      const from = toMinutes(last.closes_at);
-      add(day, from, from + 120);
-    } else {
-      add(day, 10 * 60, 22 * 60);
-    }
+    const { from, to } = suggestHours(week, day);
+    add(day, from, to);
   };
 
   return (

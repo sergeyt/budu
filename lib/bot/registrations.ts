@@ -1,4 +1,5 @@
 import type { Event, Prisma } from "@prisma/client";
+import { lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 import { rejectBookedEventTime } from "@/lib/eventTime";
 import { lockEventForRegistration } from "@/lib/locks";
@@ -145,8 +146,9 @@ export async function updateEvent(
     await lockEventForRegistration(tx, eventId);
     const before = await tx.event.findUniqueOrThrow({
       where: { id: eventId },
-      select: { start_at: true, duration_minutes: true },
+      select: { start_at: true, duration_minutes: true, place_id: true },
     });
+    await lockActivePlace(tx, before.place_id);
     const previousStartAt = before.start_at;
     const event = await tx.event.update({ where: { id: eventId }, data });
     if (

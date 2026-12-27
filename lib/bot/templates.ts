@@ -1,3 +1,4 @@
+import { lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 import { dateToLocalTime, localTimeToDate } from "@/lib/templates";
 import { isTelegramUserPlaceAdmin } from "@/lib/bot/admin";
@@ -107,21 +108,24 @@ export async function createTemplateForTelegramAdmin(input: {
     return null;
   }
   const data = input.body;
-  const row = await prisma.eventTemplate.create({
-    data: {
-      place_id: input.placeId,
-      title: data.title,
-      description: data.description ?? null,
-      info_url: data.info_url ?? null,
-      days_of_week: data.days_of_week,
-      local_time: localTimeToDate(data.local_time),
-      duration_minutes: data.duration_minutes ?? null,
-      capacity: data.capacity ?? null,
-      reserve_capacity: data.reserve_capacity ?? null,
-      announce_offset_minutes: data.announce_offset_minutes ?? 1440,
-      enabled: data.enabled ?? true,
-    },
-    include: templateInclude,
+  const row = await prisma.$transaction(async (tx) => {
+    await lockActivePlace(tx, input.placeId);
+    return await tx.eventTemplate.create({
+      data: {
+        place_id: input.placeId,
+        title: data.title,
+        description: data.description ?? null,
+        info_url: data.info_url ?? null,
+        days_of_week: data.days_of_week,
+        local_time: localTimeToDate(data.local_time),
+        duration_minutes: data.duration_minutes ?? null,
+        capacity: data.capacity ?? null,
+        reserve_capacity: data.reserve_capacity ?? null,
+        announce_offset_minutes: data.announce_offset_minutes ?? 1440,
+        enabled: data.enabled ?? true,
+      },
+      include: templateInclude,
+    });
   });
   return toTemplateDto(row);
 }

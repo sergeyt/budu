@@ -2,7 +2,7 @@ import { DateTime } from "luxon";
 import { requireUser } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import { errorMiddleware, errors } from "@/lib/error";
-import { rejectArchived } from "@/lib/places";
+import { lockActivePlace, rejectArchived } from "@/lib/places";
 import { rejectBookedEventTime } from "@/lib/eventTime";
 import { createLinkCode } from "@/lib/telegramLinkCode";
 import { SuperAdminAction } from "@/lib/validation";
@@ -45,10 +45,7 @@ async function generateTelegramLink(placeId: string) {
 
 async function reuseLatestEvent(placeId: string) {
   return prisma.$transaction(async (tx) => {
-    const place = await tx.place.findUnique({ where: { id: placeId } });
-    if (!place) {
-      throw errors.placeNotFound();
-    }
+    await lockActivePlace(tx, placeId);
     const event = await tx.event.findFirst({
       where: { place_id: placeId },
       orderBy: { start_at: "desc" },

@@ -88,6 +88,21 @@ describe("description", () => {
     expect(text.length).toBeLessThan(1300);
   });
 
+  it("gives way to long names", () => {
+    const people = Array.from({ length: 24 }, (_, i) => ({
+      ...person(`u${i}`, i < 12 ? "CONFIRMED" : "RESERVED"),
+      display_name: "n".repeat(140),
+    }));
+    const text = renderAnnouncement(withText("я".repeat(5000)), people);
+    expect(text).toContain("я…");
+    expect(text.length).toBeLessThanOrEqual(4096);
+  });
+
+  it("does not split an emoji", () => {
+    const text = renderAnnouncement(withText(`${"x".repeat(998)}🏓🏓`), []);
+    expect(text).toContain("x…");
+  });
+
   it("changes the signature only when there is something to show", () => {
     const none = announcementSignature(event, []);
     expect(announcementSignature(withText("  "), [])).toBe(none);
