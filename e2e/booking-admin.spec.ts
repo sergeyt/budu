@@ -219,10 +219,16 @@ test("a new booking starts on the day the calendar shows", async ({
   await expect(
     page.locator(`[data-time-grid-date="${dayAhead(4)}"]`),
   ).toBeVisible();
-  await clickTime(page, dayAhead(4), 12);
-  await expect(
-    page.getByRole("dialog").getByLabel("С", { exact: true }),
-  ).toHaveValue(`${dayAhead(4)}T12:00`);
+  const day = dayAhead(4);
+  // Hour is a fraction of the 24h column; 12.5 hits the 12:00 slot (see 11.5 → 11:00).
+  await clickTime(page, day, 12.5);
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByLabel("С", { exact: true })).toHaveValue(
+    `${day}T12:00`,
+  );
+  await expect(drawer.getByLabel("До", { exact: true })).toHaveValue(
+    `${day}T13:00`,
+  );
 });
 
 test("an admin closes all tables and opens them one by one", async ({
