@@ -91,30 +91,36 @@ async function pickPlace(ctx: Context, query: string | null): Promise<void> {
 }
 
 /**
- * Taps on the place buttons, one link per menu: a second tap can arrive before
- * the buttons are gone, and would link the chat to another place too.
+ * Taps on the place buttons, one link per menu. Taps on a menu take turns, as
+ * a second one can arrive while the first is still being checked.
  */
 export function createLinkTapHandler(): (ctx: Context) => Promise<void> {
-  const used = new Set<string>();
-  return async (ctx) => {
+  const linked = new Set<string>();
+  const queues = new Map<string, Promise<void>>();
+  return (ctx) => {
     const menu = `${ctx.chat?.id}:${ctx.msg?.message_id}`;
-    if (used.has(menu)) {
-      await ctx.answerCallbackQuery();
-      return;
-    }
-    used.add(menu);
-    if (!await linkFromTap(ctx)) {
-      used.delete(menu);
-    }
+    const turn = (queues.get(menu) ?? Promise.resolve()).then(async () => {
+      if (linked.has(menu)) {
+        await ctx.answerCallbackQuery();
+        return;
+      }
+      await linkFromTap(ctx, () => linked.add(menu));
+    });
+    // A failed tap is reported to its own caller, not to the next in line.
+    queues.set(menu, turn.catch(() => {}));
+    return turn;
   };
 }
 
-/** The server checks whoever taps. True once the chat is linked. */
-async function linkFromTap(ctx: Context): Promise<boolean> {
+/** The server checks whoever taps. */
+async function linkFromTap(
+  ctx: Context,
+  onLinked: () => void,
+): Promise<void> {
   const placeId = ctx.callbackQuery?.data?.split(":")[1];
   const from = ctx.from;
   if (!placeId || !from || !ctx.chat) {
-    return false;
+    return;
   }
   let text: string;
   try {
@@ -124,9 +130,10 @@ async function linkFromTap(ctx: Context): Promise<boolean> {
         text: tr(ctx, "link.place_not_found", { placeId }),
         show_alert: true,
       });
-      return false;
+      return;
     }
     text = await linkAsAdmin(ctx, place, from.id);
+    onLinked();
   } catch (err) {
     const forbidden = err instanceof ApiError && err.code === "FORBIDDEN";
     if (!forbidden) {
@@ -136,7 +143,7 @@ async function linkFromTap(ctx: Context): Promise<boolean> {
       text: tr(ctx, forbidden ? "link.not_admin" : "link.error"),
       show_alert: true,
     });
-    return false;
+    return;
   }
   // Answered first: a refused edit must not leave the button spinning.
   await ctx.answerCallbackQuery();
@@ -155,7 +162,6 @@ async function linkFromTap(ctx: Context): Promise<boolean> {
     }
     await ctx.reply(text, { parse_mode: "HTML" });
   }
-  return true;
 }
 
 export async function handleLink(ctx: Context): Promise<void> {

@@ -1,4 +1,8 @@
-import { assertEquals, assertStringIncludes } from "jsr:@std/assert@^1.0.0";
+import {
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "jsr:@std/assert@^1.0.0";
 
 Deno.env.set("TELEGRAM_BOT_TOKEN", "123:test-token");
 Deno.env.set("TELEGRAM_LINK_SECRET", "test-link-secret-0123456789");
@@ -28,7 +32,7 @@ const GROUP: Chat = { id: -100, type: "supergroup", title: "Family" };
 function setup(
   managed = places(1),
   chat: Chat = GROUP,
-  { denied = false, editFails = false } = {},
+  { denied = false, editFails = false, denyOnly = "", answerFails = 0 } = {},
 ) {
   const sent: Call[] = [];
   const telegram = (url: unknown, init?: { body?: unknown }) => {
@@ -37,7 +41,8 @@ function setup(
       path: "",
       body: JSON.parse(String(init?.body ?? "{}")),
     });
-    const refused = editFails && String(url).endsWith("/editMessageText");
+    const refused = (editFails && String(url).endsWith("/editMessageText")) ||
+      (String(url).endsWith("/answerCallbackQuery") && answerFails-- > 0);
     return Promise.resolve(
       Response.json(
         refused
@@ -59,7 +64,9 @@ function setup(
     const path = String(input).replace("http://web.test/api/internal/bot", "");
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     requests.push({ method: init?.method ?? "GET", path, body });
-    if (path.endsWith("/telegram") && denied) {
+    if (
+      path.endsWith("/telegram") && (denied || path.includes(`/${denyOnly}/`))
+    ) {
       return Promise.resolve(
         Response.json({ code: "FORBIDDEN", message: "no" }, { status: 403 }),
       );
@@ -191,6 +198,35 @@ Deno.test("a refused tap leaves the menu for an admin", async () => {
     await t.tap("lnk:p1", 500);
     await t.tap("lnk:p1", 500);
     assertEquals(t.links().length, 2);
+  });
+});
+
+Deno.test("a tap waits for a refused one on the same menu", async () => {
+  const t = setup(places(2), GROUP, { denyOnly: "p1" });
+  await run(t, async () => {
+    await Promise.all([t.tap("lnk:p1", 500), t.tap("lnk:p2", 500)]);
+    assertEquals(t.links().map((r) => r.path), [
+      "/places/p1/telegram",
+      "/places/p2/telegram",
+    ]);
+  });
+});
+
+Deno.test("a refusal that can't be shown leaves the menu usable", async () => {
+  const t = setup(places(2), GROUP, { denyOnly: "p1", answerFails: 1 });
+  await run(t, async () => {
+    await assertRejects(() => t.tap("lnk:p1", 500));
+    await t.tap("lnk:p2", 500);
+    assertEquals(t.links().length, 2);
+  });
+});
+
+Deno.test("a linked menu stays used when answering the tap fails", async () => {
+  const t = setup(places(2), GROUP, { answerFails: 1 });
+  await run(t, async () => {
+    await assertRejects(() => t.tap("lnk:p1", 500));
+    await t.tap("lnk:p2", 500);
+    assertEquals(t.links().length, 1);
   });
 });
 
