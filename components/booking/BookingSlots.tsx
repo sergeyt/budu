@@ -36,7 +36,7 @@ export default function BookingSlots({
   const locale = useLocale();
   const today = DateTime.now().setZone(timezone).toFormat("yyyy-MM-dd");
   const [date, setDate] = useState(today);
-  const { day, loadFailed, reload } = useDaySlots(placeId, date);
+  const { day, loadFailed, lastDate, reload } = useDaySlots(placeId, date);
   const [chosen, setChosen] = useState<Slot | null>(null);
   const [booked, setBooked] = useState<PlayerBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export default function BookingSlots({
         date={date}
         today={today}
         min={today}
-        max={day?.last_date}
+        max={lastDate}
         onChange={(next) => {
           setDate(next);
           setBooked(null);

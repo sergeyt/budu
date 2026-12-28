@@ -34,6 +34,7 @@ export default function PlayerPlaceCalendar({
   bookings,
   signInHref,
   myHref,
+  onBooked,
 }: {
   placeId: string;
   initialPlace: PlaceInfo;
@@ -41,6 +42,8 @@ export default function PlayerPlaceCalendar({
   bookings: BookingsApi | null;
   signInHref?: string;
   myHref?: string;
+  /** e.g. reload “my bookings” after booking from the empty-state calendar. */
+  onBooked?: () => void;
 }) {
   const t = useTranslations("calendar");
   const router = useRouter();
@@ -81,7 +84,11 @@ export default function PlayerPlaceCalendar({
           ...data.events.map(eventItem),
           ...(bookingEnabled
             ? data.bookable_days.map((d) =>
-                bookableDayItem(d, t("bookable_day", { count: d.slot_count })),
+                bookableDayItem(
+                  d,
+                  t("bookable_day", { count: d.slot_count }),
+                  data.place.timezone,
+                ),
               )
             : []),
           ...data.busy.map((time, i) => ({
@@ -145,10 +152,22 @@ export default function PlayerPlaceCalendar({
   };
 
   const onTimeClick = (time: Date) => {
-    const date = DateTime.fromJSDate(time, { zone: place.timezone }).toFormat(
-      "yyyy-MM-dd",
-    );
-    openBookDay(date);
+    const clicked = time.getTime();
+    const local = DateTime.fromJSDate(time, { zone: place.timezone });
+    for (const day of [local, local.minus({ days: 1 })]) {
+      const date = day.toFormat("yyyy-MM-dd");
+      const summary = bookableRef.current.get(date);
+      if (!summary) {
+        continue;
+      }
+      if (
+        clicked >= new Date(summary.start_at).getTime() &&
+        clicked < new Date(summary.end_at).getTime()
+      ) {
+        openBookDay(date);
+        return;
+      }
+    }
   };
 
   return (
@@ -181,7 +200,10 @@ export default function PlayerPlaceCalendar({
           bookings={bookings}
           signInHref={signInHref}
           onClose={() => setBookDay(null)}
-          onBooked={() => setRefreshKey((k) => k + 1)}
+          onBooked={() => {
+            setRefreshKey((k) => k + 1);
+            onBooked?.();
+          }}
         />
       )}
     </>

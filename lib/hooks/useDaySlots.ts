@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import useSWR from "swr";
 import type { DaySlots } from "@budu/api-client/web";
 import { api } from "@/lib/api";
@@ -22,10 +23,16 @@ export function useDaySlots(placeId: string, date: string) {
     daySlotsKey(placeId, date),
     fetchDaySlots,
   );
+  const lastDateRef = useRef<string | undefined>(undefined);
+  if (data?.last_date) {
+    lastDateRef.current = data.last_date;
+  }
   return {
     day: data ?? null,
-    loadFailed: !!error,
+    /** No usable cache — initial load or revalidate with nothing to show. */
+    loadFailed: !!error && !data,
     isLoading,
+    lastDate: data?.last_date ?? lastDateRef.current,
     reload: () => mutate(),
   };
 }

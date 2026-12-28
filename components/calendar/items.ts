@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 import type { StaffBooking } from "@budu/api-client/web";
 
 export type CalendarKind =
@@ -60,13 +61,22 @@ export type BookableDay = {
 };
 
 /** One bar per day that still has free table times. */
-export function bookableDayItem(day: BookableDay, title: string): CalendarItem {
+export function bookableDayItem(
+  day: BookableDay,
+  title: string,
+  timezone: string,
+): CalendarItem {
+  let end = DateTime.fromISO(day.end_at, { zone: timezone });
+  const openEnds = DateTime.fromISO(day.date, { zone: timezone }).endOf("day");
+  if (end > openEnds) {
+    end = openEnds;
+  }
   return {
     id: `bookable-${day.date}`,
     kind: "bookable",
     title,
     start_at: day.start_at,
-    end_at: day.end_at,
+    end_at: end.toUTC().toISO() ?? day.end_at,
   };
 }
 

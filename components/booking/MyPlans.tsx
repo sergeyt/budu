@@ -135,6 +135,7 @@ export default function MyPlans({
           bookings={api.bookings}
           signInHref={signInHref}
           myHref={`/places/${place.id}/my`}
+          onBooked={load}
         />
       );
     }
