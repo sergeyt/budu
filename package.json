@@ -37,6 +37,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@schedule-x/calendar": "^4.9.2",
+    "@schedule-x/calendar-controls": "4.9.2",
     "@schedule-x/react": "^4.1.0",
     "@schedule-x/scroll-controller": "^4.9.2",
     "@schedule-x/theme-default": "^4.9.2",

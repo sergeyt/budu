@@ -298,7 +298,15 @@ export function padCalendarDayBoundaries(
   const start = toMinutes(bounds.start);
   const end = bounds.end === "24:00" ? DAY : toMinutes(bounds.end);
   if (start > end) {
-    return bounds;
+    const paddedStart = start - minutes;
+    const paddedEnd = end + minutes;
+    if (paddedStart <= 0 || paddedEnd >= DAY) {
+      return FULL_CALENDAR_DAY;
+    }
+    return {
+      start: snapCalendarStart(paddedStart),
+      end: snapCalendarEnd(paddedEnd),
+    };
   }
   return {
     start: snapCalendarStart(Math.max(0, start - minutes)),

@@ -9,6 +9,7 @@ import PageBar from "@/components/PageBar";
 import PlaceTabs from "@/components/PlaceTabs";
 import SettingsLink from "@/components/SettingsLink";
 import { api } from "@/lib/api";
+import type { CalendarDayBoundaries } from "@/lib/bookingWeek";
 import { placeTabHrefs } from "@/lib/placeTabs";
 
 const eventHref = (event: { id: string; place_id: string }) =>
@@ -21,6 +22,7 @@ export default function PlaceBookingPage({
   signedIn,
   signInHref,
   adminHref,
+  dayBoundaries,
 }: {
   place: {
     id: string;
@@ -32,6 +34,7 @@ export default function PlaceBookingPage({
   signedIn: boolean;
   signInHref: string;
   adminHref?: string;
+  dayBoundaries?: CalendarDayBoundaries;
 }) {
   const t = useTranslations("common");
   const hrefs = placeTabHrefs(place, signedIn);
@@ -65,6 +68,7 @@ export default function PlaceBookingPage({
             eventHref={eventHref}
             place={place}
             signInHref={signInHref}
+            dayBoundaries={dayBoundaries}
           />
         )}
       </VStack>

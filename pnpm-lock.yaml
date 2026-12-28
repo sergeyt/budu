@@ -209,6 +209,9 @@ importers:
       '@schedule-x/calendar':
         specifier: ^4.9.2
         version: 4.9.2(@preact/signals@2.11.0(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2)
+      '@schedule-x/calendar-controls':
+        specifier: 4.9.2
+        version: 4.9.2
       '@schedule-x/react':
         specifier: ^4.1.0
         version: 4.1.0(@schedule-x/calendar@4.9.2(@preact/signals@2.11.0(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1623,6 +1626,9 @@ packages:
     resolution: {integrity: sha512-BfzEnDJOt9T8M989/lA37EcJgat01wLRnoi5dQf3QzOH7jzpqTAzdDbVfRljVr5r+jzKqpbHeyOfAaXxAd0PAA==}
     cpu: [x64]
     os: [win32]
+
+  '@schedule-x/calendar-controls@4.9.2':
+    resolution: {integrity: sha512-K5WMEl1OAt6zjvgLj77PiSRmI8Gff/1VedFz9t3i8dKroNBSQpQFf4zrdFfiysF7FbIyhNubad74nFecfdTkdA==}
 
   '@schedule-x/calendar@4.9.2':
     resolution: {integrity: sha512-PLWU6D24s4XGCbdbyu9zSyk4FkoBrEwD4el4x2MM2/Rld4ctW5CEGbJM0L+pX8pDNmuhwRUFVEUQl0IJU8n77A==}
@@ -4502,6 +4508,8 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.62.2':
     optional: true
+
+  '@schedule-x/calendar-controls@4.9.2': {}
 
   '@schedule-x/calendar@4.9.2(@preact/signals@2.11.0(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2)':
     dependencies:

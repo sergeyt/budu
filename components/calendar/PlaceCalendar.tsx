@@ -16,6 +16,7 @@ import {
   createViewWeekAgenda,
 } from "@schedule-x/calendar";
 
+import { createCalendarControlsPlugin } from "@schedule-x/calendar-controls";
 import { createScrollControllerPlugin } from "@schedule-x/scroll-controller";
 import type { CalendarItem, CalendarKind } from "@/components/calendar/items";
 
@@ -69,15 +70,6 @@ const calendars = Object.fromEntries(
     { colorName, lightColors, darkColors },
   ]),
 );
-
-/** Schedule-X stores hours as HHmm time points (`10:00` → 1000, `24:00` → 2400). */
-function toTimePoints(time: string): number {
-  if (time === "24:00") {
-    return 2400;
-  }
-  const [hours, minutes] = time.split(":").map(Number);
-  return hours * 100 + Math.round((minutes * 100) / 60);
-}
 
 function toZoned(iso: string, timezone: string) {
   return Temporal.Instant.from(iso).toZonedDateTimeISO(timezone);
@@ -194,9 +186,16 @@ function PlaceCalendar<Item extends CalendarItem>({
     }
   }, [refreshKey]);
 
-  const [plugins] = useState(() => [
-    createScrollControllerPlugin({ initialScroll: dayBoundaries.start }),
-  ]);
+  const [{ plugins, calendarControls }] = useState(() => {
+    const calendarControls = createCalendarControlsPlugin();
+    return {
+      calendarControls,
+      plugins: [
+        createScrollControllerPlugin({ initialScroll: dayBoundaries.start }),
+        calendarControls,
+      ],
+    };
+  });
   const views = {
     day: createViewDay(),
     week: createViewWeek(),
@@ -270,23 +269,8 @@ function PlaceCalendar<Item extends CalendarItem>({
     if (!calendar) {
       return;
     }
-    const bounds = (
-      calendar as unknown as {
-        $app?: {
-          config: {
-            dayBoundaries: { value: { start: number; end: number } };
-          };
-        };
-      }
-    ).$app?.config.dayBoundaries;
-    if (!bounds) {
-      return;
-    }
-    bounds.value = {
-      start: toTimePoints(dayBoundaries.start),
-      end: toTimePoints(dayBoundaries.end),
-    };
-  }, [calendar, dayBoundaries]);
+    calendarControls.setDayBoundaries(dayBoundaries);
+  }, [calendar, calendarControls, dayBoundaries]);
 
   if (!ready || !calendar) {
     return <Loading w="100%" h="calc(100dvh - 7rem)" minH="480px" />;

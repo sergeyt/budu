@@ -182,5 +182,9 @@ describe("booking week", () => {
       start: "09:00",
       end: "15:00",
     });
+    expect(padCalendarDayBoundaries({ start: "20:00", end: "02:00" })).toEqual({
+      start: "19:00",
+      end: "03:00",
+    });
   });
 });
