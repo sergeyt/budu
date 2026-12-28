@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import PlaceBookingPage from "@/components/booking/PlaceBookingPage";
 import { adminPlaceCalendarHref } from "@/lib/api-auth";
 import { auth } from "@/lib/auth";
+import { getBookingSettings } from "@/lib/bookingAdmin";
+import { calendarDayBoundaries, FULL_CALENDAR_DAY } from "@/lib/bookingWeek";
 import { prisma } from "@/lib/prisma";
 import { signInHref } from "@/lib/signInReturn";
 
@@ -28,6 +30,9 @@ export default async function MyPlansPage({
     redirect(signInHref(place.id));
   }
   const adminHref = await adminPlaceCalendarHref(session.user.id, place.id);
+  const dayBoundaries = place.booking_enabled
+    ? calendarDayBoundaries((await getBookingSettings(place.id)).booking_hours)
+    : FULL_CALENDAR_DAY;
   return (
     <PlaceBookingPage
       place={place}
@@ -35,6 +40,7 @@ export default async function MyPlansPage({
       signedIn
       signInHref={signInHref(place.id)}
       adminHref={adminHref}
+      dayBoundaries={dayBoundaries}
     />
   );
 }

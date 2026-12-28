@@ -13,11 +13,24 @@ const item = (page: Page, text: string | RegExp) =>
 async function clickTime(page: Page, date: string, hour: number) {
   const day = page.locator(`[data-time-grid-date="${date}"]`);
   await expect(day).toBeVisible();
+  // `textContent` keeps the first hour. Schedule-X hides that label, and
+  // `innerText` skips it.
+  const shown = await page
+    .locator(".sx__week-grid__hour-text")
+    .evaluateAll((nodes) =>
+      nodes.flatMap((node) => {
+        const hour = Number(node.textContent?.match(/\d{1,2}/)?.[0]);
+        return Number.isNaN(hour) ? [] : [hour];
+      }),
+    );
+  const start = shown[0] ?? 0;
+  const end = (shown.at(-1) ?? 23) + 1;
   const { width, height } = await day.evaluate((el) => ({
     width: el.clientWidth,
     height: el.clientHeight,
   }));
-  await day.click({ position: { x: width - 3, y: (height * hour) / 24 } });
+  const y = (height * (hour - start)) / (end - start);
+  await day.click({ position: { x: width - 3, y } });
 }
 
 const block = (page: Page, name: string) =>

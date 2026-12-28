@@ -16,6 +16,7 @@ import {
   createViewWeekAgenda,
 } from "@schedule-x/calendar";
 
+import { createCalendarControlsPlugin } from "@schedule-x/calendar-controls";
 import { createScrollControllerPlugin } from "@schedule-x/scroll-controller";
 import type { CalendarItem, CalendarKind } from "@/components/calendar/items";
 
@@ -80,27 +81,15 @@ function toZonedEnd(iso: string, timezone: string) {
   return end.equals(end.startOfDay()) ? end.subtract({ seconds: 1 }) : end;
 }
 
-export default function PlaceCalendar<Item extends CalendarItem>({
-  timezone,
-  items,
-  view = "month",
-  date,
-  dayStart = "09:00",
-  onDateChange,
-  onRangeChange,
-  refreshKey = 0,
-  onItemClick,
-  onDateClick,
-  onTimeClick,
-}: {
+type PlaceCalendarProps<Item extends CalendarItem> = {
   timezone: string;
   items: Item[];
   /** View on opening. Phones show a day instead of a week. */
   view?: "day" | "week" | "month";
   /** "YYYY-MM-DD" shown on opening; today when left out. */
   date?: string;
-  /** "HH:mm" that a day is scrolled to. */
-  dayStart?: string;
+  /** Visible hours in day and week views (whole-hour "HH:00", end may be "24:00"). */
+  dayBoundaries?: { start: string; end: string };
   /** Another day was selected, also by moving to another week or month. */
   onDateChange?: (date: string) => void;
   /** `isLatest` turns false once another range is requested. */
@@ -116,7 +105,21 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   onDateClick?: (date: string) => void;
   /** An empty time in a day or week was clicked. */
   onTimeClick?: (time: Date) => void;
-}) {
+};
+
+function PlaceCalendar<Item extends CalendarItem>({
+  timezone,
+  items,
+  view = "month",
+  date,
+  dayBoundaries = { start: "09:00", end: "24:00" },
+  onDateChange,
+  onRangeChange,
+  refreshKey = 0,
+  onItemClick,
+  onDateClick,
+  onTimeClick,
+}: PlaceCalendarProps<Item>) {
   // en-GB rather than en-US: 24-hour clock, week starts on Monday.
   const locale = useLocale() === "en" ? "en-GB" : "ru-RU";
   const { colorMode } = useColorMode();
@@ -183,9 +186,16 @@ export default function PlaceCalendar<Item extends CalendarItem>({
     }
   }, [refreshKey]);
 
-  const [plugins] = useState(() => [
-    createScrollControllerPlugin({ initialScroll: dayStart }),
-  ]);
+  const [{ plugins, calendarControls }] = useState(() => {
+    const calendarControls = createCalendarControlsPlugin();
+    return {
+      calendarControls,
+      plugins: [
+        createScrollControllerPlugin({ initialScroll: dayBoundaries.start }),
+        calendarControls,
+      ],
+    };
+  });
   const views = {
     day: createViewDay(),
     week: createViewWeek(),
@@ -201,6 +211,7 @@ export default function PlaceCalendar<Item extends CalendarItem>({
         createViewMonthAgenda(),
       ],
       defaultView: views[view].name,
+      dayBoundaries,
       ...(date && { selectedDate: Temporal.PlainDate.from(date) }),
       // Leaves room to click a time that already has something.
       weekOptions: { eventWidth: 95 },
@@ -254,6 +265,13 @@ export default function PlaceCalendar<Item extends CalendarItem>({
     }
   }, [calendar, colorMode]);
 
+  useEffect(() => {
+    if (!calendar) {
+      return;
+    }
+    calendarControls.setDayBoundaries(dayBoundaries);
+  }, [calendar, calendarControls, dayBoundaries]);
+
   if (!ready || !calendar) {
     return <Loading w="100%" h="calc(100dvh - 7rem)" minH="480px" />;
   }
@@ -282,3 +300,5 @@ export default function PlaceCalendar<Item extends CalendarItem>({
     </Box>
   );
 }
+
+export default PlaceCalendar;

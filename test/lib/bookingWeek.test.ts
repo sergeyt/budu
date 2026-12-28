@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   blockScopes,
+  calendarDayBoundaries,
   changeWeek,
+  expandCalendarDayBoundaries,
+  padCalendarDayBoundaries,
   rowsToWeek,
   suggestHours,
   weekOverlaps,
@@ -82,5 +85,110 @@ describe("booking week", () => {
       { block: week[0], day: 7, from: 1200, to: 1440 },
       { block: week[0], day: 1, from: 0, to: 120 },
     ]);
+  });
+
+  it("clips calendar grids to booking hours", () => {
+    expect(calendarDayBoundaries([])).toEqual({
+      start: "09:00",
+      end: "24:00",
+    });
+    expect(calendarDayBoundaries(DAILY)).toEqual({
+      start: "10:00",
+      end: "22:00",
+    });
+    expect(calendarDayBoundaries([row([1], "05:30", "08:00")])).toEqual({
+      start: "05:00",
+      end: "08:00",
+    });
+  });
+
+  it("uses a hybrid day when every block is overnight", () => {
+    expect(calendarDayBoundaries([row([5, 6], "20:00", "02:00")])).toEqual({
+      start: "20:00",
+      end: "02:00",
+    });
+  });
+
+  it("keeps round-the-clock rows on the full day", () => {
+    expect(calendarDayBoundaries([row([1], "00:00", "00:00")])).toEqual({
+      start: "00:00",
+      end: "24:00",
+    });
+  });
+
+  it("opens early morning for mixed overnight and weekday hours", () => {
+    expect(
+      calendarDayBoundaries([
+        row([1, 2, 3, 4, 5], "10:00", "22:00"),
+        row([6], "20:00", "02:00"),
+      ]),
+    ).toEqual({ start: "00:00", end: "24:00" });
+  });
+
+  it("widens bounds for items outside booking hours", () => {
+    const base = { start: "10:00", end: "22:00" };
+    const expanded = expandCalendarDayBoundaries(
+      base,
+      [
+        {
+          start_at: "2026-06-01T07:30:00+03:00",
+          end_at: "2026-06-01T08:00:00+03:00",
+        },
+      ],
+      "Europe/Moscow",
+    );
+    expect(expanded).toEqual({ start: "07:00", end: "22:00" });
+  });
+
+  it("uses the full day when overnight blocks overlap", () => {
+    expect(
+      calendarDayBoundaries([
+        row([1], "23:00", "04:00"),
+        row([1], "03:00", "01:00"),
+      ]),
+    ).toEqual({ start: "00:00", end: "24:00" });
+  });
+
+  it("opens the full day when an item sits outside a hybrid night", () => {
+    const base = { start: "20:00", end: "02:00" };
+    expect(
+      expandCalendarDayBoundaries(
+        base,
+        [
+          {
+            start_at: "2026-06-01T21:00:00+03:00",
+            end_at: "2026-06-01T22:00:00+03:00",
+          },
+        ],
+        "Europe/Moscow",
+      ),
+    ).toEqual(base);
+    expect(
+      expandCalendarDayBoundaries(
+        base,
+        [
+          {
+            start_at: "2026-06-01T15:00:00+03:00",
+            end_at: "2026-06-01T16:00:00+03:00",
+          },
+        ],
+        "Europe/Moscow",
+      ),
+    ).toEqual({ start: "00:00", end: "24:00" });
+  });
+
+  it("pads an hour around booking hours", () => {
+    expect(padCalendarDayBoundaries({ start: "10:00", end: "14:00" })).toEqual({
+      start: "09:00",
+      end: "15:00",
+    });
+    expect(padCalendarDayBoundaries({ start: "20:00", end: "02:00" })).toEqual({
+      start: "19:00",
+      end: "03:00",
+    });
+    expect(padCalendarDayBoundaries({ start: "02:00", end: "01:00" })).toEqual({
+      start: "00:00",
+      end: "24:00",
+    });
   });
 });

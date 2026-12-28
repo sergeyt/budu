@@ -6,6 +6,8 @@ import { placeTabHrefs } from "@/lib/placeTabs";
 import { prisma } from "@/lib/prisma";
 import { signInHref } from "@/lib/signInReturn";
 import PublicCalendarClient from "@/components/calendar/PublicCalendarClient";
+import { getBookingSettings } from "@/lib/bookingAdmin";
+import { calendarDayBoundaries, FULL_CALENDAR_DAY } from "@/lib/bookingWeek";
 import { Loading } from "@/ui/index";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +33,9 @@ export default async function PublicPlaceCalendarPage({
 
   const userId = session?.user?.id;
   const adminHref = await adminPlaceCalendarHref(userId, place.id);
+  const dayBoundaries = place.booking_enabled
+    ? calendarDayBoundaries((await getBookingSettings(place.id)).booking_hours)
+    : FULL_CALENDAR_DAY;
 
   return (
     <Suspense fallback={<Loading minH="50dvh" />}>
@@ -42,6 +47,7 @@ export default async function PublicPlaceCalendarPage({
         signedIn={!!userId}
         signInHref={signInHref(place.id)}
         adminHref={adminHref}
+        dayBoundaries={dayBoundaries}
       />
     </Suspense>
   );

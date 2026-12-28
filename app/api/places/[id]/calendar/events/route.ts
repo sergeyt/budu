@@ -1,3 +1,5 @@
+import { getBookingSettings } from "@/lib/bookingAdmin";
+import { calendarDayBoundaries, FULL_CALENDAR_DAY } from "@/lib/bookingWeek";
 import { listBookableDaysInRange, listBusyTimes } from "@/lib/bookings";
 import { errorMiddleware, errors } from "@/lib/error";
 import { getPlaceForCalendar, listPlaceEventsInRange } from "@/lib/calendar";
@@ -26,13 +28,19 @@ export const GET = errorMiddleware<Params>(async (req, ctx) => {
   }
   const place = await getPlaceForCalendar(placeId);
   const { from, to } = parseRange(new URL(req.url));
+  const bookingSettings = place.booking_enabled
+    ? await getBookingSettings(placeId)
+    : null;
   const [events, busy, bookable_days] = await Promise.all([
     listPlaceEventsInRange({ placeId, from, to, includeCancelled: false }),
     listBusyTimes(place, from, to),
-    place.booking_enabled
+    bookingSettings
       ? listBookableDaysInRange(placeId, from, to)
       : Promise.resolve([]),
   ]);
+  const day_boundaries = place.booking_enabled
+    ? calendarDayBoundaries(bookingSettings?.booking_hours ?? [])
+    : FULL_CALENDAR_DAY;
   return {
     place: {
       id: place.id,
@@ -43,5 +51,6 @@ export const GET = errorMiddleware<Params>(async (req, ctx) => {
     events,
     busy,
     bookable_days,
+    day_boundaries,
   };
 });

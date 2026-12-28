@@ -12,6 +12,7 @@ import { formatRange } from "@/components/booking/format";
 import PlayerPlaceCalendar from "@/components/calendar/PlayerPlaceCalendar";
 import type { BookingsApi } from "@/lib/api";
 import { api } from "@/lib/api";
+import type { CalendarDayBoundaries } from "@/lib/bookingWeek";
 import { confirmDialog } from "@/lib/confirmDialog";
 
 /** The player's table bookings and events ahead, soonest first. */
@@ -20,6 +21,7 @@ export default function MyPlans({
   eventHref,
   place,
   signInHref,
+  dayBoundaries,
 }: {
   bookings: BookingsApi;
   eventHref: (event: { id: string; place_id: string }) => string;
@@ -31,6 +33,7 @@ export default function MyPlans({
     booking_enabled: boolean;
   };
   signInHref?: string;
+  dayBoundaries?: CalendarDayBoundaries;
 }) {
   const t = useTranslations("booking");
   const locale = useLocale();
@@ -135,6 +138,7 @@ export default function MyPlans({
           bookings={api.bookings}
           signInHref={signInHref}
           myHref={`/places/${place.id}/my`}
+          initialDayBoundaries={dayBoundaries}
           onBooked={load}
         />
       );
