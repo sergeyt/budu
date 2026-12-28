@@ -90,12 +90,31 @@ async function pickPlace(ctx: Context, query: string | null): Promise<void> {
   await ctx.reply(text, { parse_mode: "HTML", reply_markup: keyboard });
 }
 
-/** A tap on a place button. The server checks whoever taps. */
-export async function handleLinkTap(ctx: Context): Promise<void> {
+/**
+ * Taps on the place buttons, one link per menu: a second tap can arrive before
+ * the buttons are gone, and would link the chat to another place too.
+ */
+export function createLinkTapHandler(): (ctx: Context) => Promise<void> {
+  const used = new Set<string>();
+  return async (ctx) => {
+    const menu = `${ctx.chat?.id}:${ctx.msg?.message_id}`;
+    if (used.has(menu)) {
+      await ctx.answerCallbackQuery();
+      return;
+    }
+    used.add(menu);
+    if (!await linkFromTap(ctx)) {
+      used.delete(menu);
+    }
+  };
+}
+
+/** The server checks whoever taps. True once the chat is linked. */
+async function linkFromTap(ctx: Context): Promise<boolean> {
   const placeId = ctx.callbackQuery?.data?.split(":")[1];
   const from = ctx.from;
   if (!placeId || !from || !ctx.chat) {
-    return;
+    return false;
   }
   let text: string;
   try {
@@ -105,7 +124,7 @@ export async function handleLinkTap(ctx: Context): Promise<void> {
         text: tr(ctx, "link.place_not_found", { placeId }),
         show_alert: true,
       });
-      return;
+      return false;
     }
     text = await linkAsAdmin(ctx, place, from.id);
   } catch (err) {
@@ -117,7 +136,7 @@ export async function handleLinkTap(ctx: Context): Promise<void> {
       text: tr(ctx, forbidden ? "link.not_admin" : "link.error"),
       show_alert: true,
     });
-    return;
+    return false;
   }
   // Answered first: a refused edit must not leave the button spinning.
   await ctx.answerCallbackQuery();
@@ -136,6 +155,7 @@ export async function handleLinkTap(ctx: Context): Promise<void> {
     }
     await ctx.reply(text, { parse_mode: "HTML" });
   }
+  return true;
 }
 
 export async function handleLink(ctx: Context): Promise<void> {

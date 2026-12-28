@@ -93,7 +93,7 @@ function setup(
     requests,
     say: (text: string, extra = {}) =>
       bot.handleUpdate({ update_id: ++id, message: message(text, extra) }),
-    tap: (data: string) =>
+    tap: (data: string, menuId?: number) =>
       bot.handleUpdate({
         update_id: ++id,
         callback_query: {
@@ -101,7 +101,10 @@ function setup(
           from,
           chat_instance: "c",
           data,
-          message: message("menu"),
+          message: {
+            ...message("menu"),
+            ...(menuId && { message_id: menuId }),
+          },
         },
       }),
     last: () => sent.findLast((c) => c.body.text)!.body,
@@ -168,6 +171,26 @@ Deno.test("a tap is answered even if the menu can't be edited", async () => {
     assertEquals(t.answers().length, 1);
     assertEquals(t.clears()[0].body.reply_markup, { inline_keyboard: [] });
     assertStringIncludes(String(t.replies().at(-1)?.body.text), "Club 1");
+  });
+});
+
+Deno.test("one menu links one place, however fast it is tapped", async () => {
+  const t = setup(places(2));
+  await run(t, async () => {
+    const menu = 500;
+    await Promise.all([t.tap("lnk:p1", menu), t.tap("lnk:p2", menu)]);
+    await t.tap("lnk:p2", menu);
+    assertEquals(t.links().map((r) => r.path), ["/places/p1/telegram"]);
+    assertEquals(t.answers().length, 3);
+  });
+});
+
+Deno.test("a refused tap leaves the menu for an admin", async () => {
+  const t = setup(places(2), GROUP, { denied: true });
+  await run(t, async () => {
+    await t.tap("lnk:p1", 500);
+    await t.tap("lnk:p1", 500);
+    assertEquals(t.links().length, 2);
   });
 });
 

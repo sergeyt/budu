@@ -2,7 +2,11 @@ import { Bot, type BotConfig, session } from "grammy";
 import { loadConfig } from "@/config.ts";
 import type { BotContext } from "@/context.ts";
 import { handleHelp, handleStart } from "@/handlers/start.ts";
-import { handleLink, handleLinkTap, handleUnlink } from "@/handlers/link.ts";
+import {
+  createLinkTapHandler,
+  handleLink,
+  handleUnlink,
+} from "@/handlers/link.ts";
 import { handleLinkAccount } from "@/handlers/linkAccount.ts";
 import { handleLogin } from "@/handlers/login.ts";
 import { handleAnnounceNext } from "@/handlers/announce.ts";
@@ -47,7 +51,7 @@ export function createBot(config?: BotConfig<BotContext>): Bot<BotContext> {
   bot.command("templates", handleTemplates);
   bot.command("calendar", handleCalendar);
 
-  bot.callbackQuery(/^lnk:/, handleLinkTap);
+  bot.callbackQuery(/^lnk:/, createLinkTapHandler());
   bot.on("callback_query:data", handleCallbackQuery(bot));
 
   return bot;
