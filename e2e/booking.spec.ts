@@ -50,9 +50,7 @@ test("a visitor signs in, books a table and cancels it", async ({
   await expect(booking).toContainText("11:00–12:00");
   page.on("dialog", (d) => d.accept());
   await booking.getByRole("button", { name: "Отменить" }).click();
-  await expect(
-    main(page).getByText("У вас нет предстоящих броней и событий."),
-  ).toBeVisible();
+  await expect(main(page).locator(".sx-calendar-wrap")).toBeVisible();
   expect(await prisma.booking.count({ where: { status: "ACTIVE" } })).toBe(0);
 });
 

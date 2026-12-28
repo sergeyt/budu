@@ -20,6 +20,7 @@ export default function PlaceBookingPage({
   tab,
   signedIn,
   signInHref,
+  adminHref,
 }: {
   place: {
     id: string;
@@ -30,11 +31,18 @@ export default function PlaceBookingPage({
   tab: "booking" | "my";
   signedIn: boolean;
   signInHref: string;
+  adminHref?: string;
 }) {
   const t = useTranslations("common");
   const hrefs = placeTabHrefs(place, signedIn);
   return (
-    <Box as="main" id="main" w="full" maxW="4xl" mx="auto">
+    <Box
+      as="main"
+      id="main"
+      w="full"
+      maxW={tab === "booking" ? "4xl" : undefined}
+      mx="auto"
+    >
       <PageBar crumbs={[{ label: t("home"), href: "/" }]} title={place.name}>
         <Text fontSize="sm" muted>
           {place.timezone}
@@ -42,7 +50,7 @@ export default function PlaceBookingPage({
         <SettingsLink />
       </PageBar>
       <VStack align="stretch" gap={4} px={4} py={3}>
-        <PlaceTabs hrefs={hrefs} current={tab} />
+        <PlaceTabs hrefs={hrefs} current={tab} adminHref={adminHref} />
         {tab === "booking" ? (
           <BookingSlots
             placeId={place.id}
@@ -52,7 +60,12 @@ export default function PlaceBookingPage({
             myHref={`/places/${place.id}/my`}
           />
         ) : (
-          <MyPlans bookings={api.bookings} eventHref={eventHref} />
+          <MyPlans
+            bookings={api.bookings}
+            eventHref={eventHref}
+            place={place}
+            signInHref={signInHref}
+          />
         )}
       </VStack>
     </Box>

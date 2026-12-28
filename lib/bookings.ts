@@ -151,6 +151,90 @@ export async function getDaySlots(
   };
 }
 
+export type BookableDaySummary = {
+  date: string;
+  start_at: string;
+  end_at: string;
+  slot_count: number;
+};
+
+/** Days in a range that still have at least one bookable slot. */
+export async function listBookableDaysInRange(
+  placeId: string,
+  from: Date,
+  to: Date,
+  now: Date = new Date(),
+): Promise<BookableDaySummary[]> {
+  const place = await prisma.place.findUnique({
+    where: { id: placeId, archived_at: null },
+    include: {
+      booking_hours: true,
+      resources: {
+        where: { active: true },
+        select: { id: true },
+      },
+    },
+  });
+  if (!place?.booking_enabled || place.resources.length === 0) {
+    return [];
+  }
+
+  const tz = place.timezone;
+  const lastDate = lastBookableDate(tz, place.booking_days_ahead, now);
+  const resourceIds = place.resources.map((r) => r.id);
+  const dayStart = DateTime.fromJSDate(from, { zone: tz }).startOf("day");
+  const dayEnd = DateTime.fromJSDate(to, { zone: tz }).startOf("day");
+  if (dayEnd < dayStart) {
+    return [];
+  }
+
+  const rangeStart = dayStart.toJSDate();
+  const rangeEnd = dayEnd.plus({ days: 1 }).toJSDate();
+  const [taken, eventTimes] = await Promise.all([
+    prisma.booking.findMany({
+      where: overlapping(resourceIds, rangeStart, rangeEnd),
+      select: { resource_id: true, start_at: true, end_at: true },
+    }),
+    getEventTimes(prisma, place, { start: rangeStart, end: rangeEnd }),
+  ]);
+
+  const freeInSlot = (slot: Slot) =>
+    place.resources.some(
+      (r) =>
+        !eventTimes.some((event) => overlaps(event, slot)) &&
+        !taken.some(
+          (b) =>
+            b.resource_id === r.id &&
+            b.start_at < slot.end &&
+            b.end_at > slot.start,
+        ),
+    );
+
+  const out: BookableDaySummary[] = [];
+  for (let day = dayStart; day <= dayEnd; day = day.plus({ days: 1 })) {
+    const date = day.toFormat("yyyy-MM-dd");
+    if (date > lastDate) {
+      break;
+    }
+    const slots = slotsForDay(place.booking_hours, tz, date).filter(
+      (slot) => slot.start > now,
+    );
+    const bookable = slots.filter(freeInSlot);
+    if (bookable.length === 0) {
+      continue;
+    }
+    const [first] = bookable;
+    const last = bookable[bookable.length - 1];
+    out.push({
+      date,
+      start_at: first.start.toISOString(),
+      end_at: last.end.toISOString(),
+      slot_count: bookable.length,
+    });
+  }
+  return out;
+}
+
 /** Times ahead with no free table, for everyone. Never says who or why. */
 export async function listBusyTimes(
   place: { id: string; booking_enabled: boolean },

@@ -125,6 +125,7 @@
     "event_load_failed": "Could not load the event. Close this and try again.",
     "event": "Event",
     "no_free_tables": "No free tables",
+    "bookable_day": "{count, plural, one {Book a table} other {Book a table · # times}}",
     "own_booking": "Your booking: {resource}",
     "participants": "Participants",
     "edit": "Edit",

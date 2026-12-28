@@ -45,6 +45,10 @@ const RED: [Colors, Colors] = [
   { main: "#d93025", container: "#fad2cf", onContainer: "#a50e0e" },
   { main: "#f28b82", container: "#5c2320", onContainer: "#fad2cf" },
 ];
+const PURPLE: [Colors, Colors] = [
+  { main: "#9334e6", container: "#e8d4fd", onContainer: "#681da8" },
+  { main: "#c58af9", container: "#4a148c", onContainer: "#e8d4fd" },
+];
 
 /** Light and dark colors. */
 const COLORS: Record<CalendarKind, [Colors, Colors]> = {
@@ -56,6 +60,7 @@ const COLORS: Record<CalendarKind, [Colors, Colors]> = {
   block: GRAY,
   conflict: ORANGE,
   busy: RED,
+  bookable: PURPLE,
 };
 
 const calendars = Object.fromEntries(
@@ -85,6 +90,7 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   onRangeChange,
   refreshKey = 0,
   onItemClick,
+  onDateClick,
   onTimeClick,
 }: {
   timezone: string;
@@ -106,6 +112,8 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   /** Change it to request the shown range again. */
   refreshKey?: number;
   onItemClick?: (item: Item) => void;
+  /** A day cell in the month grid was clicked. */
+  onDateClick?: (date: string) => void;
   /** An empty time in a day or week was clicked. */
   onTimeClick?: (time: Date) => void;
 }) {
@@ -114,10 +122,12 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   const { colorMode } = useColorMode();
   const onRangeChangeRef = useRef(onRangeChange);
   const onItemClickRef = useRef((_id: string) => {});
+  const onDateClickRef = useRef(onDateClick);
   const onTimeClickRef = useRef(onTimeClick);
   const onDateChangeRef = useRef(onDateChange);
   onRangeChangeRef.current = onRangeChange;
   onDateChangeRef.current = onDateChange;
+  onDateClickRef.current = onDateClick;
   onTimeClickRef.current = onTimeClick;
   onItemClickRef.current = (id) => {
     const item = items.find((i) => i.id === id);
@@ -204,6 +214,9 @@ export default function PlaceCalendar<Item extends CalendarItem>({
         },
         onSelectedDateUpdate(day) {
           onDateChangeRef.current?.(day.toString());
+        },
+        onClickDate(day) {
+          onDateClickRef.current?.(day.toString());
         },
         onClickDateTime(time) {
           onTimeClickRef.current?.(new Date(time.epochMilliseconds));

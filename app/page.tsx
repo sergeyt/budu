@@ -1,6 +1,7 @@
 import { Box } from "@chakra-ui/react";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { adminPlaceCalendarHref } from "@/lib/api-auth";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { placeTabHrefs } from "@/lib/placeTabs";
@@ -57,6 +58,10 @@ export default async function Home({
         where: { id: placeId, archived_at: null },
       })
     : null;
+  const adminHref =
+    user?.id && place
+      ? await adminPlaceCalendarHref(user.id, place.id)
+      : undefined;
   const upcomingEvent = place
     ? await prisma.event.findFirst({
         where: {
@@ -100,7 +105,10 @@ export default async function Home({
             <PlacePicker places={places} currentId={place?.id ?? ""} />
             {place && (
               <Box pt={2}>
-                <PlaceTabs hrefs={placeTabHrefs(place, true)} />
+                <PlaceTabs
+                  hrefs={placeTabHrefs(place, true)}
+                  adminHref={adminHref}
+                />
               </Box>
             )}
           </Box>

@@ -148,9 +148,10 @@ test("a super-admin archives, restores and deletes places", async ({
   const calendar = await page.request.get(`/places/${seed.place.id}/calendar`);
   expect(calendar.status()).toBe(404);
 
+  // Toasts cover the icon buttons, so a pointer click waits out the test.
   await archived
     .getByRole("button", { name: "Вернуть место из архива" })
-    .click();
+    .press("Enter");
   await expect(main(page).getByTestId("admin-calendar-link")).toContainText(
     seed.place.name,
   );

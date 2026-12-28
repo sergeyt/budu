@@ -524,6 +524,48 @@ describe("the public calendar", () => {
     await call(setSettings, place.id, { booking_enabled: false });
     expect(await busy(place.id)).toEqual([]);
   });
+
+  it("lists days with bookable slots in the range", async () => {
+    const { place, admin, first, second } = await openClub();
+    signIn(null);
+    const res = await call(
+      calendar,
+      place.id,
+      undefined,
+      `?from=${at(10)}&to=${at(34)}`,
+    );
+    expect(res.status).toBe(200);
+    const today = res.body.bookable_days.find(
+      (d: { date: string }) => d.date === "2027-01-11",
+    );
+    expect(today).toMatchObject({
+      date: "2027-01-11",
+      start_at: at(13),
+      slot_count: 9,
+    });
+
+    signIn(admin);
+    const closed = await call(reserve, place.id, {
+      type: "BLOCK",
+      resource_ids: [first, second],
+      start_at: at(10),
+      end_at: at(22),
+      note: "Closed",
+    });
+    expect(closed.status).toBe(201);
+    signIn(null);
+    const after = await call(
+      calendar,
+      place.id,
+      undefined,
+      `?from=${at(10)}&to=${at(34)}`,
+    );
+    expect(
+      after.body.bookable_days.some(
+        (d: { date: string }) => d.date === "2027-01-11",
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("staff", () => {

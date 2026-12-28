@@ -9,16 +9,28 @@ import type { OwnPlans } from "@budu/api-client/web";
 import { Button, Card, Link, Loading, Text } from "@/ui/index";
 import { bookingErrorKey } from "@/components/booking/errors";
 import { formatRange } from "@/components/booking/format";
+import PlayerPlaceCalendar from "@/components/calendar/PlayerPlaceCalendar";
 import type { BookingsApi } from "@/lib/api";
+import { api } from "@/lib/api";
 import { confirmDialog } from "@/lib/confirmDialog";
 
 /** The player's table bookings and events ahead, soonest first. */
 export default function MyPlans({
   bookings,
   eventHref,
+  place,
+  signInHref,
 }: {
   bookings: BookingsApi;
   eventHref: (event: { id: string; place_id: string }) => string;
+  /** Web “my” tab: empty list shows the place calendar instead of placeholder text. */
+  place?: {
+    id: string;
+    name: string;
+    timezone: string;
+    booking_enabled: boolean;
+  };
+  signInHref?: string;
 }) {
   const t = useTranslations("booking");
   const locale = useLocale();
@@ -113,6 +125,23 @@ export default function MyPlans({
     }),
   ].sort((a, b) => a.start_at.localeCompare(b.start_at));
 
+  if (items.length === 0) {
+    if (place) {
+      return (
+        <PlayerPlaceCalendar
+          placeId={place.id}
+          initialPlace={place}
+          bookingEnabled={place.booking_enabled}
+          bookings={api.bookings}
+          signInHref={signInHref}
+          myHref={`/places/${place.id}/my`}
+          onBooked={load}
+        />
+      );
+    }
+    return <Text muted>{t("my_empty")}</Text>;
+  }
+
   return (
     <VStack align="stretch" gap={2}>
       {error && (
@@ -120,7 +149,6 @@ export default function MyPlans({
           {error}
         </Text>
       )}
-      {items.length === 0 && <Text muted>{t("my_empty")}</Text>}
       {items.map((item) => (
         <Card.Root
           key={item.id}
