@@ -121,7 +121,21 @@ export async function handleLinkTap(ctx: Context): Promise<void> {
   }
   // Answered first: a refused edit must not leave the button spinning.
   await ctx.answerCallbackQuery();
-  await editMenu(ctx, text, { parse_mode: "HTML" });
+  try {
+    await editMenu(ctx, text, { parse_mode: "HTML" });
+  } catch (err) {
+    // The chat is already linked. Drop the buttons so another place
+    // cannot be chosen, and post the result if the menu stayed put.
+    console.error("[link] editing the menu failed", err);
+    try {
+      await ctx.editMessageReplyMarkup({
+        reply_markup: { inline_keyboard: [] },
+      });
+    } catch (clearErr) {
+      console.error("[link] clearing the place menu failed", clearErr);
+    }
+    await ctx.reply(text, { parse_mode: "HTML" });
+  }
 }
 
 export async function handleLink(ctx: Context): Promise<void> {

@@ -1,8 +1,4 @@
-import {
-  assertEquals,
-  assertRejects,
-  assertStringIncludes,
-} from "jsr:@std/assert@^1.0.0";
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@^1.0.0";
 
 Deno.env.set("TELEGRAM_BOT_TOKEN", "123:test-token");
 Deno.env.set("TELEGRAM_LINK_SECRET", "test-link-secret-0123456789");
@@ -117,6 +113,8 @@ function setup(
     },
     answers: () => sent.filter((c) => c.method === "answerCallbackQuery"),
     edits: () => sent.filter((c) => c.method === "editMessageText"),
+    clears: () => sent.filter((c) => c.method === "editMessageReplyMarkup"),
+    replies: () => sent.filter((c) => c.method === "sendMessage"),
     links: () => requests.filter((r) => r.path.endsWith("/telegram")),
     restore: () => {
       globalThis.fetch = realFetch;
@@ -164,9 +162,12 @@ Deno.test("/link with several places asks, and the tap links", async () => {
 Deno.test("a tap is answered even if the menu can't be edited", async () => {
   const t = setup(places(2), GROUP, { editFails: true });
   await run(t, async () => {
-    // `handleUpdate` rethrows what `bot.catch` would log when polling.
-    await assertRejects(() => t.tap("lnk:p1"));
+    await t.say("/link");
+    await t.tap("lnk:p1");
+    assertEquals(t.links().length, 1);
     assertEquals(t.answers().length, 1);
+    assertEquals(t.clears()[0].body.reply_markup, { inline_keyboard: [] });
+    assertStringIncludes(String(t.replies().at(-1)?.body.text), "Club 1");
   });
 });
 
