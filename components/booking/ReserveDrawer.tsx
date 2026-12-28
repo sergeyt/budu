@@ -17,6 +17,8 @@ import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
 
 export type ReserveDraft = Required<ReserveBody>;
 
+const editTimes = process.env.NEXT_PUBLIC_BOOKING_ADMIN_EDIT_TIMES === "1";
+
 /** Write down a booking for a person, or close tables for a while. */
 export default function ReserveDrawer({
   placeId,
@@ -56,6 +58,10 @@ export default function ReserveDrawer({
   const chosen = draft.resource_ids;
   const allChosen = chosen.length === all.length;
   const isBlock = draft.type === "BLOCK";
+  const when = formatRange(
+    { start_at: draft.start_at, end_at: draft.end_at },
+    { timezone, locale, date: draft.start_at.slice(0, 10) || date },
+  );
 
   const problem = () => {
     if (chosen.length === 0) {
@@ -122,6 +128,11 @@ export default function ReserveDrawer({
             <Drawer.Title>
               {t(isBlock ? "kind_block" : "kind_staff")}
             </Drawer.Title>
+            {!editTimes && (
+              <Text fontSize="sm" muted>
+                {when}
+              </Text>
+            )}
           </Drawer.Header>
           <Drawer.Body>
             <VStack align="stretch" gap={4}>
@@ -181,23 +192,27 @@ export default function ReserveDrawer({
                 </HStack>
               </VStack>
 
-              <LabeledField label={t("from")}>
-                <Input
-                  type="datetime-local"
-                  value={draft.start_at}
-                  onChange={(e) => set({ start_at: e.target.value })}
-                />
-              </LabeledField>
-              <LabeledField
-                label={t("to")}
-                hint={t("times_hint", { timezone })}
-              >
-                <Input
-                  type="datetime-local"
-                  value={draft.end_at}
-                  onChange={(e) => set({ end_at: e.target.value })}
-                />
-              </LabeledField>
+              {editTimes && (
+                <>
+                  <LabeledField label={t("from")}>
+                    <Input
+                      type="datetime-local"
+                      value={draft.start_at}
+                      onChange={(e) => set({ start_at: e.target.value })}
+                    />
+                  </LabeledField>
+                  <LabeledField
+                    label={t("to")}
+                    hint={t("times_hint", { timezone })}
+                  >
+                    <Input
+                      type="datetime-local"
+                      value={draft.end_at}
+                      onChange={(e) => set({ end_at: e.target.value })}
+                    />
+                  </LabeledField>
+                </>
+              )}
               <LabeledField label={t(isBlock ? "note_block" : "note_staff")}>
                 <Input
                   value={draft.note}

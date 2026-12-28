@@ -122,6 +122,7 @@
     "event_load_failed": "Не удалось загрузить событие. Закройте окно и попробуйте снова.",
     "event": "Событие",
     "no_free_tables": "Нет свободных столов",
+    "bookable_day": "{count, plural, one {Забронировать стол} other {Забронировать стол · # раза}}",
     "own_booking": "Ваша бронь: {resource}",
     "participants": "Участники",
     "edit": "Изменить",

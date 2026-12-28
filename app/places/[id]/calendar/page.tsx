@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { adminPlaceCalendarHref } from "@/lib/api-auth";
 import { auth } from "@/lib/auth";
 import { placeTabHrefs } from "@/lib/placeTabs";
 import { prisma } from "@/lib/prisma";
+import { signInHref } from "@/lib/signInReturn";
 import PublicCalendarClient from "@/components/calendar/PublicCalendarClient";
 import { Loading } from "@/ui/index";
 
@@ -27,12 +29,19 @@ export default async function PublicPlaceCalendarPage({
     notFound();
   }
 
+  const userId = session?.user?.id;
+  const adminHref = await adminPlaceCalendarHref(userId, place.id);
+
   return (
     <Suspense fallback={<Loading minH="50dvh" />}>
       <PublicCalendarClient
         placeId={place.id}
         initialPlace={place}
-        tabs={placeTabHrefs(place, !!session?.user?.id)}
+        tabs={placeTabHrefs(place, !!userId)}
+        bookingEnabled={place.booking_enabled}
+        signedIn={!!userId}
+        signInHref={signInHref(place.id)}
+        adminHref={adminHref}
       />
     </Suspense>
   );

@@ -11,7 +11,9 @@ export type CalendarKind =
   /** A booking that an event overlaps. */
   | "conflict"
   /** No free tables; players see nothing more. */
-  | "busy";
+  | "busy"
+  /** At least one bookable slot that day. */
+  | "bookable";
 
 export type CalendarItem = {
   /** Unique in the calendar, and usable in a CSS selector. */
@@ -47,6 +49,24 @@ export function eventItem(e: CalendarEvent): CalendarItem {
     end_at: new Date(
       start.getTime() + (e.duration_minutes ?? 60) * 60_000,
     ).toISOString(),
+  };
+}
+
+export type BookableDay = {
+  date: string;
+  start_at: string;
+  end_at: string;
+  slot_count: number;
+};
+
+/** One bar per day that still has free table times. */
+export function bookableDayItem(day: BookableDay, title: string): CalendarItem {
+  return {
+    id: `bookable-${day.date}`,
+    kind: "bookable",
+    title,
+    start_at: day.start_at,
+    end_at: day.end_at,
   };
 }
 

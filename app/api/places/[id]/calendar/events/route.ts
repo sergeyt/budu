@@ -1,4 +1,4 @@
-import { listBusyTimes } from "@/lib/bookings";
+import { listBookableDaysInRange, listBusyTimes } from "@/lib/bookings";
 import { errorMiddleware, errors } from "@/lib/error";
 import { getPlaceForCalendar, listPlaceEventsInRange } from "@/lib/calendar";
 
@@ -26,17 +26,22 @@ export const GET = errorMiddleware<Params>(async (req, ctx) => {
   }
   const place = await getPlaceForCalendar(placeId);
   const { from, to } = parseRange(new URL(req.url));
-  const [events, busy] = await Promise.all([
+  const [events, busy, bookable_days] = await Promise.all([
     listPlaceEventsInRange({ placeId, from, to, includeCancelled: false }),
     listBusyTimes(place, from, to),
+    place.booking_enabled
+      ? listBookableDaysInRange(placeId, from, to)
+      : Promise.resolve([]),
   ]);
   return {
     place: {
       id: place.id,
       name: place.name,
       timezone: place.timezone,
+      booking_enabled: place.booking_enabled,
     },
     events,
     busy,
+    bookable_days,
   };
 });

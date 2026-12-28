@@ -10,11 +10,14 @@ import { Button } from "@/ui/index";
 export default function PlaceTabs({
   hrefs,
   current,
+  adminHref,
 }: {
   hrefs: Partial<Record<PlaceTab, string>>;
   current?: PlaceTab;
+  adminHref?: string;
 }) {
   const t = useTranslations("booking");
+  const ta = useTranslations("admin");
   const labels = {
     calendar: t("tab_calendar"),
     booking: t("tab_booking"),
@@ -43,6 +46,13 @@ export default function PlaceTabs({
           )
         );
       })}
+      {adminHref && (
+        <Button asChild size="sm" variant="ghost">
+          <NextLink href={adminHref} prefetch={false}>
+            {ta("title")}
+          </NextLink>
+        </Button>
+      )}
     </HStack>
   );
 }

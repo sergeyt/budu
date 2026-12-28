@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import PlaceBookingPage from "@/components/booking/PlaceBookingPage";
+import { adminPlaceCalendarHref } from "@/lib/api-auth";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { signInHref } from "@/lib/signInReturn";
@@ -26,12 +27,14 @@ export default async function MyPlansPage({
   if (!session?.user?.id) {
     redirect(signInHref(place.id));
   }
+  const adminHref = await adminPlaceCalendarHref(session.user.id, place.id);
   return (
     <PlaceBookingPage
       place={place}
       tab="my"
       signedIn
       signInHref={signInHref(place.id)}
+      adminHref={adminHref}
     />
   );
 }
