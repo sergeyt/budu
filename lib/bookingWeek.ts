@@ -126,6 +126,12 @@ const DEFAULT_CALENDAR_DAY: CalendarDayBoundaries = {
   end: "24:00",
 };
 
+/** Day and week grids when the place has no booking hours to clip to. */
+export const FULL_CALENDAR_DAY: CalendarDayBoundaries = {
+  start: "00:00",
+  end: "24:00",
+};
+
 function isRoundTheClockBlock(block: WeekBlock): boolean {
   return block.opens_at === block.closes_at;
 }
@@ -179,13 +185,16 @@ export function calendarDayBoundaries(
   }
 
   if (week.length > 0 && week.every(isOvernightBlock)) {
-    const morningEnd = Math.max(...week.map((b) => toMinutes(b.closes_at)));
-    if (morningEnd > 0 && morningEnd < startMin) {
+    const earliestOpen = Math.min(...week.map((b) => toMinutes(b.opens_at)));
+    const latestClose = Math.max(...week.map((b) => toMinutes(b.closes_at)));
+    // One evening-to-morning window. Overlapping overnight blocks need the full day.
+    if (latestClose > 0 && latestClose < earliestOpen) {
       return {
-        start: snapCalendarStart(startMin),
-        end: snapCalendarEnd(morningEnd),
+        start: snapCalendarStart(earliestOpen),
+        end: snapCalendarEnd(latestClose),
       };
     }
+    return FULL_CALENDAR_DAY;
   }
 
   const start = snapCalendarStart(startMin);
@@ -210,7 +219,10 @@ export function expandCalendarDayBoundaries(
   const baseEnd = base.end === "24:00" ? DAY : toMinutes(base.end);
   const isHybrid = baseStart > baseEnd;
   if (isHybrid) {
-    return base;
+    const outside = items.some((item) =>
+      itemOutsideHybrid(item, timezone, baseStart, baseEnd),
+    );
+    return outside ? FULL_CALENDAR_DAY : base;
   }
   let from = baseStart;
   let to = baseEnd;
@@ -244,6 +256,54 @@ export function expandCalendarDayBoundaries(
     return base;
   }
   return { start, end };
+}
+
+function itemOutsideHybrid(
+  item: { start_at: string; end_at: string },
+  timezone: string,
+  baseStart: number,
+  baseEnd: number,
+): boolean {
+  const start = DateTime.fromISO(item.start_at, { zone: timezone });
+  const end = DateTime.fromISO(item.end_at, { zone: timezone });
+  if (!start.isValid || !end.isValid) {
+    return false;
+  }
+  let day = start.startOf("day");
+  const lastDay = end.startOf("day");
+  while (day <= lastDay) {
+    const dayEnd = day.plus({ days: 1 });
+    const segStart = day.equals(start.startOf("day")) ? start : day;
+    const segEnd = DateTime.min(end, dayEnd);
+    if (segStart < segEnd) {
+      const fromMin = segStart.hour * 60 + segStart.minute;
+      const toMin = segEnd.equals(dayEnd)
+        ? DAY
+        : segEnd.hour * 60 + segEnd.minute;
+      // The closed gap is (baseEnd, baseStart): after the morning close, before the evening open.
+      if (fromMin < baseStart && toMin > baseEnd) {
+        return true;
+      }
+    }
+    day = day.plus({ days: 1 });
+  }
+  return false;
+}
+
+/** One hour before opening and after closing, so staff can click just outside the slots. */
+export function padCalendarDayBoundaries(
+  bounds: CalendarDayBoundaries,
+  minutes = 60,
+): CalendarDayBoundaries {
+  const start = toMinutes(bounds.start);
+  const end = bounds.end === "24:00" ? DAY : toMinutes(bounds.end);
+  if (start > end) {
+    return bounds;
+  }
+  return {
+    start: snapCalendarStart(Math.max(0, start - minutes)),
+    end: snapCalendarEnd(Math.min(DAY, end + minutes)),
+  };
 }
 
 /** Two hours after the day's last block, or before the first if none are left. */

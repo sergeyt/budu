@@ -29,6 +29,7 @@ import { slotAt } from "@/lib/bookingSlots";
 import {
   calendarDayBoundaries,
   expandCalendarDayBoundaries,
+  padCalendarDayBoundaries,
 } from "@/lib/bookingWeek";
 import { toDateTimeInput } from "@/lib/format";
 import { useSelectedEvent } from "@/lib/hooks/useSelectedEvent";
@@ -69,7 +70,7 @@ export default function AdminCalendarClient({
   const dayBoundaries = useMemo(
     () =>
       expandCalendarDayBoundaries(
-        calendarDayBoundaries(hours),
+        padCalendarDayBoundaries(calendarDayBoundaries(hours)),
         items,
         timezone,
       ),

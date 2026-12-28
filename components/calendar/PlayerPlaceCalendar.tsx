@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { DateTime } from "luxon";
@@ -19,7 +19,10 @@ import EventDetailDrawer, {
   type EventDetailData,
 } from "@/components/calendar/EventDetailDrawer";
 import { useSelectedEvent } from "@/lib/hooks/useSelectedEvent";
-import type { CalendarDayBoundaries } from "@/lib/bookingWeek";
+import {
+  expandCalendarDayBoundaries,
+  type CalendarDayBoundaries,
+} from "@/lib/bookingWeek";
 
 type PlaceInfo = {
   id: string;
@@ -55,8 +58,12 @@ export default function PlayerPlaceCalendar({
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [bookDay, setBookDay] = useState<string | null>(null);
-  const [dayBoundaries, setDayBoundaries] = useState(
+  const [hoursBounds, setHoursBounds] = useState<CalendarDayBoundaries>(
     initialDayBoundaries ?? { start: "09:00", end: "24:00" },
+  );
+  const dayBoundaries = useMemo(
+    () => expandCalendarDayBoundaries(hoursBounds, items, place.timezone),
+    [hoursBounds, items, place.timezone],
   );
   const bookableRef = useRef(new Map<string, BookableDay>());
 
@@ -84,7 +91,7 @@ export default function PlayerPlaceCalendar({
         }
         setPlace(data.place);
         if (data.day_boundaries) {
-          setDayBoundaries(data.day_boundaries);
+          setHoursBounds(data.day_boundaries);
         }
         const bookable = new Map(
           (bookingEnabled ? data.bookable_days : []).map((d) => [d.date, d]),

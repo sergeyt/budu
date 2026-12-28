@@ -1,5 +1,5 @@
 import { getBookingSettings } from "@/lib/bookingAdmin";
-import { calendarDayBoundaries } from "@/lib/bookingWeek";
+import { calendarDayBoundaries, FULL_CALENDAR_DAY } from "@/lib/bookingWeek";
 import { listBookableDaysInRange, listBusyTimes } from "@/lib/bookings";
 import { errorMiddleware, errors } from "@/lib/error";
 import { getPlaceForCalendar, listPlaceEventsInRange } from "@/lib/calendar";
@@ -38,9 +38,9 @@ export const GET = errorMiddleware<Params>(async (req, ctx) => {
       ? listBookableDaysInRange(placeId, from, to)
       : Promise.resolve([]),
   ]);
-  const day_boundaries = calendarDayBoundaries(
-    bookingSettings?.booking_hours ?? [],
-  );
+  const day_boundaries = place.booking_enabled
+    ? calendarDayBoundaries(bookingSettings?.booking_hours ?? [])
+    : FULL_CALENDAR_DAY;
   return {
     place: {
       id: place.id,

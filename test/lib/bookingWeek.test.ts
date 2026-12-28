@@ -4,6 +4,7 @@ import {
   calendarDayBoundaries,
   changeWeek,
   expandCalendarDayBoundaries,
+  padCalendarDayBoundaries,
   rowsToWeek,
   suggestHours,
   weekOverlaps,
@@ -137,5 +138,49 @@ describe("booking week", () => {
       "Europe/Moscow",
     );
     expect(expanded).toEqual({ start: "07:00", end: "22:00" });
+  });
+
+  it("uses the full day when overnight blocks overlap", () => {
+    expect(
+      calendarDayBoundaries([
+        row([1], "23:00", "04:00"),
+        row([1], "03:00", "01:00"),
+      ]),
+    ).toEqual({ start: "00:00", end: "24:00" });
+  });
+
+  it("opens the full day when an item sits outside a hybrid night", () => {
+    const base = { start: "20:00", end: "02:00" };
+    expect(
+      expandCalendarDayBoundaries(
+        base,
+        [
+          {
+            start_at: "2026-06-01T21:00:00+03:00",
+            end_at: "2026-06-01T22:00:00+03:00",
+          },
+        ],
+        "Europe/Moscow",
+      ),
+    ).toEqual(base);
+    expect(
+      expandCalendarDayBoundaries(
+        base,
+        [
+          {
+            start_at: "2026-06-01T15:00:00+03:00",
+            end_at: "2026-06-01T16:00:00+03:00",
+          },
+        ],
+        "Europe/Moscow",
+      ),
+    ).toEqual({ start: "00:00", end: "24:00" });
+  });
+
+  it("pads an hour around booking hours", () => {
+    expect(padCalendarDayBoundaries({ start: "10:00", end: "14:00" })).toEqual({
+      start: "09:00",
+      end: "15:00",
+    });
   });
 });

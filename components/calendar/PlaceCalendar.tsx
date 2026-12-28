@@ -70,6 +70,15 @@ const calendars = Object.fromEntries(
   ]),
 );
 
+/** Schedule-X stores hours as HHmm time points (`10:00` → 1000, `24:00` → 2400). */
+function toTimePoints(time: string): number {
+  if (time === "24:00") {
+    return 2400;
+  }
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 100 + Math.round((minutes * 100) / 60);
+}
+
 function toZoned(iso: string, timezone: string) {
   return Temporal.Instant.from(iso).toZonedDateTimeISO(timezone);
 }
@@ -106,7 +115,7 @@ type PlaceCalendarProps<Item extends CalendarItem> = {
   onTimeClick?: (time: Date) => void;
 };
 
-function PlaceCalendarInner<Item extends CalendarItem>({
+function PlaceCalendar<Item extends CalendarItem>({
   timezone,
   items,
   view = "month",
@@ -257,6 +266,28 @@ function PlaceCalendarInner<Item extends CalendarItem>({
     }
   }, [calendar, colorMode]);
 
+  useEffect(() => {
+    if (!calendar) {
+      return;
+    }
+    const bounds = (
+      calendar as unknown as {
+        $app?: {
+          config: {
+            dayBoundaries: { value: { start: number; end: number } };
+          };
+        };
+      }
+    ).$app?.config.dayBoundaries;
+    if (!bounds) {
+      return;
+    }
+    bounds.value = {
+      start: toTimePoints(dayBoundaries.start),
+      end: toTimePoints(dayBoundaries.end),
+    };
+  }, [calendar, dayBoundaries]);
+
   if (!ready || !calendar) {
     return <Loading w="100%" h="calc(100dvh - 7rem)" minH="480px" />;
   }
@@ -286,16 +317,4 @@ function PlaceCalendarInner<Item extends CalendarItem>({
   );
 }
 
-/** Remounts Schedule-X when day boundaries change. */
-export default function PlaceCalendar<Item extends CalendarItem>(
-  props: PlaceCalendarProps<Item>,
-) {
-  const { dayBoundaries = { start: "09:00", end: "24:00" }, ...rest } = props;
-  return (
-    <PlaceCalendarInner
-      key={`${dayBoundaries.start}-${dayBoundaries.end}`}
-      {...rest}
-      dayBoundaries={dayBoundaries}
-    />
-  );
-}
+export default PlaceCalendar;
