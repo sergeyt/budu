@@ -67,7 +67,7 @@ export default function BookDrawer({
           <Drawer.CloseTrigger asChild>
             <CloseButton size="sm" />
           </Drawer.CloseTrigger>
-          <Drawer.Header>
+          <Drawer.Header pe="12">
             <Drawer.Title _firstLetter={{ textTransform: "uppercase" }}>
               {title}
             </Drawer.Title>
