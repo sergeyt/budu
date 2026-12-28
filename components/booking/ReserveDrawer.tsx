@@ -128,14 +128,10 @@ export default function ReserveDrawer({
             <Drawer.Title>
               {t(isBlock ? "kind_block" : "kind_staff")}
             </Drawer.Title>
-            {!editTimes && (
-              <Text fontSize="sm" muted>
-                {when}
-              </Text>
-            )}
           </Drawer.Header>
           <Drawer.Body>
             <VStack align="stretch" gap={4}>
+              {!editTimes && <Text muted>{when}</Text>}
               <HStack gap={1} role="group" aria-label={t("kind")} wrap="wrap">
                 {(["STAFF", "BLOCK"] as const).map((type) => (
                   <Button
