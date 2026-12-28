@@ -52,6 +52,10 @@ export default function PlayerPlaceCalendar({
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [bookDay, setBookDay] = useState<string | null>(null);
+  const [dayBoundaries, setDayBoundaries] = useState({
+    start: "09:00",
+    end: "24:00",
+  });
   const bookableRef = useRef(new Map<string, BookableDay>());
 
   const loadRange = useCallback(
@@ -71,11 +75,15 @@ export default function PlayerPlaceCalendar({
           events: CalendarEvent[];
           busy: { start_at: string; end_at: string }[];
           bookable_days: BookableDay[];
+          day_boundaries?: { start: string; end: string };
         };
         if (!isLatest()) {
           return;
         }
         setPlace(data.place);
+        if (data.day_boundaries) {
+          setDayBoundaries(data.day_boundaries);
+        }
         const bookable = new Map(
           (bookingEnabled ? data.bookable_days : []).map((d) => [d.date, d]),
         );
@@ -180,6 +188,7 @@ export default function PlayerPlaceCalendar({
       <PlaceCalendar
         timezone={place.timezone}
         items={items}
+        dayBoundaries={dayBoundaries}
         refreshKey={refreshKey}
         onRangeChange={loadRange}
         onItemClick={openItem}

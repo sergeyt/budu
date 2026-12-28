@@ -26,6 +26,7 @@ import ReserveDrawer, {
 } from "@/components/booking/ReserveDrawer";
 import { api } from "@/lib/api";
 import { slotAt } from "@/lib/bookingSlots";
+import { calendarDayBoundaries } from "@/lib/bookingWeek";
 import { toDateTimeInput } from "@/lib/format";
 import { useSelectedEvent } from "@/lib/hooks/useSelectedEvent";
 import { localTimeToDate } from "@/lib/templates";
@@ -57,6 +58,7 @@ export default function AdminCalendarClient({
   const tb = useTranslations("booking_admin");
   const router = useRouter();
   const { timezone, booking_hours: hours } = settings;
+  const dayBoundaries = calendarDayBoundaries(hours);
   const tables = settings.resources.filter((r) => r.active);
   const tableCount = tables.length;
   const base = `/admin/places/${placeId}`;
@@ -189,7 +191,7 @@ export default function AdminCalendarClient({
           items={items}
           view={date ? "day" : "week"}
           date={date}
-          dayStart={hours.map((h) => h.opens_at).sort()[0]}
+          dayBoundaries={dayBoundaries}
           onDateChange={setShownDate}
           onRangeChange={loadRange}
           refreshKey={refreshKey}

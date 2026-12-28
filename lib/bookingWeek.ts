@@ -118,6 +118,72 @@ export function weekSegments(week: WeekBlock[]): Segment[] {
   });
 }
 
+export type CalendarDayBoundaries = { start: string; end: string };
+
+const DEFAULT_CALENDAR_DAY: CalendarDayBoundaries = {
+  start: "09:00",
+  end: "24:00",
+};
+
+function isOvernightBlock(block: WeekBlock): boolean {
+  const opens = toMinutes(block.opens_at);
+  const closes = toMinutes(block.closes_at);
+  return closes > 0 && closes <= opens;
+}
+
+function snapCalendarStart(minutes: number): string {
+  return toTime(Math.floor(minutes / 60) * 60);
+}
+
+/** Whole hours; end-of-day is "24:00". */
+function snapCalendarEnd(minutes: number): string {
+  if (minutes >= DAY) {
+    return "24:00";
+  }
+  const snapped = Math.ceil(minutes / 60) * 60;
+  return snapped >= DAY ? "24:00" : toTime(snapped);
+}
+
+function calendarSpanMinutes(boundaries: CalendarDayBoundaries): {
+  from: number;
+  to: number;
+} {
+  const from = toMinutes(boundaries.start);
+  const to = boundaries.end === "24:00" ? DAY : toMinutes(boundaries.end);
+  return { from, to };
+}
+
+/** Hour range for week/day calendar grids, from a place's booking hours. */
+export function calendarDayBoundaries(
+  hours: BookingHours[],
+): CalendarDayBoundaries {
+  if (hours.length === 0) {
+    return DEFAULT_CALENDAR_DAY;
+  }
+  const week = rowsToWeek(hours);
+  const segments = weekSegments(week);
+  const startMin = Math.min(...week.map((b) => toMinutes(b.opens_at)));
+  const endMin = Math.max(...segments.map((s) => s.to));
+
+  if (week.length > 0 && week.every(isOvernightBlock)) {
+    const morningEnd = Math.max(...week.map((b) => toMinutes(b.closes_at)));
+    if (morningEnd > 0 && morningEnd <= startMin) {
+      return {
+        start: snapCalendarStart(startMin),
+        end: snapCalendarEnd(morningEnd),
+      };
+    }
+  }
+
+  const start = snapCalendarStart(startMin);
+  const end = snapCalendarEnd(endMin);
+  const { from, to } = calendarSpanMinutes({ start, end });
+  if (from >= to) {
+    return DEFAULT_CALENDAR_DAY;
+  }
+  return { start, end };
+}
+
 /** Two hours after the day's last block, or before the first if none are left. */
 export function suggestHours(
   week: WeekBlock[],

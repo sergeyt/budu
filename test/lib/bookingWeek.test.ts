@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blockScopes,
+  calendarDayBoundaries,
   changeWeek,
   rowsToWeek,
   suggestHours,
@@ -82,5 +83,27 @@ describe("booking week", () => {
       { block: week[0], day: 7, from: 1200, to: 1440 },
       { block: week[0], day: 1, from: 0, to: 120 },
     ]);
+  });
+
+  it("clips calendar grids to booking hours", () => {
+    expect(calendarDayBoundaries([])).toEqual({
+      start: "09:00",
+      end: "24:00",
+    });
+    expect(calendarDayBoundaries(DAILY)).toEqual({
+      start: "10:00",
+      end: "22:00",
+    });
+    expect(calendarDayBoundaries([row([1], "05:30", "08:00")])).toEqual({
+      start: "05:00",
+      end: "08:00",
+    });
+  });
+
+  it("uses a hybrid day when every block is overnight", () => {
+    expect(calendarDayBoundaries([row([5, 6], "20:00", "02:00")])).toEqual({
+      start: "20:00",
+      end: "02:00",
+    });
   });
 });

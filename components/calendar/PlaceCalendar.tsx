@@ -85,7 +85,7 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   items,
   view = "month",
   date,
-  dayStart = "09:00",
+  dayBoundaries = { start: "09:00", end: "24:00" },
   onDateChange,
   onRangeChange,
   refreshKey = 0,
@@ -99,8 +99,8 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   view?: "day" | "week" | "month";
   /** "YYYY-MM-DD" shown on opening; today when left out. */
   date?: string;
-  /** "HH:mm" that a day is scrolled to. */
-  dayStart?: string;
+  /** Visible hours in day and week views (whole-hour "HH:00", end may be "24:00"). */
+  dayBoundaries?: { start: string; end: string };
   /** Another day was selected, also by moving to another week or month. */
   onDateChange?: (date: string) => void;
   /** `isLatest` turns false once another range is requested. */
@@ -184,7 +184,7 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   }, [refreshKey]);
 
   const [plugins] = useState(() => [
-    createScrollControllerPlugin({ initialScroll: dayStart }),
+    createScrollControllerPlugin({ initialScroll: dayBoundaries.start }),
   ]);
   const views = {
     day: createViewDay(),
@@ -201,6 +201,7 @@ export default function PlaceCalendar<Item extends CalendarItem>({
         createViewMonthAgenda(),
       ],
       defaultView: views[view].name,
+      dayBoundaries,
       ...(date && { selectedDate: Temporal.PlainDate.from(date) }),
       // Leaves room to click a time that already has something.
       weekOptions: { eventWidth: 95 },
