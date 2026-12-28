@@ -300,7 +300,8 @@ export function padCalendarDayBoundaries(
   if (start > end) {
     const paddedStart = start - minutes;
     const paddedEnd = end + minutes;
-    if (paddedStart <= 0 || paddedEnd >= DAY) {
+    // Padding that closes the daytime gap would invert the hybrid day.
+    if (paddedStart <= 0 || paddedEnd >= DAY || paddedStart <= paddedEnd) {
       return FULL_CALENDAR_DAY;
     }
     return {
