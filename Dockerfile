@@ -30,6 +30,7 @@ ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
 # NEXT_PUBLIC_* values are inlined into the build. Password login stays off
 # unless a test stack asks for it.
 ARG NEXT_PUBLIC_PASSWORD_LOGIN
+ARG NEXT_PUBLIC_BOOKING_ADMIN_EDIT_TIMES
 ARG NEXT_PUBLIC_TELEGRAM_BOT_USERNAME
 ENV NEXT_STANDALONE=1
 RUN --mount=type=cache,id=next-cache,target=/app/.next/cache \

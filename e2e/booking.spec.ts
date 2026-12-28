@@ -185,7 +185,9 @@ test.describe("in Telegram", () => {
       .getByRole("group", { name: /^Стол 1/ })
       .getByRole("button", { name: "Cancel" })
       .click();
-    await expect(page.locator(".sx-calendar-wrap")).toBeVisible();
+    await expect(
+      page.getByText("You have no bookings or events ahead."),
+    ).toBeVisible();
     expect(await prisma.booking.count({ where: { status: "ACTIVE" } })).toBe(0);
   });
 });
