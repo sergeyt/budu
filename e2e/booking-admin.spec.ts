@@ -219,7 +219,7 @@ test("a new booking starts on the day the calendar shows", async ({
   await expect(
     page.locator(`[data-time-grid-date="${dayAhead(4)}"]`),
   ).toBeVisible();
-  await main(page).getByRole("button", { name: "+ Добавить бронь" }).click();
+  await clickTime(page, dayAhead(4), 12);
   await expect(
     page.getByRole("dialog").getByLabel("С", { exact: true }),
   ).toHaveValue(`${dayAhead(4)}T12:00`);
@@ -234,7 +234,7 @@ test("an admin closes all tables and opens them one by one", async ({
   await loginAs(page, "testadmin");
   await page.goto(`/admin/places/${seed.place.id}/calendar?date=${date}`);
 
-  await main(page).getByRole("button", { name: "+ Добавить бронь" }).click();
+  await clickTime(page, date, 12);
   const drawer = page.getByRole("dialog");
   await drawer.getByRole("button", { name: "Закрыть столы" }).click();
   await drawer.getByRole("button", { name: "Все столы" }).click();

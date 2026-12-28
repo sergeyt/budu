@@ -9,7 +9,7 @@ import { DateTime } from "luxon";
 import type { BookingSettings, StaffBooking } from "@budu/api-client/web";
 import IconAction from "@/components/IconAction";
 import PageBar from "@/components/PageBar";
-import { Button, Text, toast } from "@/ui/index";
+import { Text, toast } from "@/ui/index";
 import PlaceCalendar from "@/components/calendar/PlaceCalendar";
 import EventDetailDrawer, {
   type EventDetailData,
@@ -170,15 +170,6 @@ export default function AdminCalendarClient({
         crumbs={[{ label: ta("title"), href: "/admin" }]}
         title={placeName}
       >
-        {tableCount > 0 ? (
-          <Button size="sm" onClick={() => startReserving()}>
-            {tb("add")}
-          </Button>
-        ) : (
-          <Button asChild size="sm">
-            <a href={`${base}/booking/settings`}>{tb("add")}</a>
-          </Button>
-        )}
         <IconAction label={t("templates_link")} href={`${base}/templates`}>
           <LuRepeat />
         </IconAction>
