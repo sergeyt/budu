@@ -16,27 +16,13 @@
   },
   "start": {
     "greeting": "👋 Hi, {name}!",
-    "chat_id": "This chat: <code>{chatId}</code>",
-    "commands_header": "Commands:",
-    "cmd_login": "• <code>/login</code> — get a link to sign in on the website (DM)",
-    "cmd_link": "• <code>/link &lt;code&gt;</code> — link this chat to a place",
-    "cmd_unlink": "• <code>/unlink &lt;code&gt;</code> — unlink",
-    "cmd_link_account": "• <code>/link_account &lt;code&gt;</code> — link Telegram to your web account (DM)",
-    "cmd_announce": "• <code>/announce_next</code> — post the next event announcement",
-    "cmd_templates": "• <code>/templates</code> — templates for the linked place",
-    "cmd_calendar": "• <code>/calendar</code> — open the calendar (in a group: its public link)",
-    "cmd_book": "• <code>/book</code> — book a table (DM)",
-    "cmd_my": "• <code>/my</code> — your bookings and events (DM)",
-    "cmd_new_template": "• <code>/new_template</code> — create a template (DM, admins only)",
-    "cmd_admin": "• <code>/admin</code> — events and templates of your places (DM, admins only)",
-    "cmd_help": "• <code>/help</code> — help",
-    "deep_link_hint": "Event link: <code>t.me/{bot}?start=ev_&lt;id&gt;</code>",
+    "overview": "I help you play table tennis without the back-and-forth:\n\n🏓 <b>Book a table</b> — pick a day and time in a few taps: /book\n✅ <b>Join events</b> — just tap “I'm in”. If it's full, you join the waitlist and keep your place in line\n📅 <b>Calendar</b> — see what's coming up: /calendar\n📋 <b>Your plans</b> — bookings and sign-ups in one place, cancel there too: /my\n\nAll commands: /help",
     "event_not_found": "Event not found or already passed.",
     "register_open": "Tap a button below to register.",
     "register_closed": "Registration opens 24 hours before start."
   },
   "help": {
-    "body": "Available commands:\n/start — greeting and chat id\n/start login — sign in to the website (DM)\n/start ev_<id> — open an event and register\n/login — sign in to the website (DM)\n/link <code> — link chat to a place\n/unlink <code> — unlink\n/link_account <code> — link Telegram to your web account (DM)\n/announce_next — announce next event for linked place\n/templates — templates for linked place\n/calendar — public calendar link\n/book — book a table (DM)\n/my — your bookings and events (DM)\n/new_template — create a weekly template (DM, admins only)\n/admin — events and templates of your places (DM, admins only)"
+    "body": "Available commands:\n/start — greeting\n/start login — sign in to the website (DM)\n/start ev_<id> — open an event and register\n/login — sign in to the website (DM)\n/link <code> — link chat to a place\n/unlink <code> — unlink\n/link_account <code> — link Telegram to your web account (DM)\n/announce_next — announce next event for linked place\n/templates — templates for linked place\n/calendar — public calendar link\n/book — book a table (DM)\n/my — your bookings and events (DM)\n/new_template — create a weekly template (DM, admins only)\n/admin — events and templates of your places (DM, admins only)"
   },
   "login": {
     "dm_only": "Run /login in a private chat with the bot.",

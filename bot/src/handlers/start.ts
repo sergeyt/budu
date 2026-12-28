@@ -103,31 +103,11 @@ export function handleStart(bot: Bot<BotContext>) {
       });
     }
 
-    const chat = ctx.chat;
-    const chatId = chat?.id;
-    const name = displayName(ctx);
-
     await ctx.reply(
       [
-        tr(ctx, "start.greeting", { name }),
+        tr(ctx, "start.greeting", { name: displayName(ctx) }),
         "",
-        tr(ctx, "start.chat_id", { chatId: String(chatId) }),
-        "",
-        tr(ctx, "start.commands_header"),
-        tr(ctx, "start.cmd_login"),
-        tr(ctx, "start.cmd_link"),
-        tr(ctx, "start.cmd_unlink"),
-        tr(ctx, "start.cmd_link_account"),
-        tr(ctx, "start.cmd_announce"),
-        tr(ctx, "start.cmd_templates"),
-        tr(ctx, "start.cmd_calendar"),
-        tr(ctx, "start.cmd_book"),
-        tr(ctx, "start.cmd_my"),
-        tr(ctx, "start.cmd_new_template"),
-        tr(ctx, "start.cmd_admin"),
-        tr(ctx, "start.cmd_help"),
-        "",
-        tr(ctx, "start.deep_link_hint", { bot: bot.botInfo.username! }),
+        tr(ctx, "start.overview"),
       ].join("\n"),
       { parse_mode: "HTML", link_preview_options: { is_disabled: true } },
     );
