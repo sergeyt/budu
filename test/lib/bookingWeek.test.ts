@@ -3,6 +3,7 @@ import {
   blockScopes,
   calendarDayBoundaries,
   changeWeek,
+  expandCalendarDayBoundaries,
   rowsToWeek,
   suggestHours,
   weekOverlaps,
@@ -105,5 +106,36 @@ describe("booking week", () => {
       start: "20:00",
       end: "02:00",
     });
+  });
+
+  it("keeps round-the-clock rows on the full day", () => {
+    expect(calendarDayBoundaries([row([1], "00:00", "00:00")])).toEqual({
+      start: "00:00",
+      end: "24:00",
+    });
+  });
+
+  it("opens early morning for mixed overnight and weekday hours", () => {
+    expect(
+      calendarDayBoundaries([
+        row([1, 2, 3, 4, 5], "10:00", "22:00"),
+        row([6], "20:00", "02:00"),
+      ]),
+    ).toEqual({ start: "00:00", end: "24:00" });
+  });
+
+  it("widens bounds for items outside booking hours", () => {
+    const base = { start: "10:00", end: "22:00" };
+    const expanded = expandCalendarDayBoundaries(
+      base,
+      [
+        {
+          start_at: "2026-06-01T07:30:00+03:00",
+          end_at: "2026-06-01T08:00:00+03:00",
+        },
+      ],
+      "Europe/Moscow",
+    );
+    expect(expanded).toEqual({ start: "07:00", end: "22:00" });
   });
 });

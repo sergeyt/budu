@@ -19,6 +19,7 @@ import EventDetailDrawer, {
   type EventDetailData,
 } from "@/components/calendar/EventDetailDrawer";
 import { useSelectedEvent } from "@/lib/hooks/useSelectedEvent";
+import type { CalendarDayBoundaries } from "@/lib/bookingWeek";
 
 type PlaceInfo = {
   id: string;
@@ -35,6 +36,7 @@ export default function PlayerPlaceCalendar({
   signInHref,
   myHref,
   onBooked,
+  initialDayBoundaries,
 }: {
   placeId: string;
   initialPlace: PlaceInfo;
@@ -44,6 +46,7 @@ export default function PlayerPlaceCalendar({
   myHref?: string;
   /** e.g. reload “my bookings” after booking from the empty-state calendar. */
   onBooked?: () => void;
+  initialDayBoundaries?: CalendarDayBoundaries;
 }) {
   const t = useTranslations("calendar");
   const router = useRouter();
@@ -52,10 +55,9 @@ export default function PlayerPlaceCalendar({
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [bookDay, setBookDay] = useState<string | null>(null);
-  const [dayBoundaries, setDayBoundaries] = useState({
-    start: "09:00",
-    end: "24:00",
-  });
+  const [dayBoundaries, setDayBoundaries] = useState(
+    initialDayBoundaries ?? { start: "09:00", end: "24:00" },
+  );
   const bookableRef = useRef(new Map<string, BookableDay>());
 
   const loadRange = useCallback(

@@ -80,19 +80,7 @@ function toZonedEnd(iso: string, timezone: string) {
   return end.equals(end.startOfDay()) ? end.subtract({ seconds: 1 }) : end;
 }
 
-export default function PlaceCalendar<Item extends CalendarItem>({
-  timezone,
-  items,
-  view = "month",
-  date,
-  dayBoundaries = { start: "09:00", end: "24:00" },
-  onDateChange,
-  onRangeChange,
-  refreshKey = 0,
-  onItemClick,
-  onDateClick,
-  onTimeClick,
-}: {
+type PlaceCalendarProps<Item extends CalendarItem> = {
   timezone: string;
   items: Item[];
   /** View on opening. Phones show a day instead of a week. */
@@ -116,7 +104,21 @@ export default function PlaceCalendar<Item extends CalendarItem>({
   onDateClick?: (date: string) => void;
   /** An empty time in a day or week was clicked. */
   onTimeClick?: (time: Date) => void;
-}) {
+};
+
+function PlaceCalendarInner<Item extends CalendarItem>({
+  timezone,
+  items,
+  view = "month",
+  date,
+  dayBoundaries = { start: "09:00", end: "24:00" },
+  onDateChange,
+  onRangeChange,
+  refreshKey = 0,
+  onItemClick,
+  onDateClick,
+  onTimeClick,
+}: PlaceCalendarProps<Item>) {
   // en-GB rather than en-US: 24-hour clock, week starts on Monday.
   const locale = useLocale() === "en" ? "en-GB" : "ru-RU";
   const { colorMode } = useColorMode();
@@ -281,5 +283,19 @@ export default function PlaceCalendar<Item extends CalendarItem>({
         <Loading position="absolute" inset={0} pointerEvents="none" />
       )}
     </Box>
+  );
+}
+
+/** Remounts Schedule-X when day boundaries change. */
+export default function PlaceCalendar<Item extends CalendarItem>(
+  props: PlaceCalendarProps<Item>,
+) {
+  const { dayBoundaries = { start: "09:00", end: "24:00" }, ...rest } = props;
+  return (
+    <PlaceCalendarInner
+      key={`${dayBoundaries.start}-${dayBoundaries.end}`}
+      {...rest}
+      dayBoundaries={dayBoundaries}
+    />
   );
 }

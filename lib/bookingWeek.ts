@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 import type { BookingSettings } from "@budu/api-client/web";
 import { hoursOverlap } from "@/lib/bookingSlots";
 import { localTimeToDate } from "@/lib/templates";
@@ -125,10 +126,14 @@ const DEFAULT_CALENDAR_DAY: CalendarDayBoundaries = {
   end: "24:00",
 };
 
+function isRoundTheClockBlock(block: WeekBlock): boolean {
+  return block.opens_at === block.closes_at;
+}
+
 function isOvernightBlock(block: WeekBlock): boolean {
   const opens = toMinutes(block.opens_at);
   const closes = toMinutes(block.closes_at);
-  return closes > 0 && closes <= opens;
+  return closes > 0 && closes < opens;
 }
 
 function snapCalendarStart(minutes: number): string {
@@ -161,13 +166,21 @@ export function calendarDayBoundaries(
     return DEFAULT_CALENDAR_DAY;
   }
   const week = rowsToWeek(hours);
+  if (week.some(isRoundTheClockBlock)) {
+    return { start: "00:00", end: "24:00" };
+  }
   const segments = weekSegments(week);
-  const startMin = Math.min(...week.map((b) => toMinutes(b.opens_at)));
-  const endMin = Math.max(...segments.map((s) => s.to));
+  let startMin = Math.min(...week.map((b) => toMinutes(b.opens_at)));
+  let endMin = Math.max(...segments.map((s) => s.to));
+  const morningTails = segments.filter((s) => s.from === 0 && s.to > 0);
+  if (morningTails.length > 0 && !week.every(isOvernightBlock)) {
+    startMin = Math.min(startMin, 0);
+    endMin = Math.max(endMin, ...morningTails.map((s) => s.to));
+  }
 
   if (week.length > 0 && week.every(isOvernightBlock)) {
     const morningEnd = Math.max(...week.map((b) => toMinutes(b.closes_at)));
-    if (morningEnd > 0 && morningEnd <= startMin) {
+    if (morningEnd > 0 && morningEnd < startMin) {
       return {
         start: snapCalendarStart(startMin),
         end: snapCalendarEnd(morningEnd),
@@ -180,6 +193,55 @@ export function calendarDayBoundaries(
   const { from, to } = calendarSpanMinutes({ start, end });
   if (from >= to) {
     return DEFAULT_CALENDAR_DAY;
+  }
+  return { start, end };
+}
+
+/** Widen booking-hour bounds so events and bookings outside them stay visible. */
+export function expandCalendarDayBoundaries(
+  base: CalendarDayBoundaries,
+  items: { start_at: string; end_at: string }[],
+  timezone: string,
+): CalendarDayBoundaries {
+  if (items.length === 0) {
+    return base;
+  }
+  const baseStart = toMinutes(base.start);
+  const baseEnd = base.end === "24:00" ? DAY : toMinutes(base.end);
+  const isHybrid = baseStart > baseEnd;
+  if (isHybrid) {
+    return base;
+  }
+  let from = baseStart;
+  let to = baseEnd;
+  for (const { start_at, end_at } of items) {
+    const start = DateTime.fromISO(start_at, { zone: timezone });
+    const end = DateTime.fromISO(end_at, { zone: timezone });
+    if (!start.isValid || !end.isValid) {
+      continue;
+    }
+    let day = start.startOf("day");
+    const lastDay = end.startOf("day");
+    while (day <= lastDay) {
+      const dayEnd = day.plus({ days: 1 });
+      const segStart = day.equals(start.startOf("day")) ? start : day;
+      const segEnd = DateTime.min(end, dayEnd);
+      if (segStart < segEnd) {
+        const fromMin = segStart.hour * 60 + segStart.minute;
+        const toMin = segEnd.equals(dayEnd)
+          ? DAY
+          : segEnd.hour * 60 + segEnd.minute;
+        from = Math.min(from, Math.floor(fromMin / 60) * 60);
+        to = Math.max(to, Math.min(DAY, Math.ceil(toMin / 60) * 60));
+      }
+      day = day.plus({ days: 1 });
+    }
+  }
+  const start = snapCalendarStart(from);
+  const end = snapCalendarEnd(to);
+  const span = calendarSpanMinutes({ start, end });
+  if (span.from >= span.to) {
+    return base;
   }
   return { start, end };
 }

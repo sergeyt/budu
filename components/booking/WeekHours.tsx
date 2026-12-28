@@ -1,38 +1,23 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Box, Grid } from "@chakra-ui/react";
 import { Button, Text } from "@/ui/index";
 import HoursDrawer from "@/components/booking/HoursDrawer";
 import { EVERY_DAY } from "@/components/fields";
 import {
-  calendarDayBoundaries,
   suggestHours,
   toMinutes,
   toTime,
   type WeekBlock,
   weekSegments,
-  weekToRows,
 } from "@/lib/bookingWeek";
 import { weekdayLabels } from "@/lib/templates";
 
 const HOUR_PX = 28;
-const DAY_MINUTES = 24 * 60;
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const toPx = (minutes: number) => (minutes / 60) * HOUR_PX;
-
-function visibleDaySpan(week: WeekBlock[]) {
-  const { start, end } = calendarDayBoundaries(weekToRows(week));
-  const from = toMinutes(start);
-  const to = end === "24:00" ? DAY_MINUTES : toMinutes(end);
-  const firstHour = Math.floor(from / 60);
-  const lastHour = Math.max(firstHour, Math.ceil(to / 60) - 1);
-  const hours = Array.from(
-    { length: lastHour - firstHour + 1 },
-    (_, i) => firstHour + i,
-  );
-  return { from, to, hours };
-}
 
 /** The opening hours of a week without dates, laid out like a calendar. */
 export default function WeekHours({
@@ -49,13 +34,13 @@ export default function WeekHours({
     isNew: boolean;
   } | null>(null);
   const segments = weekSegments(week);
-  const {
-    from: visibleFrom,
-    to: visibleTo,
-    hours: visibleHours,
-  } = visibleDaySpan(week);
+  const earliest = Math.min(10 * 60, ...week.map((b) => toMinutes(b.opens_at)));
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [firstShown] = useState(earliest);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: toPx(firstShown) - HOUR_PX / 2 });
+  }, [firstShown]);
 
   const add = (day: number, from: number, to: number) =>
     setEditing({
@@ -116,12 +101,8 @@ export default function WeekHours({
             </Box>
           ))}
 
-          <Box
-            position="relative"
-            h={`${toPx(visibleTo - visibleFrom)}px`}
-            aria-hidden
-          >
-            {visibleHours.slice(1).map((hour) => (
+          <Box position="relative" h={`${24 * HOUR_PX}px`} aria-hidden>
+            {HOURS.slice(1).map((hour) => (
               <Text
                 key={hour}
                 muted
@@ -129,7 +110,7 @@ export default function WeekHours({
                 lineHeight="1"
                 position="absolute"
                 right={1}
-                top={`${toPx(hour * 60 - visibleFrom) - 5}px`}
+                top={`${hour * HOUR_PX - 5}px`}
               >
                 {toTime(hour * 60)}
               </Text>
@@ -142,7 +123,6 @@ export default function WeekHours({
               <Box
                 key={day}
                 position="relative"
-                h={`${toPx(visibleTo - visibleFrom)}px`}
                 borderLeftWidth="1px"
                 borderColor="border.subtle"
                 cursor="pointer"
@@ -150,20 +130,19 @@ export default function WeekHours({
                 onClick={(e) => {
                   const y =
                     e.clientY - e.currentTarget.getBoundingClientRect().top;
-                  const minutes = visibleFrom + (y / HOUR_PX) * 60;
                   const hour = Math.min(
                     23,
-                    Math.max(0, Math.floor(minutes / 60)),
+                    Math.max(0, Math.floor(y / HOUR_PX)),
                   );
                   add(day, hour * 60, Math.min(24, hour + 2) * 60);
                 }}
               >
-                {visibleHours.slice(1).map((hour) => (
+                {HOURS.slice(1).map((hour) => (
                   <Box
                     key={hour}
                     position="absolute"
                     insetX={0}
-                    top={`${toPx(hour * 60 - visibleFrom)}px`}
+                    top={`${hour * HOUR_PX}px`}
                     borderTopWidth="1px"
                     borderColor="border.subtle"
                     opacity={0.5}
@@ -176,55 +155,48 @@ export default function WeekHours({
                     position="absolute"
                     left="50%"
                     transform="translateX(-50%)"
-                    top="8px"
+                    top={`${toPx(earliest) + 8}px`}
                     css={{ writingMode: "vertical-rl" }}
                   >
                     {t("closed_day")}
                   </Text>
                 )}
-                {shown.map(({ block, from, to }) => {
-                  const top = Math.max(from, visibleFrom);
-                  const bottom = Math.min(to, visibleTo);
-                  if (top >= bottom) {
-                    return null;
-                  }
-                  return (
-                    <Box
-                      asChild
-                      key={`${block.day}-${from}`}
-                      position="absolute"
-                      insetX="1px"
-                      top={`${toPx(top - visibleFrom)}px`}
-                      h={`${toPx(bottom - top) - 1}px`}
-                      overflow="hidden"
-                      rounded="sm"
-                      borderWidth="1px"
-                      borderColor="blue.solid"
-                      bg="blue.subtle"
-                      color="blue.fg"
-                      fontSize="10px"
-                      lineHeight="1.3"
-                      cursor="pointer"
-                      _focusVisible={{
-                        outline: "2px solid",
-                        outlineColor: "blue.solid",
+                {shown.map(({ block, from, to }) => (
+                  <Box
+                    asChild
+                    key={`${block.day}-${from}`}
+                    position="absolute"
+                    insetX="1px"
+                    top={`${toPx(from)}px`}
+                    h={`${toPx(to - from) - 1}px`}
+                    overflow="hidden"
+                    rounded="sm"
+                    borderWidth="1px"
+                    borderColor="blue.solid"
+                    bg="blue.subtle"
+                    color="blue.fg"
+                    fontSize="10px"
+                    lineHeight="1.3"
+                    cursor="pointer"
+                    _focusVisible={{
+                      outline: "2px solid",
+                      outlineColor: "blue.solid",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`${labels[block.day - 1]} ${block.opens_at}–${block.closes_at}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditing({ block, isNew: false });
                       }}
                     >
-                      <button
-                        type="button"
-                        aria-label={`${labels[block.day - 1]} ${block.opens_at}–${block.closes_at}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditing({ block, isNew: false });
-                        }}
-                      >
-                        {block.opens_at}
-                        <br />
-                        {block.closes_at}
-                      </button>
-                    </Box>
-                  );
-                })}
+                      {block.opens_at}
+                      <br />
+                      {block.closes_at}
+                    </button>
+                  </Box>
+                ))}
               </Box>
             );
           })}

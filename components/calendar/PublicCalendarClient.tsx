@@ -9,6 +9,7 @@ import PlaceTabs from "@/components/PlaceTabs";
 import SettingsLink from "@/components/SettingsLink";
 import PlayerPlaceCalendar from "@/components/calendar/PlayerPlaceCalendar";
 import { api } from "@/lib/api";
+import type { CalendarDayBoundaries } from "@/lib/bookingWeek";
 
 type PlaceInfo = { id: string; name: string; timezone: string };
 
@@ -20,6 +21,7 @@ export default function PublicCalendarClient({
   signedIn,
   signInHref,
   adminHref,
+  dayBoundaries,
 }: {
   placeId: string;
   initialPlace: PlaceInfo;
@@ -28,6 +30,7 @@ export default function PublicCalendarClient({
   signedIn: boolean;
   signInHref: string;
   adminHref?: string;
+  dayBoundaries?: CalendarDayBoundaries;
 }) {
   const tc = useTranslations("common");
   const myHref = tabs.my;
@@ -54,6 +57,7 @@ export default function PublicCalendarClient({
           bookings={signedIn ? api.bookings : null}
           signInHref={signInHref}
           myHref={myHref}
+          initialDayBoundaries={dayBoundaries}
         />
       </Box>
     </Box>
