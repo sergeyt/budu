@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { adminPlaceCalendarHref } from "@/lib/api-auth";
 import { auth } from "@/lib/auth";
+import { telegramChatUrl } from "@/lib/chatLinks";
 import { prisma } from "@/lib/prisma";
 import { placeTabHrefs } from "@/lib/placeTabs";
 import { parseEventId } from "@/lib/signInReturn";
@@ -48,10 +49,25 @@ export default async function Home({
       redirect(`/places/${place.id}/booking`);
     }
   }
-  const places = await prisma.place.findMany({
+  const rows = await prisma.place.findMany({
     where: { archived_at: null },
     orderBy: { name: "asc" },
+    include: {
+      channels: {
+        where: { type: "TELEGRAM" },
+        orderBy: { created_at: "asc" },
+        select: { label: true, meta: true },
+      },
+    },
   });
+  // Only public chats reach the browser, without their ids.
+  const places = rows.map(({ channels, ...row }) => ({
+    ...row,
+    chats: channels.flatMap(({ label, meta }) => {
+      const url = telegramChatUrl(meta);
+      return url ? [{ name: label ?? url, url }] : [];
+    }),
+  }));
   const placeId = params.place ?? places[0]?.id;
   const place = placeId
     ? await prisma.place.findUnique({

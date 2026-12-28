@@ -24,6 +24,7 @@
     "tbank": "Вход через ТБанк"
   },
   "place_picker": {
+    "chat_label": "Чат в Telegram",
     "label": "Где",
     "quick_info_title": "Справка",
     "local_label": "Локация",
@@ -191,6 +192,18 @@
     "empty": "У вас пока нет мест под управлением. Попросите главного администратора назначить вас администратором места.",
     "calendar_link": "{place} — календарь",
     "template_count": "{count, plural, one {# шаблон} few {# шаблона} many {# шаблонов} other {# шаблона}}"
+  },
+
+  "place_chats": {
+    "title": "Чаты Telegram",
+    "hint": "В эти чаты приходят анонсы этого места. Чтобы добавить группу, пригласите в неё бота и отправьте там /link.",
+    "empty": "Пока не привязан ни один чат.",
+    "private": "Закрытый чат",
+    "unnamed": "Чат Telegram",
+    "unlink": "Отвязать",
+    "confirm_unlink": "Больше не писать в «{chat}»?",
+    "unlinked": "Чат отвязан",
+    "unlink_failed": "Не удалось отвязать чат"
   },
 
   "super_admin": {

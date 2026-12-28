@@ -24,6 +24,7 @@
     "tbank": "Sign in with TBank ID"
   },
   "place_picker": {
+    "chat_label": "Telegram chat",
     "label": "Where",
     "quick_info_title": "Quick Info",
     "local_label": "Location",
@@ -195,6 +196,18 @@
     "empty": "You don't manage any places yet. Ask a super-admin to make you an admin of a place.",
     "calendar_link": "{place} — calendar",
     "template_count": "{count, plural, one {# template} other {# templates}}"
+  },
+
+  "place_chats": {
+    "title": "Telegram chats",
+    "hint": "These chats get this place's announcements. To add a group, add the bot to it and send /link there.",
+    "empty": "No chats are linked yet.",
+    "private": "Private chat",
+    "unnamed": "Telegram chat",
+    "unlink": "Unlink",
+    "confirm_unlink": "Stop posting to “{chat}”?",
+    "unlinked": "Chat unlinked",
+    "unlink_failed": "Could not unlink the chat"
   },
 
   "super_admin": {

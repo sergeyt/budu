@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Box } from "@chakra-ui/react";
-import { LuRepeat, LuSettings2 } from "react-icons/lu";
+import { LuMessageCircle, LuRepeat, LuSettings2 } from "react-icons/lu";
 import { DateTime } from "luxon";
 import type { BookingSettings, StaffBooking } from "@budu/api-client/web";
 import IconAction from "@/components/IconAction";
@@ -60,6 +60,7 @@ export default function AdminCalendarClient({
   const t = useTranslations("calendar");
   const ta = useTranslations("admin");
   const tb = useTranslations("booking_admin");
+  const th = useTranslations("place_chats");
   const router = useRouter();
   const { timezone, booking_hours: hours } = settings;
   const tables = settings.resources.filter((r) => r.active);
@@ -192,6 +193,9 @@ export default function AdminCalendarClient({
           href={`${base}/booking/settings`}
         >
           <LuSettings2 />
+        </IconAction>
+        <IconAction label={th("title")} href={`${base}/chats`}>
+          <LuMessageCircle />
         </IconAction>
       </PageBar>
       <Box px={{ base: 2, md: 4 }} py={3}>

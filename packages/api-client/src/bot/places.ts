@@ -16,10 +16,15 @@ export function createBotPlacesApi(client: ApiClient) {
       }
     },
 
-    linkTelegram(placeId: string, chatId: number, label: string | null) {
+    linkTelegram(
+      placeId: string,
+      chatId: number,
+      label: string | null,
+      extra: { username?: string; telegram_user_id?: number } = {},
+    ) {
       return client.fetch<void>(`${PREFIX}/places/${placeId}/telegram`, {
         method: "POST",
-        body: { chat_id: chatId, label },
+        body: { chat_id: chatId, label, ...extra },
       });
     },
 

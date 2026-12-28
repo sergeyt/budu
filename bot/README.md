@@ -8,7 +8,9 @@ with a shared `BOT_INTERNAL_TOKEN`.
 ## What works today (through M4)
 
 - `/start`, `/help`, `/login`, `/start login`, `/start ev_<eventId>` deep links
-- `/link` / `/unlink`, `/templates`, `/announce_next`
+- `/link` in a group links it to a place you manage (`/link <part of name>`
+  searches), `/link <code>` also works in channels; `/unlink`, `/templates`,
+  `/announce_next`
 - `/new_template` — DM wizard for place admins (grammy-conversations)
 - `/admin` — DM menu: cancel events, change places, turn templates on/off,
   see today's table bookings, pause online booking,
@@ -54,7 +56,8 @@ The dev task auto-deletes any active webhook before starting long-polling.
 
 ### Wire it end-to-end
 
-1. Link a chat: `/link <code>` (code from super-admin console).
+1. Link a chat: add the bot to a group and send `/link` as a place admin. For a
+   channel, use `/link <code>` (code from super-admin console).
 2. Create templates in `/admin/places/<id>/templates` (or `/new_template` in DM).
 3. Optional: add per-template Telegram channel overrides in the admin UI.
 4. Wait for cron or use `/announce_next`.

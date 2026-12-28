@@ -22,7 +22,7 @@
     "register_closed": "Registration opens 24 hours before start."
   },
   "help": {
-    "body": "Available commands:\n/start — greeting\n/start login — sign in to the website (DM)\n/start ev_<id> — open an event and register\n/login — sign in to the website (DM)\n/link <code> — link chat to a place\n/unlink <code> — unlink\n/link_account <code> — link Telegram to your web account (DM)\n/announce_next — announce next event for linked place\n/templates — templates for linked place\n/calendar — public calendar link\n/book — book a table (DM)\n/my — your bookings and events (DM)\n/new_template — create a weekly template (DM, admins only)\n/admin — events and templates of your places (DM, admins only)"
+    "body": "Available commands:\n/start — greeting\n/start login — sign in to the website (DM)\n/start ev_<id> — open an event and register\n/login — sign in to the website (DM)\n/link — link this group to your place\n/link <code> — link with a code\n/unlink <code> — unlink\n/link_account <code> — link Telegram to your web account (DM)\n/announce_next — announce next event for linked place\n/templates — templates for linked place\n/calendar — public calendar link\n/book — book a table (DM)\n/my — your bookings and events (DM)\n/new_template — create a weekly template (DM, admins only)\n/admin — events and templates of your places (DM, admins only)"
   },
   "login": {
     "dm_only": "Run /login in a private chat with the bot.",
@@ -31,7 +31,12 @@
     "failed": "❌ Could not create a login link: {error}"
   },
   "link": {
-    "usage": "Usage: <code>/link &lt;code&gt;</code>",
+    "usage": "To link a group, add the bot to it and send /link there.\nFor a channel, or as an anonymous admin, send <code>/link &lt;code&gt;</code>.",
+    "pick": "Which place should this chat be linked to?",
+    "search_hint": "Not listed? Search by name: <code>/link &lt;part of name&gt;</code>",
+    "no_match": "No place of yours has that in its name. Send /link to see the list.",
+    "not_admin": "Only an admin of a place can link a chat to it. Sign in to Budu with Telegram and ask to be made an admin.",
+    "error": "Could not link the chat. Try again.",
     "failed": "❌ Link failed: {error}",
     "place_not_found": "❌ Place not found: {placeId}",
     "success": "✅ Chat linked to place: <b>{name}</b>\n<code>{placeId}</code>"
@@ -50,7 +55,7 @@
     "not_linked": "ℹ️ This chat was not linked to {name}"
   },
   "templates": {
-    "empty": "No templates in this chat. Link the chat with <code>/link &lt;code&gt;</code> and create templates in the admin UI.",
+    "empty": "No templates in this chat. Link the chat with /link and create templates in the admin UI.",
     "caps": "seats {capacity}, reserve {reserve}"
   },
   "calendar": {
