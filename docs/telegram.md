@@ -34,8 +34,12 @@ database access goes through the Next internal API — see
 2. **Bot** — `cd bot && cp .env.example .env`, match the secrets above, then
    `deno task dev` (long-polling; drops any active webhook automatically).
 
-3. **Link a chat** — super-admin generates a code in the web UI; in Telegram:
-   `/link <code>`.
+3. **Link a chat** — add the bot to the group and send `/link` as a place
+   admin; `/link <part of name>` searches the places you manage. For a channel
+   or an anonymous admin, a super-admin generates a code in the web UI:
+   `/link <code>`. Linked chats are listed at `/admin/places/<id>/chats`; public
+   ones are also shown in the place info. After a group gets a username or
+   becomes a supergroup, send `/link` again.
 
 4. **Templates** — `/admin/places/<id>/templates` or bot DM `/new_template`.
 

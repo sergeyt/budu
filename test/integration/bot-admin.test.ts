@@ -21,6 +21,8 @@ import {
 import { POST as linkCode } from "@/app/api/internal/bot/places/[id]/link-code/route";
 import { POST as acceptInvite } from "@/app/api/internal/bot/admin-invites/accept/route";
 import { POST as createInvite } from "@/app/api/internal/bot/places/[id]/admin-invite/route";
+import { POST as linkChat } from "@/app/api/internal/bot/places/[id]/telegram/route";
+import { DELETE as unlinkChat } from "@/app/api/places/[id]/channels/route";
 import { PATCH as changeTemplate } from "@/app/api/internal/bot/templates/[id]/route";
 import { PATCH as savePreferences } from "@/app/api/me/preferences/route";
 import { materializeUpcoming } from "@/lib/bot/materialize";
@@ -330,5 +332,47 @@ describe("saving the language", () => {
   it("works signed out and refuses unknown languages", async () => {
     expect((await save("en")).status).toBe(200);
     expect((await save("xx")).status).toBe(400);
+  });
+});
+
+describe("linking a chat to a place", () => {
+  const link = (telegramUserId: number, username?: string) =>
+    call(linkChat, placeId, "POST", {
+      chat_id: -100,
+      label: "Family",
+      username,
+      telegram_user_id: telegramUserId,
+    });
+  const channels = () =>
+    prisma.placeNotificationChannel.findMany({ where: { place_id: placeId } });
+
+  it("is open to the place's admin only", async () => {
+    expect((await link(OTHER_ADMIN)).status).toBe(403);
+    expect(await channels()).toEqual([]);
+    expect((await link(OWNER)).status).toBe(200);
+    expect(await channels()).toMatchObject([{ target: "-100", meta: null }]);
+  });
+
+  it("keeps the username of a public chat up to date", async () => {
+    await link(OWNER, "family_tt");
+    expect((await channels())[0].meta).toEqual({ username: "family_tt" });
+    await link(OWNER);
+    expect((await channels())[0].meta).toBeNull();
+  });
+
+  it("can be undone on the web by a super-admin only", async () => {
+    await link(OWNER);
+    const [{ id: channelId }] = await channels();
+    const unlink = async (telegramUserId: number) => {
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { telegram_user_id: BigInt(telegramUserId) },
+      });
+      session.user = { id: user.id, role: user.role };
+      return call(unlinkChat, placeId, "DELETE", { channel_id: channelId });
+    };
+    expect((await unlink(OWNER)).body.code).toBe("SUPER_ADMIN_REQUIRED");
+    expect(await channels()).toHaveLength(1);
+    expect((await unlink(SUPER)).body).toEqual({ removed: true });
+    expect(await channels()).toEqual([]);
   });
 });

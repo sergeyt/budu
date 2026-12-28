@@ -16,12 +16,14 @@ import {
 } from "@chakra-ui/react";
 import { FiInfo } from "react-icons/fi";
 import { FaMapMarkerAlt as LocationIcon } from "react-icons/fa";
-import { Text, Tooltip, Select } from "@/ui/index";
+import { Link, Text, Tooltip, Select } from "@/ui/index";
 import type { Place } from "@/types/model";
 import type { TranslateFn } from "@/types/misc";
 
+type PlaceWithChats = Place & { chats: { name: string; url: string }[] };
+
 type Props = {
-  places: Place[];
+  places: PlaceWithChats[];
   currentId: string;
 };
 
@@ -126,7 +128,7 @@ export default function PlacePicker({ places, currentId }: Props) {
 }
 
 // TODO render info_url as website icon
-function PlaceInfo({ t, place }: { t: TranslateFn; place: Place }) {
+function PlaceInfo({ t, place }: { t: TranslateFn; place: PlaceWithChats }) {
   return (
     <>
       {place ? (
@@ -161,6 +163,14 @@ function PlaceInfo({ t, place }: { t: TranslateFn; place: Place }) {
               </span>
             </Text>
           )}
+          {place.chats.map((chat) => (
+            <Text key={chat.url}>
+              <b>{t("chat_label")}:</b>{" "}
+              <Link href={chat.url} target="_blank" rel="noopener noreferrer">
+                {chat.name}
+              </Link>
+            </Text>
+          ))}
         </Box>
       ) : (
         <Text muted>{t("select")}</Text>

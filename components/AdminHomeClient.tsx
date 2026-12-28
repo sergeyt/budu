@@ -8,6 +8,7 @@ import {
   LuArchive,
   LuArchiveRestore,
   LuCalendarClock,
+  LuMessageCircle,
   LuPencil,
   LuRepeat,
   LuTrash2,
@@ -97,6 +98,7 @@ function PlaceRow({
   const ta = useTranslations("admin");
   const tc = useTranslations("calendar");
   const tb = useTranslations("booking_admin");
+  const th = useTranslations("place_chats");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const { id, name } = place;
@@ -173,6 +175,13 @@ function PlaceRow({
                 data-testid="admin-booking-link"
               >
                 <LuCalendarClock />
+              </IconAction>
+              <IconAction
+                label={th("title")}
+                href={`${base}/chats`}
+                data-testid="admin-chats-link"
+              >
+                <LuMessageCircle />
               </IconAction>
             </>
           )}

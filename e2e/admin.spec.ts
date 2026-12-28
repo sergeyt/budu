@@ -248,6 +248,24 @@ test("the calendar shows an event's new title and cancellation at once", async (
   await expect.poll(color).not.toBe(scheduled);
 });
 
+test("the calendar shows an event earlier than its usual hours", async ({
+  page,
+  seed,
+}) => {
+  const start = new Date("2030-01-02T00:30+03:00");
+  await prisma.event.update({
+    where: { id: seed.event.id },
+    data: { start_at: start },
+  });
+  await loginAs(page, "testadmin");
+  await page.goto(
+    `/admin/places/${seed.place.id}/calendar?date=${placeDate(start)}`,
+  );
+  await expect(
+    page.locator(".sx__event").filter({ hasText: seed.event.title }),
+  ).toBeVisible();
+});
+
 test("an admin moves an event to another time", async ({ page, seed }) => {
   await loginAs(page, "testadmin");
   await page.goto(

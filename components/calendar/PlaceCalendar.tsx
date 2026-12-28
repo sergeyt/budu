@@ -166,9 +166,14 @@ function PlaceCalendar<Item extends CalendarItem>({
     const isLatest = () => request === lastRequest.current;
     setLoading(true);
     try {
+      // The range stops at the visible hours. Ask for whole days, or what is
+      // outside them never loads and can't widen the grid.
+      const from = range.start.startOfDay();
+      const endDay = range.end.startOfDay();
+      const to = range.end.equals(endDay) ? endDay : endDay.add({ days: 1 });
       await onRangeChangeRef.current?.(
-        new Date(range.start.epochMilliseconds),
-        new Date(range.end.epochMilliseconds),
+        new Date(from.epochMilliseconds),
+        new Date(to.epochMilliseconds),
         isLatest,
       );
     } finally {
@@ -270,6 +275,8 @@ function PlaceCalendar<Item extends CalendarItem>({
       return;
     }
     calendarControls.setDayBoundaries(dayBoundaries);
+    // Boundaries alone leave the old range, which hides what they uncovered.
+    calendarControls.setView(calendarControls.getView());
   }, [calendar, calendarControls, dayBoundaries]);
 
   if (!ready || !calendar) {

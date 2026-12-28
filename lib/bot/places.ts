@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { PlaceDto } from "@/lib/bot/types";
 
@@ -26,8 +27,11 @@ export async function linkTelegramChatToPlace(input: {
   placeId: string;
   chatId: number;
   label: string | null;
+  /** Set for public chats only; the website links to them. */
+  username?: string | null;
 }): Promise<void> {
   const target = String(input.chatId);
+  const meta = input.username ? { username: input.username } : Prisma.DbNull;
   await prisma.placeNotificationChannel.upsert({
     where: {
       place_id_type_target: {
@@ -41,8 +45,9 @@ export async function linkTelegramChatToPlace(input: {
       type: "TELEGRAM",
       target,
       label: input.label,
+      meta,
     },
-    update: { label: input.label },
+    update: { label: input.label, meta },
   });
 }
 

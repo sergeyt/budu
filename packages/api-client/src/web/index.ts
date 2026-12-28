@@ -70,6 +70,11 @@ export function createWebPlacesApi(client: ApiClient) {
       client.fetch<WebPlace>(`/api/places/${id}/archive`, {
         method: "DELETE",
       }),
+    unlinkChannel: (placeId: string, channelId: string) =>
+      client.fetch<{ removed: boolean }>(`/api/places/${placeId}/channels`, {
+        method: "DELETE",
+        body: { channel_id: channelId },
+      }),
     addAdmin: (placeId: string, body: AddPlaceAdminBody) =>
       client.fetch<{ id: string; user_id: string; place_id: string }>(
         `/api/places/${placeId}/admins`,

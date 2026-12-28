@@ -281,8 +281,12 @@ deno run --allow-env --allow-net --allow-read --allow-import \
 
 | Case | Steps | Expect |
 |------|-------|--------|
-| Missing code | `/link` | Usage hint |
-| Bad code | `/link wrong` | Verification error |
+| No code, private chat | `/link` | Usage hint |
+| Place admin, group | `/link` | Linked, or place buttons |
+| Search, group | `/link <part of name>` | Matching places as buttons |
+| Not an admin | `/link`, or tap a button | Only admins can link |
+| Public group | `/link`, open place info on web | Chat link shown |
+| Web | `/admin/places/<id>/chats` | Chat listed; super-admin can unlink |
 | Expired/reused code | use old code | Failure message |
 | Wrong secret | mismatch `TELEGRAM_LINK_SECRET` | All codes fail |
 

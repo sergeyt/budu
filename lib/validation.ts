@@ -100,6 +100,10 @@ export const UpdateEvent = z.object({
   reserve_capacity: z.number().int().nonnegative().nullish(),
 });
 
+export const UnlinkChannel = z.object({
+  channel_id: z.string().min(1),
+});
+
 export const CancelEvent = z.object({
   reason: z.string().trim().min(3).max(2000),
 });
