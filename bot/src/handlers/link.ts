@@ -3,6 +3,7 @@ import { escapeHtml } from "@budu/api-client/announcement";
 import { verifyLinkCode } from "@/services/linkCode.ts";
 import { api, ApiError, type BotPlace } from "@/api/client.ts";
 import { tr } from "@/i18n.ts";
+import { editMenu } from "@/services/menu.ts";
 
 /** A signed code from the web app; anything else is part of a place name. */
 const CODE = /^[\w-]{20,}\.[\w-]{20,}$/;
@@ -118,8 +119,9 @@ export async function handleLinkTap(ctx: Context): Promise<void> {
     });
     return;
   }
-  await ctx.editMessageText(text, { parse_mode: "HTML" });
+  // Answered first: a refused edit must not leave the button spinning.
   await ctx.answerCallbackQuery();
+  await editMenu(ctx, text, { parse_mode: "HTML" });
 }
 
 export async function handleLink(ctx: Context): Promise<void> {

@@ -1,4 +1,8 @@
-import { assertEquals, assertStringIncludes } from "jsr:@std/assert@^1.0.0";
+import {
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "jsr:@std/assert@^1.0.0";
 
 Deno.env.set("TELEGRAM_BOT_TOKEN", "123:test-token");
 Deno.env.set("TELEGRAM_LINK_SECRET", "test-link-secret-0123456789");
@@ -25,7 +29,11 @@ type Chat = {
 const GROUP: Chat = { id: -100, type: "supergroup", title: "Family" };
 
 /** The real bot, with Telegram and the web app replaced by recorders. */
-function setup(managed = places(1), chat: Chat = GROUP, denied = false) {
+function setup(
+  managed = places(1),
+  chat: Chat = GROUP,
+  { denied = false, editFails = false } = {},
+) {
   const sent: Call[] = [];
   const telegram = (url: unknown, init?: { body?: unknown }) => {
     sent.push({
@@ -33,8 +41,13 @@ function setup(managed = places(1), chat: Chat = GROUP, denied = false) {
       path: "",
       body: JSON.parse(String(init?.body ?? "{}")),
     });
+    const refused = editFails && String(url).endsWith("/editMessageText");
     return Promise.resolve(
-      Response.json({ ok: true, result: { message_id: 1 } }),
+      Response.json(
+        refused
+          ? { ok: false, error_code: 400, description: "Bad Request" }
+          : { ok: true, result: { message_id: 1 } },
+      ),
     );
   };
   const bot = createBot({ client: { fetch: telegram as typeof fetch } });
@@ -102,6 +115,7 @@ function setup(managed = places(1), chat: Chat = GROUP, denied = false) {
         | undefined;
       return (markup?.inline_keyboard ?? []).flat().map((b) => b.callback_data);
     },
+    answers: () => sent.filter((c) => c.method === "answerCallbackQuery"),
     edits: () => sent.filter((c) => c.method === "editMessageText"),
     links: () => requests.filter((r) => r.path.endsWith("/telegram")),
     restore: () => {
@@ -147,6 +161,15 @@ Deno.test("/link with several places asks, and the tap links", async () => {
   });
 });
 
+Deno.test("a tap is answered even if the menu can't be edited", async () => {
+  const t = setup(places(2), GROUP, { editFails: true });
+  await run(t, async () => {
+    // `handleUpdate` rethrows what `bot.catch` would log when polling.
+    await assertRejects(() => t.tap("lnk:p1"));
+    assertEquals(t.answers().length, 1);
+  });
+});
+
 Deno.test("/link shows five places and how to search for more", async () => {
   const t = setup(places(7));
   await run(t, async () => {
@@ -177,7 +200,7 @@ Deno.test("/link tells others that only admins can link", async () => {
 });
 
 Deno.test("a tap by someone the server refuses links nothing", async () => {
-  const t = setup(places(2), GROUP, true);
+  const t = setup(places(2), GROUP, { denied: true });
   await run(t, async () => {
     await t.tap("lnk:p1");
     assertEquals(t.links().length, 1);
