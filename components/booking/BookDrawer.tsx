@@ -14,6 +14,7 @@ type Slot = DaySlots["slots"][number];
 /** Confirm a table and optional note for one time slot. */
 export default function BookDrawer({
   title,
+  time,
   slot,
   resources,
   bookings,
@@ -23,6 +24,7 @@ export default function BookDrawer({
   onFailed,
 }: {
   title: string;
+  time: string;
   slot: Slot;
   resources: DaySlots["resources"];
   bookings: BookingsApi | null;
@@ -67,12 +69,13 @@ export default function BookDrawer({
           <Drawer.CloseTrigger asChild>
             <CloseButton size="sm" />
           </Drawer.CloseTrigger>
-          <Drawer.Header pe="12">
+          <Drawer.Header>
             <Drawer.Title _firstLetter={{ textTransform: "uppercase" }}>
               {title}
             </Drawer.Title>
           </Drawer.Header>
           <Drawer.Body pb={6}>
+            <Text mb={4}>{time}</Text>
             {bookings ? (
               <VStack align="stretch" gap={4} maxW="md">
                 <VStack

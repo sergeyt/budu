@@ -60,7 +60,8 @@ export default function DaySlotsDrawer({
   if (chosen && day) {
     return (
       <BookDrawer
-        title={`${dayName}, ${range(chosen)}`}
+        title={dayName}
+        time={range(chosen)}
         slot={chosen}
         resources={day.resources.filter((r) =>
           chosen.free_resource_ids.includes(r.id),

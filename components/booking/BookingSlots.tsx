@@ -148,7 +148,8 @@ export default function BookingSlots({
 
       {chosen && day && (
         <BookDrawer
-          title={`${dayName(date)}, ${range(chosen)}`}
+          title={dayName(date)}
+          time={range(chosen)}
           slot={chosen}
           resources={day.resources.filter((r) =>
             chosen.free_resource_ids.includes(r.id),
