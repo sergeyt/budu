@@ -19,7 +19,7 @@
     "overview": "I help you play table tennis without the back-and-forth:\n\n🏓 <b>Book a table</b> — pick a day and time in a few taps: /book\n✅ <b>Join events</b> — just tap “I'm in”. If it's full, you join the waitlist and keep your place in line\n📅 <b>Calendar</b> — see what's coming up: /calendar\n📋 <b>Your plans</b> — bookings and sign-ups in one place, cancel there too: /my\n\nAll commands: /help",
     "event_not_found": "Event not found or already passed.",
     "register_open": "Tap a button below to register.",
-    "register_closed": "Registration opens 24 hours before start."
+    "register_closed": "Registration closed when the event started."
   },
   "help": {
     "body": "Available commands:\n/start — greeting\n/start login — sign in to the website (DM)\n/start ev_<id> — open an event and register\n/login — sign in to the website (DM)\n/link — link this group to your place\n/link <code> — link with a code\n/unlink <code> — unlink\n/link_account <code> — link Telegram to your web account (DM)\n/announce_next — announce next event for linked place\n/templates — templates for linked place\n/calendar — public calendar link\n/book — book a table (DM)\n/my — your bookings and events (DM)\n/new_template — create a weekly template (DM, admins only)\n/admin — events and templates of your places (DM, admins only)"
@@ -104,7 +104,7 @@
   "registration": {
     "stale_button": "Button expired ({error})",
     "list_dm_failed": "Could not DM the list. Message the bot with /start first.",
-    "window_closed": "Registration opens 24h before start and closes at kickoff",
+    "window_closed": "Registration closes when the event starts",
     "full": "All seats and waitlist spots taken",
     "event_not_found": "Event not found",
     "event_cancelled": "This event has been cancelled",

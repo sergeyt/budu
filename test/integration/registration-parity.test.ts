@@ -127,15 +127,16 @@ describe.each(["web", "bot", "mini app"] as const)(
       expect(await statuses(event.id)).toEqual({});
     });
 
-    it("refuses an event whose window has not opened", async () => {
+    it("accepts a registration days before the event", async () => {
       const event = await makeEvent({
         start_at: new Date(Date.now() + 48 * 60 * 60 * 1000),
       });
       const user = await makeUser();
 
-      await register(event.id, user.id);
+      const res = await register(event.id, user.id);
 
-      expect(await statuses(event.id)).toEqual({});
+      expect(res.ok).toBe(true);
+      expect(await statuses(event.id)).toEqual({ [user.id]: "CONFIRMED" });
     });
 
     it("waitlists, keeps status on a repeat, and promotes in order", async () => {

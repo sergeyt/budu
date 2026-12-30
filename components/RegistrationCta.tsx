@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Badge, Box, HStack, VStack } from "@chakra-ui/react";
 import { Button, Text } from "@/ui/index";
 import { RegistrationStatus } from "@/types/model";
 import type { EventRegistrationState } from "@/lib/hooks/useEventRegistration";
-import { DateTime } from "luxon";
-import { toDateTime } from "@/lib/util";
 
 function useRandomLabel(labels: string[]) {
   const [label, setLabel] = useState(labels[0] ?? "");
@@ -26,9 +24,6 @@ type Props = {
   stableLabels?: boolean;
   signedOut?: boolean;
   signInHref?: string;
-  /** IANA zone for "opens at" copy. */
-  timezone?: string;
-  startAt?: string | Date | number;
 };
 
 export default function RegistrationCta({
@@ -36,12 +31,9 @@ export default function RegistrationCta({
   stableLabels = false,
   signedOut = false,
   signInHref,
-  timezone,
-  startAt,
 }: Props) {
   const t = useTranslations("register");
   const err = useTranslations("errors");
-  const locale = useLocale();
   const {
     myReg,
     canReg,
@@ -66,18 +58,6 @@ export default function RegistrationCta({
   const unregisterLabel = useRandomLabel(labelVariants.unregister);
   const joinLabel = useRandomLabel(labelVariants.join);
   const leaveLabel = useRandomLabel(labelVariants.leave);
-
-  const opensAtLabel = useMemo(() => {
-    if (!startAt || canReg || myReg) {
-      return null;
-    }
-    const openAt = toDateTime(startAt).minus({ hours: 24 });
-    if (!openAt.isValid) {
-      return null;
-    }
-    const zoned = timezone ? openAt.setZone(timezone) : openAt;
-    return zoned.toLocaleString(DateTime.DATETIME_SHORT, { locale });
-  }, [startAt, timezone, canReg, myReg, locale]);
 
   if (signedOut) {
     return (
@@ -147,9 +127,7 @@ export default function RegistrationCta({
         <Box>
           {!canReg && (
             <Text fontSize="xs" color="orange.600">
-              {opensAtLabel
-                ? err("opens_at", { when: opensAtLabel })
-                : err("too_early")}
+              {err("too_early")}
             </Text>
           )}
           {canReg && confirmedFull && !reserveFull && (

@@ -151,10 +151,9 @@ export const errors = {
   eventNotFound: () =>
     new NotFoundError("Event not found", { code: "EVENT_NOT_FOUND" }),
   registrationWindowClosed: () =>
-    new BadRequestError(
-      "Registration opens 24h before start and closes at start.",
-      { code: "REGISTRATION_WINDOW_CLOSED" },
-    ),
+    new BadRequestError("Registration closes when the event starts.", {
+      code: "REGISTRATION_WINDOW_CLOSED",
+    }),
   eventAndReserveFull: () =>
     new ConflictError("Event and reserve list are full", {
       code: "EVENT_AND_RESERVE_FULL",

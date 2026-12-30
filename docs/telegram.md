@@ -61,7 +61,7 @@ database access goes through the Next internal API — see
 | Place calendar (public web page) | `/calendar` in a linked chat → `/places/<id>/calendar` |
 | Unlink chat | `/unlink <code>` |
 
-Registration opens **24 hours before** event start and closes at start time
+Registration is open as soon as the event exists and closes at start time
 (same rule on web and bot).
 
 ## Announcements

@@ -97,11 +97,7 @@ export default function RegisterPanel({
         </Card.Header>
         <Card.Body>
           <Box w="full" pt={4}>
-            <RegistrationCta
-              state={reg}
-              timezone={place.timezone}
-              startAt={event.start_at}
-            />
+            <RegistrationCta state={reg} />
           </Box>
         </Card.Body>
       </Card.Root>
