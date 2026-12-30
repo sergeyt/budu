@@ -44,14 +44,13 @@ export const isValidCount = (raw: string) => /^\d{0,9}$/.test(raw.trim());
 export const countOrNull = (raw: string) =>
   raw.trim() === "" ? null : Number(raw);
 
+/** Open from the moment the event exists until it starts. */
 export function canRegisterNow(start: DateLike) {
   const startMs = toDateTime(start).toMillis();
   if (!Number.isFinite(startMs)) {
     return false;
   }
-  const now = Date.now();
-  const openAt = startMs - 24 * 60 * 60 * 1000;
-  return now >= openAt && now < startMs;
+  return Date.now() < startMs;
 }
 
 /**

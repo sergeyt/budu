@@ -254,7 +254,7 @@ cd bot && deno task check && deno task test   # 32 unit tests
 pnpm test                                      # shared lib tests (initData, link codes, etc.)
 ```
 
-Covers: capacity FSM, registration window (24h rule), callback_data HMAC, link
+Covers: capacity FSM, registration window (open until start), callback_data HMAC, link
 code verify, timezone/DST math, i18n lookups.
 
 ### API smoke (Next must be running)
@@ -414,8 +414,7 @@ Post to a channel where bot lacks edit rights.
 
 ## Layer 5 — Registration
 
-Registration window: **opens 24h before start**, **closes at start** (same as
-web).
+Registration window: **open until start** (same as web).
 
 ### 5.1 Inline buttons (under announcement)
 

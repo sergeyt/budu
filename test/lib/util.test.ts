@@ -78,13 +78,8 @@ describe("canRegisterNow", () => {
 
   const start = new Date("2025-06-01T18:00:00.000Z");
 
-  it("is false more than 24h before start", () => {
-    vi.setSystemTime(new Date("2025-05-31T17:59:59.000Z"));
-    expect(canRegisterNow(start)).toBe(false);
-  });
-
-  it("is true exactly 24h before start (window opens)", () => {
-    vi.setSystemTime(new Date("2025-05-31T18:00:00.000Z"));
+  it("is true days before start", () => {
+    vi.setSystemTime(new Date("2025-05-25T18:00:00.000Z"));
     expect(canRegisterNow(start)).toBe(true);
   });
 

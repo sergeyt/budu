@@ -54,7 +54,7 @@ export async function makeEvent(
   return prisma.event.create({
     data: {
       title: overrides.title ?? `Event ${eventCounter}`,
-      // Default: starts in 1 hour so canRegisterNow() returns true.
+      // Default: starts in 1 hour so the event is still open for registration.
       start_at: overrides.start_at ?? new Date(Date.now() + 60 * 60 * 1000),
       place_id: placeId,
       capacity: overrides.capacity ?? null,

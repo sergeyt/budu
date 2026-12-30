@@ -327,8 +327,6 @@ export default function EventDetailDrawer({
                     stableLabels
                     signedOut={!userId}
                     signInHref={signInHref}
-                    timezone={event.place_timezone}
-                    startAt={event.start_at}
                   />
                 )}
 

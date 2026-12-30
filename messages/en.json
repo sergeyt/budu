@@ -103,8 +103,7 @@
   },
 
   "errors": {
-    "too_early": "Registration will open 24 hours before the event starts and close at the start time.",
-    "opens_at": "Registration opens at {when}.",
+    "too_early": "Registration closed when the event started.",
     "cap_reached": "The main capacity is full. You can join the waitlist.",
     "full": "The event is fully booked, including the waitlist.",
     "event_cancelled": "This event has been cancelled.",

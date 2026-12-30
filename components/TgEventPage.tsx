@@ -133,8 +133,6 @@ function TgEvent({ eventId }: { eventId: string }) {
         ) : (
           <RegistrationCta
             stableLabels
-            timezone={event.place_timezone}
-            startAt={event.start_at}
             state={{
               regs,
               setRegs: () => {},
