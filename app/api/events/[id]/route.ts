@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser, isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
+import { resolveBannerId } from "@/lib/banners";
 import { UpdateEvent } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
 import { getEventDetailForPlace } from "@/lib/calendar";
@@ -60,6 +61,16 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("event", parsed.error.flatten());
   }
+  const { banner_id: bannerId, banner_url: bannerUrl, ...rest } = parsed.data;
+  const resolved = await resolveBannerId(existing.place_id, {
+    banner_id: bannerId,
+    banner_url: bannerUrl,
+  });
 
-  return NextResponse.json(await changeEvent(req, eventId, parsed.data));
+  return NextResponse.json(
+    await changeEvent(req, eventId, {
+      ...rest,
+      ...(resolved !== undefined && { banner_id: resolved }),
+    }),
+  );
 });

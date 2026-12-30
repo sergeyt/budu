@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+import { upsertUrlBanner } from "@/lib/banners";
 import { lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 import { localTimeToDate } from "@/lib/templates";
@@ -52,16 +54,24 @@ export async function importTemplatesMarkdown(
 
     for (const entry of parsed.templates) {
       const data = toPrismaData(entry);
+      const bannerId = await bannerIdForImport(tx, placeId, entry.banner_url);
       if (entry.id && existingIds.has(entry.id)) {
         await tx.eventTemplate.update({
           where: { id: entry.id },
-          data,
+          data: {
+            ...data,
+            ...(bannerId !== undefined && { banner_id: bannerId }),
+          },
         });
         keptIds.add(entry.id);
         updated += 1;
       } else {
         const row = await tx.eventTemplate.create({
-          data: { place_id: placeId, ...data },
+          data: {
+            place_id: placeId,
+            ...data,
+            ...(bannerId ? { banner_id: bannerId } : {}),
+          },
         });
         keptIds.add(row.id);
         created += 1;
@@ -94,6 +104,21 @@ export async function importTemplatesMarkdown(
   });
 
   return { ok: true, result };
+}
+
+async function bannerIdForImport(
+  tx: Prisma.TransactionClient,
+  placeId: string,
+  bannerUrl: string | null | undefined,
+): Promise<string | null | undefined> {
+  if (bannerUrl === undefined) {
+    return undefined;
+  }
+  if (bannerUrl === null) {
+    return null;
+  }
+  const row = await upsertUrlBanner(tx, placeId, bannerUrl);
+  return row.id;
 }
 
 function toPrismaData(entry: TemplateMarkdownFields) {

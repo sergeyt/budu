@@ -32,6 +32,11 @@ export type EventTemplate = {
   title: string;
   description: Opt<string>;
   info_url: Opt<string>;
+  banner?: {
+    id: string;
+    kind: "URL" | "TELEGRAM";
+    url: string | null;
+  } | null;
   /** ISO 1 = Mon … 7 = Sun, sorted; all seven = every day. */
   days_of_week: number[];
   /**

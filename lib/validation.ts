@@ -47,6 +47,8 @@ export const SuperAdminAction = z.object({
   type: z.enum(["reuse_event", "telegram_link"]),
 });
 
+const httpsUrl = z.url({ protocol: /^https$/ }).max(2000);
+
 const HHMM = /^([01]?\d|2[0-3]):[0-5]\d$/;
 const localTime = z.string().regex(HHMM, "expected HH:MM (24h)");
 
@@ -65,6 +67,8 @@ const EventTemplateBase = z.object({
   title: z.string().min(1),
   description: z.string().nullish(),
   info_url: z.url().nullish(),
+  banner_id: z.string().min(1).nullish(),
+  banner_url: httpsUrl.nullish(),
   days_of_week: weekdays,
   local_time: localTime,
   duration_minutes: z.number().int().min(1).nullish(),
@@ -98,7 +102,23 @@ export const UpdateEvent = z.object({
   duration_minutes: z.number().int().min(1).nullish(),
   capacity: z.number().int().nonnegative().nullish(),
   reserve_capacity: z.number().int().nonnegative().nullish(),
+  banner_id: z.string().min(1).nullable().optional(),
+  banner_url: httpsUrl.optional(),
 });
+
+export const CreateBanner = z.object({
+  url: httpsUrl,
+});
+
+export const BannerAssignment = z.union([
+  z.null(),
+  z.object({ id: z.string().min(1) }),
+  z.object({ url: httpsUrl }),
+  z.object({
+    file_id: z.string().min(1).max(500),
+    file_unique_id: z.string().min(1).max(500),
+  }),
+]);
 
 export const UnlinkChannel = z.object({
   channel_id: z.string().min(1),

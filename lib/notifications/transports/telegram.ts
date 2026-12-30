@@ -124,3 +124,77 @@ export async function editTelegramMessage(opts: {
     reply_markup: opts.replyMarkup,
   });
 }
+
+export async function sendTelegramHtml(opts: {
+  chatId: string;
+  html: string;
+  replyMarkup?: Record<string, unknown>;
+}) {
+  return request<{ message_id: number }>("sendMessage", {
+    chat_id: opts.chatId,
+    text: opts.html,
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+    reply_markup: opts.replyMarkup,
+  });
+}
+
+export async function sendTelegramPhoto(opts: {
+  chatId: string;
+  photo: string;
+  caption: string;
+  replyMarkup?: Record<string, unknown>;
+}) {
+  return request<{ message_id: number }>("sendPhoto", {
+    chat_id: opts.chatId,
+    photo: opts.photo,
+    caption: opts.caption,
+    parse_mode: "HTML",
+    reply_markup: opts.replyMarkup,
+  });
+}
+
+export async function editTelegramCaption(opts: {
+  chatId: string;
+  messageId: number;
+  caption: string;
+  replyMarkup?: Record<string, unknown>;
+}) {
+  return request("editMessageCaption", {
+    chat_id: opts.chatId,
+    message_id: opts.messageId,
+    caption: opts.caption,
+    parse_mode: "HTML",
+    reply_markup: opts.replyMarkup,
+  });
+}
+
+export async function editTelegramPhoto(opts: {
+  chatId: string;
+  messageId: number;
+  photo: string;
+  caption: string;
+  replyMarkup?: Record<string, unknown>;
+}) {
+  return request("editMessageMedia", {
+    chat_id: opts.chatId,
+    message_id: opts.messageId,
+    media: {
+      type: "photo",
+      media: opts.photo,
+      caption: opts.caption,
+      parse_mode: "HTML",
+    },
+    reply_markup: opts.replyMarkup,
+  });
+}
+
+export async function deleteTelegramMessage(opts: {
+  chatId: string;
+  messageId: number;
+}) {
+  return request("deleteMessage", {
+    chat_id: opts.chatId,
+    message_id: opts.messageId,
+  });
+}

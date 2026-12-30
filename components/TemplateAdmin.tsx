@@ -22,6 +22,11 @@ import {
   Textarea,
   toast,
 } from "@/ui/index";
+import {
+  BannerField,
+  BannerImage,
+  type BannerChoice,
+} from "@/components/BannerField";
 import { DaysField, EVERY_DAY, LabeledField } from "@/components/fields";
 import type { Locale } from "@/i18n/routing";
 import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
@@ -43,6 +48,8 @@ type Draft = {
   capacity: string;
   reserve_capacity: string;
   announce: string;
+  banner: BannerChoice | null;
+  banner_url: string;
 };
 
 const MAX_ANNOUNCE_MINUTES = 30 * 24 * 60;
@@ -57,6 +64,8 @@ function emptyDraft(locale: Locale): Draft {
     capacity: "",
     reserve_capacity: "",
     announce: formatDuration(1440, locale),
+    banner: null,
+    banner_url: "",
   };
 }
 
@@ -73,6 +82,8 @@ function templateToDraft(t: EventTemplate, locale: Locale): Draft {
     capacity: t.capacity?.toString() ?? "",
     reserve_capacity: t.reserve_capacity?.toString() ?? "",
     announce: formatDuration(t.announce_offset_minutes, locale),
+    banner: t.banner ?? null,
+    banner_url: "",
   };
 }
 
@@ -113,6 +124,10 @@ function draftError(d: Draft) {
   if (!isValidAnnounce(d.announce)) {
     return problem("announce", "announce_hint");
   }
+  const bannerUrl = d.banner_url.trim();
+  if (bannerUrl && !bannerUrl.startsWith("https://")) {
+    return problem("banner_url", "banner_invalid");
+  }
   return null;
 }
 
@@ -127,6 +142,9 @@ function draftToBody(d: Draft): CreateEventTemplateBody {
     capacity: countOrNull(d.capacity),
     reserve_capacity: countOrNull(d.reserve_capacity),
     announce_offset_minutes: parseDuration(d.announce) ?? undefined,
+    ...(d.banner_url.trim()
+      ? { banner_url: d.banner_url.trim() }
+      : { banner_id: d.banner?.id ?? null }),
   };
 }
 
@@ -167,6 +185,7 @@ export function TemplateAdmin({
         </Text>
         {showForm && (
           <TemplateForm
+            placeId={place.id}
             heading={t("new")}
             submitLabel={t("create")}
             initial={emptyDraft(locale)}
@@ -199,6 +218,7 @@ export function TemplateAdmin({
 }
 
 function TemplateForm({
+  placeId,
   heading,
   hint,
   submitLabel,
@@ -206,6 +226,7 @@ function TemplateForm({
   onSubmit,
   onCancel,
 }: {
+  placeId: string;
   heading: string;
   hint?: string;
   submitLabel: string;
@@ -252,7 +273,7 @@ function TemplateForm({
         )}
       </Card.Header>
       <Card.Body>
-        <DraftForm draft={draft} onChange={setDraft} />
+        <DraftForm placeId={placeId} draft={draft} onChange={setDraft} />
       </Card.Body>
       <Card.Footer>
         <HStack justify="end" w="full" gap={2} wrap="wrap">
@@ -292,6 +313,9 @@ function templatesToMarkdown(templates: EventTemplate[]): string {
       title: t.title,
       description: t.description,
       info_url: t.info_url,
+      ...(t.banner?.kind === "URL" && t.banner.url
+        ? { banner_url: t.banner.url }
+        : {}),
       days_of_week: t.days_of_week,
       local_time: dateToLocalTime(new Date(t.local_time)),
       duration_minutes: t.duration_minutes,
@@ -499,13 +523,35 @@ function TemplateMarkdownPanel({
 }
 
 function DraftForm({
+  placeId,
   draft,
   onChange,
 }: {
+  placeId: string;
   draft: Draft;
   onChange: (d: Draft) => void;
 }) {
   const t = useTranslations("templates");
+  const tc = useTranslations("calendar");
+  const [banners, setBanners] = useState<BannerChoice[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    api.places
+      .banners(placeId)
+      .then((rows) => {
+        if (!cancelled) {
+          setBanners(rows);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBanners([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [placeId]);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) =>
     onChange({ ...draft, [k]: v });
 
@@ -528,6 +574,23 @@ function DraftForm({
           onChange={(e) => set("description", e.target.value)}
         />
       </LabeledField>
+
+      <BannerField
+        banner={draft.banner}
+        banners={banners}
+        url={draft.banner_url}
+        labels={{
+          label: t("banner"),
+          hint: t("banner_hint"),
+          url: tc("banner_url"),
+          clear: tc("banner_clear"),
+          previous: tc("banner_previous"),
+          invalid: tc("banner_invalid"),
+        }}
+        onChange={({ banner, url }) =>
+          onChange({ ...draft, banner, banner_url: url })
+        }
+      />
 
       <DaysField
         value={draft.days_of_week}
@@ -649,6 +712,7 @@ function TemplateRow({
   if (editing) {
     return (
       <TemplateForm
+        placeId={template.place_id}
         heading={t("edit_title")}
         hint={t("edit_hint")}
         submitLabel={t("save")}
@@ -667,7 +731,8 @@ function TemplateRow({
   return (
     <Card.Root p={3} opacity={template.enabled ? 1 : 0.6}>
       <HStack justify="space-between" align="start" w="full" gap={3}>
-        <VStack align="start" gap={0} flex={1}>
+        <VStack align="start" gap={2} flex={1}>
+          <BannerImage banner={template.banner} />
           <Heading size="sm">{template.title}</Heading>
           <Text fontSize="xs" muted>
             {summary.join(" · ")}

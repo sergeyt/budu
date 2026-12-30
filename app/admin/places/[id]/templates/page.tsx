@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isPlaceAdmin, isSuperAdmin } from "@/lib/api-auth";
+import { toPublicBanner } from "@/lib/banners";
 import type { EventTemplate, Place } from "@/types/model";
 import { TemplateAdmin } from "@/components/TemplateAdmin";
 
@@ -39,14 +40,19 @@ export default async function TemplatesPage({
     redirect("/admin");
   }
 
-  const templates = await prisma.eventTemplate.findMany({
+  const rows = await prisma.eventTemplate.findMany({
     where: { place_id: placeId },
+    include: { banner: { select: { id: true, kind: true, value: true } } },
     orderBy: [
       { enabled: "desc" },
       { days_of_week: "asc" },
       { local_time: "asc" },
     ],
   });
+  const templates = rows.map(({ banner, ...rest }) => ({
+    ...rest,
+    banner: banner ? toPublicBanner(banner) : null,
+  }));
 
   return (
     <TemplateAdmin

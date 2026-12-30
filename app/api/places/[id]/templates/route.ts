@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { isPlaceAdmin, isSuperAdmin, requireUser } from "@/lib/api-auth";
 import { CreateEventTemplate } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
+import { resolveBannerId, toPublicBanner } from "@/lib/banners";
 import { lockActivePlace } from "@/lib/places";
 import { localTimeToDate } from "@/lib/templates";
 
@@ -19,14 +20,19 @@ export const GET = errorMiddleware<Params>(async (_req, ctx) => {
   if (!allowed) {
     throw errors.forbidden();
   }
-  return await prisma.eventTemplate.findMany({
+  const rows = await prisma.eventTemplate.findMany({
     where: { place_id: placeId },
+    include: { banner: { select: { id: true, kind: true, value: true } } },
     orderBy: [
       { enabled: "desc" },
       { days_of_week: "asc" },
       { local_time: "asc" },
     ],
   });
+  return rows.map(({ banner, ...rest }) => ({
+    ...rest,
+    banner: banner ? toPublicBanner(banner) : null,
+  }));
 });
 
 export const POST = errorMiddleware<Params>(async (req, ctx) => {
@@ -52,6 +58,10 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
   }
 
   const data = parsed.data;
+  const bannerId = await resolveBannerId(placeId, {
+    banner_id: data.banner_id,
+    banner_url: data.banner_url,
+  });
   const tpl = await prisma.$transaction(async (tx) => {
     await lockActivePlace(tx, placeId);
     return await tx.eventTemplate.create({
@@ -60,6 +70,7 @@ export const POST = errorMiddleware<Params>(async (req, ctx) => {
         title: data.title,
         description: data.description ?? null,
         info_url: data.info_url ?? null,
+        ...(bannerId && { banner_id: bannerId }),
         days_of_week: data.days_of_week,
         local_time: localTimeToDate(data.local_time),
         duration_minutes: data.duration_minutes ?? null,

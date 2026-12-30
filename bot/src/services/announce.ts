@@ -5,6 +5,7 @@ import {
   announcementSignature,
   escapeHtml,
   formatEventWhen,
+  performAnnouncementUpdate,
   renderAnnouncement,
   renderParticipantList,
   syncAnnouncements,
@@ -77,6 +78,9 @@ export type AnnouncePayload = {
   text: string;
   reply_markup: InlineKeyboardMarkup | undefined;
   signature: string;
+  /** Photo to attach. Absent when the event has no banner. */
+  photo?: string;
+  banner_key: string | null;
 };
 
 export async function buildAnnouncement(
@@ -84,8 +88,11 @@ export async function buildAnnouncement(
   target: KeyboardTarget,
 ): Promise<AnnouncePayload> {
   const participants = await api.events.listParticipants(event.id);
+  const photo = event.banner?.value;
   return {
     text: renderAnnouncement(event, participants),
+    photo,
+    banner_key: photo ? event.banner?.id ?? null : null,
     reply_markup: event.status === "CANCELLED"
       ? undefined
       : await buildKeyboard(event.id, target),
@@ -102,16 +109,24 @@ export async function postAnnouncement(
     chat_id: chatId,
     botUsername: bot.botInfo.username!,
   });
-  const sent = await bot.api.sendMessage(chatId, payload.text, {
-    parse_mode: "HTML",
-    reply_markup: payload.reply_markup,
-    link_preview_options: { is_disabled: true },
-  });
+  const sent = payload.photo
+    ? await bot.api.sendPhoto(chatId, payload.photo, {
+      caption: payload.text,
+      parse_mode: "HTML",
+      reply_markup: payload.reply_markup,
+    })
+    : await bot.api.sendMessage(chatId, payload.text, {
+      parse_mode: "HTML",
+      reply_markup: payload.reply_markup,
+      link_preview_options: { is_disabled: true },
+    });
   const ref: AnnouncementRef = {
     chat_id: String(chatId),
     message_id: sent.message_id,
     last_rendered_at: new Date().toISOString(),
     last_signature: payload.signature,
+    media: payload.photo ? "photo" : "text",
+    banner_key: payload.banner_key,
     reply_markup: payload.reply_markup && { ...payload.reply_markup },
   };
   await api.announcements.upsert(event.id, ref);
@@ -160,11 +175,74 @@ export async function refreshAnnouncements(
         botUsername: bot.botInfo.username!,
       }),
     }),
-    edit: (ref, text, replyMarkup) =>
-      bot.api.editMessageText(ref.chat_id, ref.message_id, text, {
-        parse_mode: "HTML",
-        reply_markup: replyMarkup as InlineKeyboardMarkup | undefined,
-        link_preview_options: { is_disabled: true },
+    apply: (ref, desired) =>
+      performAnnouncementUpdate({
+        ref,
+        banner: desired.banner,
+        editText: () =>
+          bot.api.editMessageText(ref.chat_id, ref.message_id, desired.text, {
+            parse_mode: "HTML",
+            reply_markup: desired.replyMarkup as
+              | InlineKeyboardMarkup
+              | undefined,
+            link_preview_options: { is_disabled: true },
+          }),
+        editCaption: () =>
+          bot.api.editMessageCaption(ref.chat_id, ref.message_id, {
+            caption: desired.text,
+            parse_mode: "HTML",
+            reply_markup: desired.replyMarkup as
+              | InlineKeyboardMarkup
+              | undefined,
+          }),
+        editMedia: () =>
+          bot.api.editMessageMedia(
+            ref.chat_id,
+            ref.message_id,
+            {
+              type: "photo",
+              media: desired.banner?.value ?? "",
+              caption: desired.text,
+              parse_mode: "HTML",
+            },
+            {
+              reply_markup: desired.replyMarkup as
+                | InlineKeyboardMarkup
+                | undefined,
+            },
+          ),
+        send: async () => {
+          if (desired.banner) {
+            const sent = await bot.api.sendPhoto(
+              ref.chat_id,
+              desired.banner.value,
+              {
+                caption: desired.text,
+                parse_mode: "HTML",
+                reply_markup: desired.replyMarkup as
+                  | InlineKeyboardMarkup
+                  | undefined,
+              },
+            );
+            return { message_id: sent.message_id };
+          }
+          const sent = await bot.api.sendMessage(ref.chat_id, desired.text, {
+            parse_mode: "HTML",
+            reply_markup: desired.replyMarkup as
+              | InlineKeyboardMarkup
+              | undefined,
+            link_preview_options: { is_disabled: true },
+          });
+          return { message_id: sent.message_id };
+        },
+        deleteMessage: () => bot.api.deleteMessage(ref.chat_id, ref.message_id),
+        onDeleteError: (err) =>
+          console.error("[announce] delete failed", {
+            event_id: eventId,
+            chat_id: ref.chat_id,
+            message_id: ref.message_id,
+            err: err instanceof Error ? err.message : String(err),
+          }),
       }),
     save: (ref) => api.announcements.upsert(eventId, ref),
     onError: (ref, err) =>

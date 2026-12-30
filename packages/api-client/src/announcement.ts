@@ -5,8 +5,9 @@
 import type { AnnouncementRef, EventRow, ParticipantRow } from "./types/bot";
 
 const PARTICIPANT_LIST_LIMIT = 12;
-// Telegram refuses longer messages.
+// Telegram refuses longer messages. A photo caption is shorter than a text message.
 const MESSAGE_LIMIT = 4096;
+export const CAPTION_LIMIT = 1024;
 const DESCRIPTION_LIMIT = 1000;
 const MAX_EDITS_PER_SYNC = 5;
 const MAX_RETRY_AFTER_SEC = 30;
@@ -49,6 +50,7 @@ export function announcementSignature(
     `c${confirmed.length}:${ids(confirmed)}`,
     `r${reserved.length}:${ids(reserved)}`,
     ...(description ? [description] : []),
+    ...(event.banner ? [`b${event.banner.id}`] : []),
   ].join("|");
 }
 
@@ -105,9 +107,11 @@ export function renderParticipantList(
   return lines.join("\n");
 }
 
-export function renderAnnouncement(
+function composeAnnouncement(
   event: EventRow,
   participants: ParticipantRow[],
+  listLimit: number,
+  messageLimit: number,
 ): string {
   const { confirmed, reserved } = byStatus(participants);
 
@@ -129,13 +133,13 @@ export function renderAnnouncement(
     );
   }
 
-  const list = renderParticipantList(participants);
+  const list = renderParticipantList(participants, { limit: listLimit });
   // Long names leave less room for the text. Tags count here but not in
   // Telegram, so this errs on the safe side.
-  const room = MESSAGE_LIMIT - [...lines, "", "", "", list].join("\n").length;
+  const room = messageLimit - [...lines, "", "", "", list].join("\n").length;
   const description = shownDescription(
     event,
-    Math.min(DESCRIPTION_LIMIT, room),
+    Math.min(DESCRIPTION_LIMIT, Math.max(0, room)),
   );
   if (description) {
     lines.push("", escapeHtml(description));
@@ -145,7 +149,101 @@ export function renderAnnouncement(
   return lines.join("\n");
 }
 
+export function renderAnnouncement(
+  event: EventRow,
+  participants: ParticipantRow[],
+): string {
+  const messageLimit = event.banner?.value ? CAPTION_LIMIT : MESSAGE_LIMIT;
+  let listLimit = PARTICIPANT_LIST_LIMIT;
+  let text = composeAnnouncement(event, participants, listLimit, messageLimit);
+  while (text.length > messageLimit && listLimit > 0) {
+    listLimit -= 1;
+    text = composeAnnouncement(event, participants, listLimit, messageLimit);
+  }
+  if (text.length <= messageLimit) {
+    return text;
+  }
+  return shownDescription({ ...event, description: text }, messageLimit);
+}
+
 export type ReplyMarkup = Record<string, unknown>;
+
+export type AnnouncementBanner = {
+  id: string;
+  kind: "URL" | "TELEGRAM";
+  value: string;
+};
+
+export type DesiredAnnouncement = {
+  text: string;
+  replyMarkup: ReplyMarkup | undefined;
+  banner: AnnouncementBanner | null;
+};
+
+export type AppliedAnnouncement = {
+  message_id: number;
+  media: "text" | "photo";
+  banner_key: string | null;
+};
+
+export type AnnouncementEditPlan = "text" | "caption" | "media" | "replace";
+
+/** How to change the message already in the chat. */
+export function announcementEditPlan(
+  ref: AnnouncementRef,
+  banner: { id: string } | null,
+): AnnouncementEditPlan {
+  const wantPhoto = banner !== null;
+  const hasPhoto = (ref.media ?? "text") === "photo";
+  if (!wantPhoto && !hasPhoto) {
+    return "text";
+  }
+  if (wantPhoto && hasPhoto && banner) {
+    return ref.banner_key === banner.id ? "caption" : "media";
+  }
+  return "replace";
+}
+
+/**
+ * Apply a plan. A new message is sent before the old one is deleted, so a
+ * failed send leaves the current post in place.
+ */
+export async function performAnnouncementUpdate(opts: {
+  ref: AnnouncementRef;
+  banner: AnnouncementBanner | null;
+  editText: () => Promise<unknown>;
+  editCaption: () => Promise<unknown>;
+  editMedia: () => Promise<unknown>;
+  send: () => Promise<{ message_id: number }>;
+  deleteMessage: () => Promise<unknown>;
+  onDeleteError?: (err: unknown) => void;
+}): Promise<AppliedAnnouncement> {
+  const plan = announcementEditPlan(opts.ref, opts.banner);
+  const applied: AppliedAnnouncement = {
+    message_id: opts.ref.message_id,
+    media: opts.banner ? "photo" : "text",
+    banner_key: opts.banner?.id ?? null,
+  };
+  if (plan === "text") {
+    await opts.editText();
+    return applied;
+  }
+  if (plan === "caption") {
+    await opts.editCaption();
+    return applied;
+  }
+  if (plan === "media") {
+    await opts.editMedia();
+    return applied;
+  }
+  const sent = await opts.send();
+  try {
+    await opts.deleteMessage();
+  } catch (err) {
+    opts.onDeleteError?.(err);
+  }
+  return { ...applied, message_id: sent.message_id };
+}
 
 export type SyncDeps = {
   listRefs: () => Promise<AnnouncementRef[]>;
@@ -155,11 +253,10 @@ export type SyncDeps = {
   } | null>;
   /** Buttons for this message; null when unknown, which skips the edit. */
   keyboard: (ref: AnnouncementRef) => Promise<ReplyMarkup | null>;
-  edit: (
+  apply: (
     ref: AnnouncementRef,
-    text: string,
-    replyMarkup: ReplyMarkup | undefined,
-  ) => Promise<unknown>;
+    desired: DesiredAnnouncement,
+  ) => Promise<AppliedAnnouncement>;
   save: (ref: AnnouncementRef) => Promise<unknown>;
   onError: (ref: AnnouncementRef, err: unknown) => void;
   sleep?: (ms: number) => Promise<unknown>;
@@ -210,12 +307,24 @@ async function syncOne(deps: SyncDeps, ref: AnnouncementRef): Promise<void> {
       return;
     }
 
+    const banner = state.event.banner?.value
+      ? {
+          id: state.event.banner.id,
+          kind: state.event.banner.kind,
+          value: state.event.banner.value,
+        }
+      : null;
+    let applied: AppliedAnnouncement = {
+      message_id: ref.message_id,
+      media: banner ? "photo" : "text",
+      banner_key: banner?.id ?? null,
+    };
     try {
-      await deps.edit(
-        ref,
-        renderAnnouncement(state.event, state.participants),
-        replyMarkup ?? undefined,
-      );
+      applied = await deps.apply(ref, {
+        text: renderAnnouncement(state.event, state.participants),
+        replyMarkup: replyMarkup ?? undefined,
+        banner,
+      });
     } catch (err) {
       const tg = err as TelegramErrorLike;
       const wait = tg.parameters?.retry_after;
@@ -231,6 +340,9 @@ async function syncOne(deps: SyncDeps, ref: AnnouncementRef): Promise<void> {
     shown = next;
     await deps.save({
       ...ref,
+      message_id: applied.message_id,
+      media: applied.media,
+      banner_key: applied.banner_key,
       last_rendered_at: new Date().toISOString(),
       last_signature: next,
       ...(replyMarkup && { reply_markup: replyMarkup }),

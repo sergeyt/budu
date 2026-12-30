@@ -16,6 +16,7 @@
  *   reserve: 6
  *   announce: 24h
  *   url: https://…
+ *   banner: https://…   # direct image URL; omit to leave a Telegram banner
  *   enabled: false
  *   ```
  */
@@ -28,6 +29,11 @@ export type TemplateMarkdownFields = {
   title: string;
   description: string | null;
   info_url: string | null;
+  /**
+   * `undefined` when the document has no banner line (leave the current one).
+   * `null` clears it. A string is an https image URL.
+   */
+  banner_url?: string | null;
   days_of_week: number[];
   local_time: string;
   duration_minutes: number | null;
@@ -103,6 +109,7 @@ export function serializeTemplatesMarkdown(
     title: string;
     description?: string | null;
     info_url?: string | null;
+    banner_url?: string | null;
     days_of_week: number[];
     local_time: string | Date;
     duration_minutes?: number | null;
@@ -155,6 +162,9 @@ capacity: 16
       }
       if (t.info_url) {
         meta.push(`url: ${t.info_url}`);
+      }
+      if (t.banner_url) {
+        meta.push(`banner: ${t.banner_url}`);
       }
       if (t.enabled === false) {
         meta.push("enabled: false");
@@ -335,6 +345,28 @@ export function parseTemplatesMarkdown(
       }
     }
 
+    let bannerUrl: string | null | undefined;
+    if (fields.banner != null) {
+      if (fields.banner === "") {
+        bannerUrl = null;
+      } else {
+        try {
+          const url = new URL(fields.banner);
+          if (url.protocol !== "https:") {
+            throw new Error("https");
+          }
+          bannerUrl = url.toString();
+        } catch {
+          errors.push({
+            message: `Invalid banner: ${JSON.stringify(fields.banner)}`,
+            line: meta.fieldLines.banner ?? meta.metaStartLine,
+            title: section.title,
+          });
+          continue;
+        }
+      }
+    }
+
     const id =
       fields.id != null && fields.id.trim() !== ""
         ? fields.id.trim()
@@ -345,6 +377,7 @@ export function parseTemplatesMarkdown(
       title: section.title,
       description,
       info_url: infoUrl,
+      ...(bannerUrl !== undefined && { banner_url: bannerUrl }),
       days_of_week: parsedWhen.days_of_week,
       local_time: parsedWhen.local_time,
       duration_minutes: duration.value,

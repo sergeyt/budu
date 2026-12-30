@@ -1,16 +1,21 @@
 import { z } from "zod";
 import { isTelegramUserPlaceAdmin } from "@/lib/bot/admin";
+import { resolveBannerAssignment } from "@/lib/banners";
 import { botRoute } from "@/lib/bot-api-route";
 import { errors } from "@/lib/error";
 import { lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
+import { BannerAssignment } from "@/lib/validation";
 
 type Params = { id?: string };
 
-const Body = z.object({
-  telegram_user_id: z.number().int().positive(),
-  enabled: z.boolean(),
-});
+const Body = z
+  .object({
+    telegram_user_id: z.number().int().positive(),
+    enabled: z.boolean().optional(),
+    banner: BannerAssignment.optional(),
+  })
+  .refine((data) => data.enabled !== undefined || data.banner !== undefined);
 
 /** Turn a template on or off. */
 export const PATCH = botRoute<Params>(async (req, ctx) => {
@@ -22,7 +27,7 @@ export const PATCH = botRoute<Params>(async (req, ctx) => {
   if (!parsed.success) {
     throw errors.invalidPayload("template", parsed.error.flatten());
   }
-  const { telegram_user_id: telegramUserId, enabled } = parsed.data;
+  const { telegram_user_id: telegramUserId, enabled, banner } = parsed.data;
   const template = await prisma.eventTemplate.findUnique({
     where: { id },
     select: { place_id: true },
@@ -33,9 +38,19 @@ export const PATCH = botRoute<Params>(async (req, ctx) => {
   if (!(await isTelegramUserPlaceAdmin(telegramUserId, template.place_id))) {
     throw errors.forbidden();
   }
+  const bannerId =
+    banner === undefined
+      ? undefined
+      : await resolveBannerAssignment(template.place_id, banner);
   await prisma.$transaction(async (tx) => {
     await lockActivePlace(tx, template.place_id);
-    await tx.eventTemplate.update({ where: { id }, data: { enabled } });
+    await tx.eventTemplate.update({
+      where: { id },
+      data: {
+        ...(enabled !== undefined && { enabled }),
+        ...(bannerId !== undefined && { banner_id: bannerId }),
+      },
+    });
   });
-  return { ok: true };
+  return { ok: true, place_id: template.place_id };
 });

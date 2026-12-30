@@ -130,6 +130,8 @@ async function eventView(ctx: BotContext, eventId: string): Promise<View> {
     keyboard
       .text(tr(ctx, "admin.change_capacity"), `adm:cap:${eventId}`)
       .row()
+      .text(tr(ctx, "admin.banner"), `adm:banner:${eventId}`)
+      .row()
       .text(tr(ctx, "admin.cancel_event"), `adm:cancel:${eventId}`)
       .row();
   }
@@ -158,6 +160,7 @@ async function templatesView(
         } · ${tpl.title}`,
         `adm:${tpl.enabled ? "off" : "on"}:${tpl.id}:${placeId}`,
       )
+      .text(tr(ctx, "admin.banner"), `adm:tbanner:${tpl.id}:${placeId}`)
       .row();
   }
   return {
@@ -274,6 +277,45 @@ function errorText(ctx: Context, err: unknown): string {
   return tr(ctx, "admin.failed");
 }
 
+function httpsUrl(text: string): string | null {
+  try {
+    const url = new URL(text);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function bannerView(
+  ctx: BotContext,
+  userId: number,
+  target: {
+    kind: "event" | "template";
+    id: string;
+    placeId: string;
+    back: string;
+  },
+): Promise<View> {
+  const banners = await api.admin.listBanners(target.placeId, userId);
+  const keyboard = new InlineKeyboard();
+  const setAction = target.kind === "event" ? "bset" : "tbset";
+  for (const banner of banners) {
+    const label = banner.kind === "URL" && banner.url
+      ? banner.url.slice(0, 40)
+      : tr(ctx, "admin.banner_photo");
+    keyboard.text(label, `adm:${setAction}:${target.id}:${banner.id}`).row();
+  }
+  const sendAction = target.kind === "event" ? "bsend" : "tbsend";
+  const clearAction = target.kind === "event" ? "bclear" : "tbclear";
+  keyboard
+    .text(tr(ctx, "admin.banner_send"), `adm:${sendAction}:${target.id}`)
+    .row()
+    .text(tr(ctx, "admin.banner_clear"), `adm:${clearAction}:${target.id}`)
+    .row()
+    .text(tr(ctx, "admin.back"), target.back);
+  return { text: tr(ctx, "admin.banner_prompt"), keyboard };
+}
+
 async function show(ctx: BotContext, view: View): Promise<void> {
   await editMenu(ctx, view.text, {
     parse_mode: "HTML",
@@ -339,6 +381,66 @@ async function handleMenuTap(ctx: BotContext): Promise<void> {
         });
         break;
       }
+      case "banner": {
+        const event = await api.events.findById(id);
+        if (!event) {
+          await show(ctx, {
+            text: tr(ctx, "registration.event_not_found"),
+            keyboard: new InlineKeyboard().text(
+              tr(ctx, "admin.back"),
+              "adm:places:",
+            ),
+          });
+          break;
+        }
+        await show(
+          ctx,
+          await bannerView(ctx, from.id, {
+            kind: "event",
+            id: event.id,
+            placeId: event.place_id,
+            back: `adm:event:${event.id}`,
+          }),
+        );
+        break;
+      }
+      case "tbanner":
+        await show(
+          ctx,
+          await bannerView(ctx, from.id, {
+            kind: "template",
+            id,
+            placeId,
+            back: `adm:tpls:${placeId}`,
+          }),
+        );
+        break;
+      case "bset":
+        await api.admin.setEventBanner(id, from.id, { id: placeId });
+        await show(ctx, await eventView(ctx, id));
+        break;
+      case "tbset": {
+        const saved = await api.admin.setTemplateBanner(id, from.id, {
+          id: placeId,
+        });
+        await show(ctx, await templatesView(ctx, from.id, saved.place_id));
+        break;
+      }
+      case "bclear":
+        await api.admin.setEventBanner(id, from.id, null);
+        await show(ctx, await eventView(ctx, id));
+        break;
+      case "tbclear": {
+        const saved = await api.admin.setTemplateBanner(id, from.id, null);
+        await show(ctx, await templatesView(ctx, from.id, saved.place_id));
+        break;
+      }
+      case "bsend":
+      case "tbsend":
+        // Drop a question left unanswered, or both would read the next reply.
+        await ctx.conversation.exitAll();
+        await ctx.conversation.enter("admin_banner");
+        break;
       case "cap":
       case "cancel":
         // Drop a question left unanswered, or both would read the next reply.
@@ -492,9 +594,63 @@ export async function handleAdminInvite(
 }
 
 /** Requires the conversations plugin (see `registerTemplateWizard`). */
+async function readBanner(
+  conversation: BotConversation,
+  ctx: Context,
+): Promise<
+  { url: string } | { file_id: string; file_unique_id: string } | null
+> {
+  await ctx.reply(tr(ctx, "admin.banner_send_prompt"));
+  while (true) {
+    const next = await conversation.waitFor("message");
+    const text = next.message?.text?.trim() ?? "";
+    if (text.startsWith("/")) {
+      await next.reply(tr(next, "wizard.cancelled"));
+      return null;
+    }
+    const photo = next.message?.photo?.at(-1);
+    if (photo) {
+      return {
+        file_id: photo.file_id,
+        file_unique_id: photo.file_unique_id,
+      };
+    }
+    const url = httpsUrl(text);
+    if (url) {
+      return { url };
+    }
+    await next.reply(tr(next, "admin.banner_invalid"));
+  }
+}
+
+async function bannerConversation(
+  conversation: BotConversation,
+  ctx: Context,
+): Promise<void> {
+  const [, action, targetId] = ctx.callbackQuery?.data?.split(":") ?? [];
+  const from = ctx.from;
+  if (!targetId || !from) {
+    return;
+  }
+  const choice = await readBanner(conversation, ctx);
+  if (!choice) {
+    return;
+  }
+  await runChange(
+    conversation,
+    ctx,
+    "admin.banner_saved",
+    () =>
+      action === "tbsend"
+        ? api.admin.setTemplateBanner(targetId, from.id, choice)
+        : api.admin.setEventBanner(targetId, from.id, choice),
+  );
+}
+
 export function registerAdminMenu(bot: Bot<BotContext>): void {
   bot.use(createConversation(capacityConversation, "admin_capacity"));
   bot.use(createConversation(cancelConversation, "admin_cancel"));
+  bot.use(createConversation(bannerConversation, "admin_banner"));
 
   bot.command("admin", async (ctx) => {
     if (ctx.chat.type !== "private" || !ctx.from) {
