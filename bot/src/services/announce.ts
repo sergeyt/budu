@@ -77,6 +77,8 @@ export async function buildKeyboard(
 
 export type AnnouncePayload = {
   text: string;
+  /** Shorter form of `text`, to go under the photo. */
+  caption: string;
   reply_markup: InlineKeyboardMarkup | undefined;
   signature: string;
   /** Photo to attach. Absent when the event has no banner. */
@@ -91,7 +93,8 @@ export async function buildAnnouncement(
   const participants = await api.events.listParticipants(event.id);
   const photo = event.banner?.value;
   return {
-    text: renderAnnouncement(event, participants),
+    text: renderAnnouncement({ ...event, banner: null }, participants),
+    caption: renderAnnouncement(event, participants),
     photo,
     banner_key: photo ? event.banner?.id ?? null : null,
     reply_markup: event.status === "CANCELLED"
@@ -121,7 +124,7 @@ export async function postAnnouncement(
   if (payload.photo) {
     try {
       sent = await bot.api.sendPhoto(chatId, payload.photo, {
-        caption: payload.text,
+        caption: payload.caption,
         parse_mode: "HTML",
         reply_markup: payload.reply_markup,
       });
@@ -208,7 +211,7 @@ export async function refreshAnnouncements(
           }),
         editCaption: () =>
           bot.api.editMessageCaption(ref.chat_id, ref.message_id, {
-            caption: desired.text,
+            caption: desired.caption,
             parse_mode: "HTML",
             reply_markup: desired.replyMarkup as
               | InlineKeyboardMarkup
@@ -221,7 +224,7 @@ export async function refreshAnnouncements(
             {
               type: "photo",
               media: desired.banner?.value ?? "",
-              caption: desired.text,
+              caption: desired.caption,
               parse_mode: "HTML",
             },
             {
@@ -236,7 +239,7 @@ export async function refreshAnnouncements(
               ref.chat_id,
               banner.value,
               {
-                caption: desired.text,
+                caption: desired.caption,
                 parse_mode: "HTML",
                 reply_markup: desired.replyMarkup as
                   | InlineKeyboardMarkup

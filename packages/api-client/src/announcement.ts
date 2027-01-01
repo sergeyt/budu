@@ -183,7 +183,10 @@ export type AnnouncementBanner = {
 };
 
 export type DesiredAnnouncement = {
+  /** For a text message, which holds more than a caption. */
   text: string;
+  /** For a photo. */
+  caption: string;
   replyMarkup: ReplyMarkup | undefined;
   banner: AnnouncementBanner | null;
 };
@@ -363,13 +366,12 @@ async function syncOne(deps: SyncDeps, ref: AnnouncementRef): Promise<void> {
       banner_key: banner?.id ?? null,
     };
     try {
-      // A text post has the longer limit, banner or not.
-      const asText = announcementEditPlan(current, banner) === "text";
       applied = await deps.apply(current, {
         text: renderAnnouncement(
-          asText ? { ...state.event, banner: null } : state.event,
+          { ...state.event, banner: null },
           state.participants,
         ),
+        caption: renderAnnouncement(state.event, state.participants),
         replyMarkup: replyMarkup ?? undefined,
         banner,
       });

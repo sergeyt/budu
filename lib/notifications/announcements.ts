@@ -54,7 +54,7 @@ export async function refreshAnnouncements(eventId: string): Promise<void> {
             editTelegramCaption({
               chatId: ref.chat_id,
               messageId: ref.message_id,
-              caption: desired.text,
+              caption: desired.caption,
               replyMarkup: desired.replyMarkup,
             }),
           editMedia: () =>
@@ -62,7 +62,7 @@ export async function refreshAnnouncements(eventId: string): Promise<void> {
               chatId: ref.chat_id,
               messageId: ref.message_id,
               photo: desired.banner?.value ?? "",
-              caption: desired.text,
+              caption: desired.caption,
               replyMarkup: desired.replyMarkup,
             }),
           send: async (banner) => {
@@ -70,7 +70,7 @@ export async function refreshAnnouncements(eventId: string): Promise<void> {
               return await sendTelegramPhoto({
                 chatId: ref.chat_id,
                 photo: banner.value,
-                caption: desired.text,
+                caption: desired.caption,
                 replyMarkup: desired.replyMarkup,
               });
             }

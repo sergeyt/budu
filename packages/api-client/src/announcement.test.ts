@@ -411,4 +411,20 @@ describe("banner edge cases", () => {
       expect(text.replace(/&(amp|lt|gt);/g, "")).not.toMatch(/[&<>]/);
     }
   });
+
+  it("renders the full text beside the caption for the fallback", async () => {
+    const { deps, state } = harness([ref()], []);
+    const description = "d".repeat(1000);
+    state.event = {
+      ...event,
+      banner,
+      description,
+      title: "t".repeat(100),
+    };
+    await syncAnnouncements(deps);
+    const [, desired] = deps.apply.mock.calls[0];
+    expect(desired.caption.length).toBeLessThanOrEqual(CAPTION_LIMIT);
+    expect(desired.caption).not.toContain(description);
+    expect(desired.text).toContain(description);
+  });
 });
