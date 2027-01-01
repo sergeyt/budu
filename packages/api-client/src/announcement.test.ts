@@ -59,8 +59,8 @@ function harness(refs: AnnouncementRef[], participants: ParticipantRow[]) {
         editMedia: async () => {
           edits.push(`media:${desired.banner?.id}`);
         },
-        send: async () => {
-          edits.push(desired.banner ? "send-photo" : "send-text");
+        send: async (banner) => {
+          edits.push(banner ? "send-photo" : "send-text");
           return { message_id: 99 };
         },
         deleteMessage: async () => {
@@ -300,5 +300,115 @@ describe("banner on the announcement", () => {
       media: "photo",
       banner_key: "ban_1",
     });
+  });
+});
+
+describe("banner edge cases", () => {
+  const banner = {
+    id: "ban_1",
+    kind: "URL" as const,
+    url: "https://cdn.example/a.jpg",
+    value: "https://cdn.example/a.jpg",
+  };
+  const rejected = {
+    error_code: 400,
+    description: "Bad Request: failed to get HTTP URL content",
+  };
+
+  const update = (
+    over: Partial<AnnouncementRef>,
+    errors: { send?: unknown; media?: unknown; text?: unknown },
+  ) => {
+    const ops: string[] = [];
+    const run = (name: string, err?: unknown) => async () => {
+      ops.push(name);
+      if (err) {
+        throw err;
+      }
+    };
+    const result = performAnnouncementUpdate({
+      ref: ref(over),
+      banner,
+      editText: run("text", errors.text),
+      editCaption: run("caption"),
+      editMedia: run("media", errors.media),
+      send: async (sent) => {
+        await run(
+          sent ? "send-photo" : "send-text",
+          sent ? errors.send : undefined,
+        )();
+        return { message_id: 42 };
+      },
+      deleteMessage: run("delete"),
+    });
+    return { ops, result };
+  };
+
+  it("keeps a text post when Telegram rejects the banner", async () => {
+    const { ops, result } = update(
+      {},
+      {
+        send: rejected,
+        text: { description: "Bad Request: message is not modified" },
+      },
+    );
+    await expect(result).resolves.toEqual({
+      message_id: 7,
+      media: "text",
+      banner_key: "ban_1",
+    });
+    expect(ops).toEqual(["send-photo", "text"]);
+  });
+
+  it("does not retry a rejected banner on the next edit", () => {
+    expect(
+      announcementEditPlan(ref({ media: "text", banner_key: "ban_1" }), banner),
+    ).toBe("text");
+  });
+
+  it("replaces a photo with text when the new photo is rejected", async () => {
+    const { ops, result } = update(
+      { media: "photo", banner_key: "old" },
+      { media: rejected },
+    );
+    await expect(result).resolves.toMatchObject({
+      message_id: 42,
+      media: "text",
+    });
+    expect(ops).toEqual(["media", "send-text", "delete"]);
+  });
+
+  it("does not fall back on unrelated errors", async () => {
+    const { ops, result } = update(
+      {},
+      { send: { error_code: 403, description: "Forbidden: bot was kicked" } },
+    );
+    await expect(result).rejects.toMatchObject({ error_code: 403 });
+    expect(ops).toEqual(["send-photo"]);
+  });
+
+  it("edits the replacement message if the event moves on", async () => {
+    const { deps, state } = harness([ref()], []);
+    state.event = { ...event, banner };
+    const apply = deps.apply.getMockImplementation() as NonNullable<
+      ReturnType<typeof deps.apply.getMockImplementation>
+    >;
+    deps.apply.mockImplementation(async (r, desired) => {
+      const applied = await apply(r, desired);
+      state.event = { ...state.event, title: "Moved" };
+      return applied;
+    });
+    await syncAnnouncements(deps);
+    expect(deps.apply.mock.calls.map(([r]) => r.message_id)).toEqual([7, 99]);
+  });
+
+  it("never cuts an overlong caption inside a tag or entity", () => {
+    for (let pad = 0; pad < 6; pad++) {
+      const text = renderAnnouncement(
+        { ...event, banner, title: "x".repeat(pad) + "&".repeat(1100) },
+        [],
+      );
+      expect(text.replace(/&(amp|lt|gt);/g, "")).not.toMatch(/[&<>]/);
+    }
   });
 });

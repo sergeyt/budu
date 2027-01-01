@@ -163,7 +163,15 @@ export function renderAnnouncement(
   if (text.length <= messageLimit) {
     return text;
   }
-  return shownDescription({ ...event, description: text }, messageLimit);
+  // Cutting the markup could split a tag or an entity, so cut the plain text.
+  const plain = text
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+  return escapeHtml(
+    shownDescription({ ...event, description: plain }, messageLimit),
+  );
 }
 
 export type ReplyMarkup = Record<string, unknown>;
@@ -195,13 +203,23 @@ export function announcementEditPlan(
 ): AnnouncementEditPlan {
   const wantPhoto = banner !== null;
   const hasPhoto = (ref.media ?? "text") === "photo";
-  if (!wantPhoto && !hasPhoto) {
+  // A text post that already carries this banner's key had the photo rejected.
+  if (!hasPhoto && (!banner || ref.banner_key === banner.id)) {
     return "text";
   }
   if (wantPhoto && hasPhoto && banner) {
     return ref.banner_key === banner.id ? "caption" : "media";
   }
   return "replace";
+}
+
+const PHOTO_REJECTED =
+  /failed to get http url content|wrong type of the web page content|wrong (remote )?file|webpage_|photo_|image_process_failed|too big|not enough rights to send photos/i;
+
+/** Telegram refused the image itself, so the same post can go out as text. */
+export function isPhotoRejected(err: unknown): boolean {
+  const tg = err as TelegramErrorLike;
+  return tg.error_code === 400 && PHOTO_REJECTED.test(tg.description ?? "");
 }
 
 /**
@@ -214,7 +232,7 @@ export async function performAnnouncementUpdate(opts: {
   editText: () => Promise<unknown>;
   editCaption: () => Promise<unknown>;
   editMedia: () => Promise<unknown>;
-  send: () => Promise<{ message_id: number }>;
+  send: (banner: AnnouncementBanner | null) => Promise<{ message_id: number }>;
   deleteMessage: () => Promise<unknown>;
   onDeleteError?: (err: unknown) => void;
 }): Promise<AppliedAnnouncement> {
@@ -224,25 +242,50 @@ export async function performAnnouncementUpdate(opts: {
     media: opts.banner ? "photo" : "text",
     banner_key: opts.banner?.id ?? null,
   };
+  const editText = async () => {
+    try {
+      await opts.editText();
+    } catch (err) {
+      const tg = err as TelegramErrorLike;
+      if (!tg.description?.includes("message is not modified")) {
+        throw err;
+      }
+    }
+  };
+  const replace = async (banner: AnnouncementBanner | null) => {
+    const sent = await opts.send(banner);
+    try {
+      await opts.deleteMessage();
+    } catch (err) {
+      opts.onDeleteError?.(err);
+    }
+    return { ...applied, message_id: sent.message_id };
+  };
   if (plan === "text") {
-    await opts.editText();
-    return applied;
+    await editText();
+    return { ...applied, media: "text" };
   }
   if (plan === "caption") {
     await opts.editCaption();
     return applied;
   }
-  if (plan === "media") {
-    await opts.editMedia();
+  try {
+    if (plan === "media") {
+      await opts.editMedia();
+      return applied;
+    }
+    return await replace(opts.banner);
+  } catch (err) {
+    if (!opts.banner || !isPhotoRejected(err)) {
+      throw err;
+    }
+    applied.media = "text";
+    if ((opts.ref.media ?? "text") === "photo") {
+      return await replace(null);
+    }
+    await editText();
     return applied;
   }
-  const sent = await opts.send();
-  try {
-    await opts.deleteMessage();
-  } catch (err) {
-    opts.onDeleteError?.(err);
-  }
-  return { ...applied, message_id: sent.message_id };
 }
 
 export type SyncDeps = {
@@ -290,7 +333,7 @@ export async function syncAnnouncements(deps: SyncDeps): Promise<void> {
 async function syncOne(deps: SyncDeps, ref: AnnouncementRef): Promise<void> {
   const sleep =
     deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
-  let shown = ref.last_signature;
+  let current = ref;
 
   for (let i = 0; i < MAX_EDITS_PER_SYNC; i++) {
     const state = await deps.load();
@@ -298,11 +341,11 @@ async function syncOne(deps: SyncDeps, ref: AnnouncementRef): Promise<void> {
       return;
     }
     const next = announcementSignature(state.event, state.participants);
-    if (next === shown) {
+    if (next === current.last_signature) {
       return;
     }
     const cancelled = state.event.status === "CANCELLED";
-    const replyMarkup = cancelled ? null : await deps.keyboard(ref);
+    const replyMarkup = cancelled ? null : await deps.keyboard(current);
     if (!cancelled && !replyMarkup) {
       return;
     }
@@ -315,13 +358,18 @@ async function syncOne(deps: SyncDeps, ref: AnnouncementRef): Promise<void> {
         }
       : null;
     let applied: AppliedAnnouncement = {
-      message_id: ref.message_id,
+      message_id: current.message_id,
       media: banner ? "photo" : "text",
       banner_key: banner?.id ?? null,
     };
     try {
-      applied = await deps.apply(ref, {
-        text: renderAnnouncement(state.event, state.participants),
+      // A text post has the longer limit, banner or not.
+      const asText = announcementEditPlan(current, banner) === "text";
+      applied = await deps.apply(current, {
+        text: renderAnnouncement(
+          asText ? { ...state.event, banner: null } : state.event,
+          state.participants,
+        ),
         replyMarkup: replyMarkup ?? undefined,
         banner,
       });
@@ -337,15 +385,15 @@ async function syncOne(deps: SyncDeps, ref: AnnouncementRef): Promise<void> {
       }
     }
 
-    shown = next;
-    await deps.save({
-      ...ref,
+    current = {
+      ...current,
       message_id: applied.message_id,
       media: applied.media,
       banner_key: applied.banner_key,
       last_rendered_at: new Date().toISOString(),
       last_signature: next,
       ...(replyMarkup && { reply_markup: replyMarkup }),
-    });
+    };
+    await deps.save(current);
   }
 }

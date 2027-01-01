@@ -65,11 +65,11 @@ export async function refreshAnnouncements(eventId: string): Promise<void> {
               caption: desired.text,
               replyMarkup: desired.replyMarkup,
             }),
-          send: async () => {
-            if (desired.banner) {
+          send: async (banner) => {
+            if (banner) {
               return await sendTelegramPhoto({
                 chatId: ref.chat_id,
-                photo: desired.banner.value,
+                photo: banner.value,
                 caption: desired.text,
                 replyMarkup: desired.replyMarkup,
               });

@@ -303,7 +303,10 @@ async function bannerView(
     const label = banner.kind === "URL" && banner.url
       ? banner.url.slice(0, 40)
       : tr(ctx, "admin.banner_photo");
-    keyboard.text(label, `adm:${setAction}:${target.id}:${banner.id}`).row();
+    // A recurring event's id leaves no room for a whole banner id in the
+    // 64 bytes of callback_data.
+    const ref = target.kind === "event" ? banner.id.slice(-10) : banner.id;
+    keyboard.text(label, `adm:${setAction}:${target.id}:${ref}`).row();
   }
   const sendAction = target.kind === "event" ? "bsend" : "tbsend";
   const clearAction = target.kind === "event" ? "bclear" : "tbclear";
@@ -415,10 +418,19 @@ async function handleMenuTap(ctx: BotContext): Promise<void> {
           }),
         );
         break;
-      case "bset":
-        await api.admin.setEventBanner(id, from.id, { id: placeId });
+      case "bset": {
+        const event = await api.events.findById(id);
+        const banners = event
+          ? await api.admin.listBanners(event.place_id, from.id)
+          : [];
+        const banner = banners.find((b) => b.id.endsWith(placeId));
+        if (!banner) {
+          throw new Error(`banner not found for event ${id}`);
+        }
+        await api.admin.setEventBanner(id, from.id, { id: banner.id });
         await show(ctx, await eventView(ctx, id));
         break;
+      }
       case "tbset": {
         const saved = await api.admin.setTemplateBanner(id, from.id, {
           id: placeId,

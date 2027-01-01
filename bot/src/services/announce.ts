@@ -5,6 +5,7 @@ import {
   announcementSignature,
   escapeHtml,
   formatEventWhen,
+  isPhotoRejected,
   performAnnouncementUpdate,
   renderAnnouncement,
   renderParticipantList,
@@ -109,23 +110,41 @@ export async function postAnnouncement(
     chat_id: chatId,
     botUsername: bot.botInfo.username!,
   });
-  const sent = payload.photo
-    ? await bot.api.sendPhoto(chatId, payload.photo, {
-      caption: payload.text,
-      parse_mode: "HTML",
-      reply_markup: payload.reply_markup,
-    })
-    : await bot.api.sendMessage(chatId, payload.text, {
+  const sendText = () =>
+    bot.api.sendMessage(chatId, payload.text, {
       parse_mode: "HTML",
       reply_markup: payload.reply_markup,
       link_preview_options: { is_disabled: true },
     });
+  let media: "text" | "photo" = "text";
+  let sent: { message_id: number };
+  if (payload.photo) {
+    try {
+      sent = await bot.api.sendPhoto(chatId, payload.photo, {
+        caption: payload.text,
+        parse_mode: "HTML",
+        reply_markup: payload.reply_markup,
+      });
+      media = "photo";
+    } catch (err) {
+      if (!isPhotoRejected(err)) {
+        throw err;
+      }
+      console.warn("[announce] banner rejected, posting text", {
+        event_id: event.id,
+        chat_id: chatId,
+      });
+      sent = await sendText();
+    }
+  } else {
+    sent = await sendText();
+  }
   const ref: AnnouncementRef = {
     chat_id: String(chatId),
     message_id: sent.message_id,
     last_rendered_at: new Date().toISOString(),
     last_signature: payload.signature,
-    media: payload.photo ? "photo" : "text",
+    media,
     banner_key: payload.banner_key,
     reply_markup: payload.reply_markup && { ...payload.reply_markup },
   };
@@ -211,11 +230,11 @@ export async function refreshAnnouncements(
                 | undefined,
             },
           ),
-        send: async () => {
-          if (desired.banner) {
+        send: async (banner) => {
+          if (banner) {
             const sent = await bot.api.sendPhoto(
               ref.chat_id,
-              desired.banner.value,
+              banner.value,
               {
                 caption: desired.text,
                 parse_mode: "HTML",
