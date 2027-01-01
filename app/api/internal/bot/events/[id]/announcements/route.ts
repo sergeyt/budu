@@ -11,6 +11,8 @@ const Ref = z.object({
   last_rendered_at: z.string().min(1),
   last_signature: z.string(),
   reply_markup: z.record(z.string(), z.unknown()).optional(),
+  media: z.enum(["text", "photo"]).optional(),
+  banner_key: z.string().nullable().optional(),
 });
 
 export const GET = botRoute<Params>(async (_req, ctx) => {

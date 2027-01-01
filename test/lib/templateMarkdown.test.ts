@@ -129,6 +129,33 @@ when: Blorp 19:00
   });
 });
 
+describe("banner line", () => {
+  it("keeps an https banner and leaves the field out when the line is absent", () => {
+    const parsed = parseTemplatesMarkdown(`# Cup
+
+\`\`\`meta
+when: Wed 19:00
+banner: https://cdn.example/cup.jpg
+\`\`\`
+`);
+    expect(parsed).toMatchObject({
+      ok: true,
+      templates: [{ banner_url: "https://cdn.example/cup.jpg" }],
+    });
+    const absent = parseTemplatesMarkdown(`# Cup
+
+\`\`\`meta
+when: Wed 19:00
+\`\`\`
+`);
+    expect(absent.ok).toBe(true);
+    if (!absent.ok) {
+      return;
+    }
+    expect(absent.templates[0]).not.toHaveProperty("banner_url");
+  });
+});
+
 describe("serializeTemplatesMarkdown", () => {
   it("round-trips through parse", () => {
     const parsed = parseTemplatesMarkdown(SAMPLE);

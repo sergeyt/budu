@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Field, HStack, VStack } from "@chakra-ui/react";
+import { BannerField, type BannerChoice } from "@/components/BannerField";
 import { errorKey, TgError } from "@/components/TgShell";
 import type { TgEventState, UpdateTgEventBody } from "@/lib/api";
 import { toDateTimeInput } from "@/lib/format";
@@ -12,10 +13,12 @@ import { Button, Input, Textarea } from "@/ui/index";
 /** Edit and cancel, for admins of the event's place. */
 export default function TgEventAdmin({
   event,
+  banners,
   onSave,
   onCancelEvent,
 }: {
   event: TgEventState["event"];
+  banners: BannerChoice[];
   onSave: (changes: UpdateTgEventBody) => Promise<void>;
   onCancelEvent: (reason: string) => Promise<void>;
 }) {
@@ -26,6 +29,8 @@ export default function TgEventAdmin({
   const [description, setDescription] = useState("");
   const [startAt, setStartAt] = useState("");
   const [capacity, setCapacity] = useState("");
+  const [banner, setBanner] = useState<BannerChoice | null>(null);
+  const [bannerUrl, setBannerUrl] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -37,6 +42,8 @@ export default function TgEventAdmin({
     setDescription(event.description ?? "");
     setStartAt(savedStart);
     setCapacity(event.capacity?.toString() ?? "");
+    setBanner(event.banner ?? null);
+    setBannerUrl("");
     setReason("");
     setError(null);
     setMode(next);
@@ -58,6 +65,11 @@ export default function TgEventAdmin({
       setError(t("number_invalid"));
       return;
     }
+    const trimmedUrl = bannerUrl.trim();
+    if (trimmedUrl && !trimmedUrl.startsWith("https://")) {
+      setError(t("banner_invalid"));
+      return;
+    }
     const next = {
       title: title.trim(),
       description: description.trim() || null,
@@ -71,6 +83,10 @@ export default function TgEventAdmin({
       }),
       ...(startAt !== savedStart && { start_at: startAt }),
       ...(next.capacity !== event.capacity && { capacity: next.capacity }),
+      ...(trimmedUrl ? { banner_url: trimmedUrl } : {}),
+      ...(!trimmedUrl && (banner?.id ?? null) !== (event.banner?.id ?? null)
+        ? { banner_id: banner?.id ?? null }
+        : {}),
     };
     submit(() => onSave(changes));
   };
@@ -104,6 +120,23 @@ export default function TgEventAdmin({
               onChange={(e) => setDescription(e.target.value)}
             />
           </Field.Root>
+          <BannerField
+            banner={banner}
+            banners={banners}
+            url={bannerUrl}
+            labels={{
+              label: t("banner"),
+              hint: t("banner_hint"),
+              url: t("banner_url"),
+              clear: t("banner_clear"),
+              previous: t("banner_previous"),
+              invalid: t("banner_invalid"),
+            }}
+            onChange={({ banner: next, url }) => {
+              setBanner(next);
+              setBannerUrl(url);
+            }}
+          />
           <Field.Root>
             <Field.Label>{t("start")}</Field.Label>
             <Input

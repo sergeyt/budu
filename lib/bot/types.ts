@@ -16,6 +16,18 @@ export type PlaceDto = {
   info_url: string | null;
 };
 
+export type BannerDto = {
+  id: string;
+  kind: "URL" | "TELEGRAM";
+  /** https URL for a URL banner. Null for a Telegram photo on a public response. */
+  url: string | null;
+  /**
+   * https URL or Telegram file_id. Set on the internal bot API so the bot can
+   * send the photo. Omitted from browser responses.
+   */
+  value?: string;
+};
+
 export type EventDto = {
   id: string;
   title: string;
@@ -28,6 +40,7 @@ export type EventDto = {
   place_id: string;
   place_name: string;
   place_timezone: string;
+  banner: BannerDto | null;
 };
 
 export type AnnounceableEventDto = EventDto & {
@@ -48,6 +61,9 @@ export type AnnouncementRefDto = {
   last_rendered_at: string;
   last_signature: string;
   reply_markup?: Record<string, unknown>;
+  /** Absent on messages posted before banners; those are text. */
+  media?: "text" | "photo";
+  banner_key?: string | null;
 };
 
 export type TelegramChannelDto = {
@@ -63,6 +79,7 @@ export type TemplateDto = {
   title: string;
   description: string | null;
   info_url: string | null;
+  banner: BannerDto | null;
   days_of_week: number[];
   local_time: string;
   duration_minutes: number | null;

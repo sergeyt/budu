@@ -27,6 +27,11 @@ import { countOrNull, isValidCount } from "@/lib/util";
 import type { EventStatus, Registration, WorldEvent } from "@/types/model";
 import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
 import { useEventRegistration } from "@/lib/hooks/useEventRegistration";
+import {
+  BannerField,
+  BannerImage,
+  type BannerChoice,
+} from "@/components/BannerField";
 import RegistrationCta from "@/components/RegistrationCta";
 import ParticipantLists, {
   type ParticipantRow,
@@ -43,6 +48,8 @@ export type EventDetailData = {
   status?: string;
   cancel_reason?: string | null;
   place_timezone: string;
+  place_id?: string;
+  banner?: BannerChoice | null;
   participants: ParticipantRow[];
 };
 
@@ -80,6 +87,9 @@ export default function EventDetailDrawer({
   const [description, setDescription] = useState("");
   const [startAt, setStartAt] = useState("");
   const [capacity, setCapacity] = useState("");
+  const [banner, setBanner] = useState<BannerChoice | null>(null);
+  const [bannerUrl, setBannerUrl] = useState("");
+  const [banners, setBanners] = useState<BannerChoice[]>([]);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -91,11 +101,35 @@ export default function EventDetailDrawer({
       setDescription(event.description ?? "");
       setStartAt(toDateTimeInput(event.start_at, event.place_timezone));
       setCapacity(event.capacity?.toString() ?? "");
+      setBanner(event.banner ?? null);
+      setBannerUrl("");
       setEditing(false);
       setCancelOpen(false);
       setCancelReason("");
     }
   }, [event]);
+
+  useEffect(() => {
+    if (!open || !isAdmin || !event?.place_id) {
+      return;
+    }
+    let cancelled = false;
+    api.places
+      .banners(event.place_id)
+      .then((rows) => {
+        if (!cancelled) {
+          setBanners(rows);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBanners([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, isAdmin, event?.place_id]);
 
   const savedStart = event
     ? toDateTimeInput(event.start_at, event.place_timezone)
@@ -108,7 +142,9 @@ export default function EventDetailDrawer({
         (title !== event.title ||
           description !== (event.description ?? "") ||
           startAt !== savedStart ||
-          capacity !== (event.capacity?.toString() ?? ""))) ||
+          capacity !== (event.capacity?.toString() ?? "") ||
+          banner?.id !== (event.banner?.id ?? undefined) ||
+          bannerUrl !== "")) ||
         (cancelOpen && cancelReason !== "")),
   );
 
@@ -170,6 +206,11 @@ export default function EventDetailDrawer({
     }
     const newDescription = description || null;
     const newCapacity = countOrNull(capacity);
+    const trimmedUrl = bannerUrl.trim();
+    if (trimmedUrl && !trimmedUrl.startsWith("https://")) {
+      toast.error({ title: t("banner_invalid") });
+      return;
+    }
     setSaving(true);
     try {
       await api.events.update(event.id, {
@@ -182,6 +223,10 @@ export default function EventDetailDrawer({
         ...(newCapacity !== (event.capacity ?? null) && {
           capacity: newCapacity,
         }),
+        ...(trimmedUrl ? { banner_url: trimmedUrl } : {}),
+        ...(!trimmedUrl && (banner?.id ?? null) !== (event.banner?.id ?? null)
+          ? { banner_id: banner?.id ?? null }
+          : {}),
       });
       toast.success({ title: t("saved") });
       setEditing(false);
@@ -246,6 +291,7 @@ export default function EventDetailDrawer({
               <Text role="alert">{t("event_load_failed")}</Text>
             ) : (
               <VStack align="stretch" gap={4}>
+                {!editing && <BannerImage banner={event.banner} />}
                 <Text muted>{when}</Text>
                 {cancelled && (
                   <Box
@@ -279,6 +325,23 @@ export default function EventDetailDrawer({
                       aria-label={t("description")}
                       placeholder={t("description")}
                       rows={4}
+                    />
+                    <BannerField
+                      banner={banner}
+                      banners={banners}
+                      url={bannerUrl}
+                      labels={{
+                        label: t("banner"),
+                        hint: t("banner_hint"),
+                        url: t("banner_url"),
+                        clear: t("banner_clear"),
+                        previous: t("banner_previous"),
+                        invalid: t("banner_invalid"),
+                      }}
+                      onChange={({ banner: next, url }) => {
+                        setBanner(next);
+                        setBannerUrl(url);
+                      }}
                     />
                     <Field.Root>
                       <Field.Label>{t("start")}</Field.Label>

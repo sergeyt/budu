@@ -71,6 +71,7 @@ export async function getEventDetailForPlace(opts: {
     },
     include: {
       place: { select: { timezone: true, name: true } },
+      banner: { select: { id: true, kind: true, value: true } },
       regs: {
         include: { user: { select: { name: true, image: true } } },
         orderBy: [{ status: "asc" }, { created_at: "asc" }],
@@ -107,6 +108,14 @@ export async function getEventDetailForPlace(opts: {
     cancel_reason: event.cancel_reason,
     place_name: event.place.name,
     place_timezone: event.place.timezone,
+    place_id: event.place_id,
+    banner: event.banner
+      ? {
+          id: event.banner.id,
+          kind: event.banner.kind,
+          url: event.banner.kind === "URL" ? event.banner.value : null,
+        }
+      : null,
     participants: [...confirmed, ...reserved],
   };
 }

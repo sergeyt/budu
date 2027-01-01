@@ -2,6 +2,7 @@ import { lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 import { dateToLocalTime, localTimeToDate } from "@/lib/templates";
 import { isTelegramUserPlaceAdmin } from "@/lib/bot/admin";
+import { toPublicBanner } from "@/lib/banners";
 import type { TemplateDto } from "@/lib/bot/types";
 
 export function toTemplateDto(row: {
@@ -10,6 +11,11 @@ export function toTemplateDto(row: {
   title: string;
   description: string | null;
   info_url: string | null;
+  banner: {
+    id: string;
+    kind: "URL" | "TELEGRAM";
+    value: string;
+  } | null;
   days_of_week: number[];
   local_time: Date;
   duration_minutes: number | null;
@@ -27,6 +33,7 @@ export function toTemplateDto(row: {
     title: row.title,
     description: row.description,
     info_url: row.info_url,
+    banner: row.banner ? toPublicBanner(row.banner) : null,
     days_of_week: row.days_of_week,
     local_time: `${dateToLocalTime(row.local_time)}:00`,
     duration_minutes: row.duration_minutes,
@@ -39,6 +46,7 @@ export function toTemplateDto(row: {
 
 const templateInclude = {
   place: { select: { name: true, timezone: true } },
+  banner: { select: { id: true, kind: true, value: true } },
 } as const;
 
 export async function listActiveTemplates(): Promise<TemplateDto[]> {

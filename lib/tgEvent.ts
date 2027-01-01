@@ -1,5 +1,6 @@
 import { isTelegramUserPlaceAdmin } from "@/lib/bot/admin";
 import { findEventById, listParticipants } from "@/lib/bot/events";
+import { listPlaceBanners, publicBanner } from "@/lib/banners";
 import { errors } from "@/lib/error";
 import { prisma } from "@/lib/prisma";
 
@@ -18,14 +19,16 @@ export async function loadTgEvent(eventId: string, telegramUserId?: number) {
   if (!event) {
     throw errors.eventNotFound();
   }
+  const canEdit =
+    telegramUserId !== undefined &&
+    (await isTelegramUserPlaceAdmin(telegramUserId, event.place_id));
   const mine = participants.find((p) => p.user_id === me?.id);
   return {
-    event,
+    event: { ...event, banner: publicBanner(event.banner) },
     participants,
     user_id: me?.id ?? null,
     myStatus: mine?.status ?? null,
-    canEdit:
-      telegramUserId !== undefined &&
-      (await isTelegramUserPlaceAdmin(telegramUserId, event.place_id)),
+    canEdit,
+    banners: canEdit ? await listPlaceBanners(event.place_id) : [],
   };
 }

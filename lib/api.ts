@@ -87,13 +87,18 @@ export type TgEventState = {
   user_id: string | null;
   myStatus: ParticipantDto["status"] | null;
   canEdit: boolean;
+  banners: Array<{
+    id: string;
+    kind: "URL" | "TELEGRAM";
+    url: string | null;
+  }>;
 };
 
 export type TgCalendarState = Awaited<ReturnType<typeof loadTgCalendar>>;
 
 export type UpdateTgEventBody = Pick<
   z.infer<typeof UpdateEvent>,
-  "title" | "description" | "start_at" | "capacity"
+  "title" | "description" | "start_at" | "capacity" | "banner_id" | "banner_url"
 >;
 
 export type CreateEventBody = z.infer<typeof CreateEvent>;

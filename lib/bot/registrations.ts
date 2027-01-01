@@ -140,7 +140,7 @@ async function promoteWaitlist(
 /** Edit an event; extra places go straight to waiting players. */
 export async function updateEvent(
   eventId: string,
-  data: Prisma.EventUpdateInput,
+  data: Prisma.EventUncheckedUpdateInput,
 ): Promise<{ event: Event; previousStartAt: Date; promotedUserIds: string[] }> {
   return await prisma.$transaction(async (tx) => {
     await lockEventForRegistration(tx, eventId);

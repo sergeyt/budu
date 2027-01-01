@@ -252,6 +252,8 @@ export const errors = {
     new NotFoundError("Event template not found", {
       code: "TEMPLATE_NOT_FOUND",
     }),
+  bannerNotFound: () =>
+    new NotFoundError("Banner not found", { code: "BANNER_NOT_FOUND" }),
 
   // ===== Admin invites =====
   adminInviteInvalid: () =>

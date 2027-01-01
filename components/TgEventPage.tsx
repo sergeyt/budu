@@ -5,6 +5,7 @@ import NextLink from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Box, VStack } from "@chakra-ui/react";
 import { Heading, Link, Loading, Text } from "@/ui/index";
+import { BannerImage } from "@/components/BannerField";
 import ParticipantLists from "@/components/ParticipantLists";
 import RegistrationCta from "@/components/RegistrationCta";
 import TgEventAdmin from "@/components/TgEventAdmin";
@@ -54,7 +55,14 @@ function TgEvent({ eventId }: { eventId: string }) {
     return error ? <TgError>{error}</TgError> : <Loading />;
   }
 
-  const { event, participants, user_id: userId, myStatus, canEdit } = state;
+  const {
+    event,
+    participants,
+    user_id: userId,
+    myStatus,
+    canEdit,
+    banners,
+  } = state;
   const count = (status: string) =>
     participants.filter((p) => p.status === status).length;
   const confirmedCount = count("CONFIRMED");
@@ -104,6 +112,7 @@ function TgEvent({ eventId }: { eventId: string }) {
             ← {t("calendar")}
           </NextLink>
         </Link>
+        <BannerImage banner={event.banner} />
         <Box>
           <Heading size="md">{event.title}</Heading>
           <Text muted fontSize="sm">
@@ -155,6 +164,7 @@ function TgEvent({ eventId }: { eventId: string }) {
         {canEdit && event.status !== "CANCELLED" && (
           <TgEventAdmin
             event={event}
+            banners={banners}
             onSave={async (changes) =>
               setState(await createTgApi(initData).update(eventId, changes))
             }

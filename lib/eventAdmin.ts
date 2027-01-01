@@ -22,7 +22,7 @@ export async function changeEvent(
   {
     start_at: startAt,
     ...data
-  }: Omit<Prisma.EventUpdateInput, "start_at"> & { start_at?: string },
+  }: Omit<Prisma.EventUncheckedUpdateInput, "start_at"> & { start_at?: string },
 ) {
   const { event, previousStartAt, promotedUserIds } = await updateEvent(
     eventId,

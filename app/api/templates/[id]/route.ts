@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { isPlaceAdmin, isSuperAdmin, requireUser } from "@/lib/api-auth";
+import { resolveBannerId, toPublicBanner } from "@/lib/banners";
 import { UpdateEventTemplate } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
 import { lockActivePlace, rejectArchived } from "@/lib/places";
@@ -45,10 +46,15 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
     throw errors.invalidPayload("template", parsed.error.flatten());
   }
   const d = parsed.data;
+  const bannerId = await resolveBannerId(placeId, {
+    banner_id: d.banner_id,
+    banner_url: d.banner_url,
+  });
   const updated = await prisma.$transaction(async (tx) => {
     await lockActivePlace(tx, placeId);
     return await tx.eventTemplate.update({
       where: { id },
+      include: { banner: { select: { id: true, kind: true, value: true } } },
       data: {
         ...(d.title !== undefined && { title: d.title }),
         ...(d.description !== undefined && { description: d.description }),
@@ -68,10 +74,12 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
           announce_offset_minutes: d.announce_offset_minutes,
         }),
         ...(d.enabled !== undefined && { enabled: d.enabled }),
+        ...(bannerId !== undefined && { banner_id: bannerId }),
       },
     });
   });
-  return updated;
+  const { banner, ...rest } = updated;
+  return { ...rest, banner: banner ? toPublicBanner(banner) : null };
 });
 
 export const DELETE = errorMiddleware<Params>(async (_req, ctx) => {

@@ -24,6 +24,13 @@ export type WebEvent = {
   regs?: WebRegistration[];
 };
 
+export type WebBanner = {
+  id: string;
+  kind: "URL" | "TELEGRAM";
+  url: string | null;
+  created_at?: string;
+};
+
 export type WebEventDetail = {
   id: string;
   title: string;
@@ -36,6 +43,8 @@ export type WebEventDetail = {
   cancel_reason: string | null;
   place_name: string;
   place_timezone: string;
+  place_id?: string;
+  banner?: WebBanner | null;
   participants: Array<{
     user_id: string;
     status: "CONFIRMED" | "RESERVED";
@@ -52,6 +61,8 @@ export type UpdateEventBody = {
   duration_minutes?: number | null;
   capacity?: number | null;
   reserve_capacity?: number | null;
+  banner_id?: string | null;
+  banner_url?: string;
 };
 
 export type CancelEventBody = {
@@ -72,6 +83,7 @@ export type WebEventTemplate = {
   title: string;
   description?: string | null;
   info_url?: string | null;
+  banner?: WebBanner | null;
   days_of_week: number[];
   local_time: string;
   duration_minutes?: number | null;
@@ -257,6 +269,8 @@ export type CreateEventTemplateBody = {
   reserve_capacity?: number | null;
   announce_offset_minutes?: number;
   enabled?: boolean;
+  banner_id?: string | null;
+  banner_url?: string | null;
 };
 
 export type UpdateEventTemplateBody = Partial<CreateEventTemplateBody>;

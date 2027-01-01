@@ -28,6 +28,7 @@ import type {
   UpdatePreferencesBody,
   UpdateResourceBody,
   UpsertTemplateChannelBody,
+  WebBanner,
   WebEvent,
   WebEventDetail,
   WebEventTemplate,
@@ -75,6 +76,8 @@ export function createWebPlacesApi(client: ApiClient) {
         method: "DELETE",
         body: { channel_id: channelId },
       }),
+    banners: (placeId: string) =>
+      client.fetch<WebBanner[]>(`/api/places/${placeId}/banners`),
     addAdmin: (placeId: string, body: AddPlaceAdminBody) =>
       client.fetch<{ id: string; user_id: string; place_id: string }>(
         `/api/places/${placeId}/admins`,
@@ -268,6 +271,7 @@ export type {
   UpdatePreferencesBody,
   UpdateResourceBody,
   UpsertTemplateChannelBody,
+  WebBanner,
   WebEvent,
   WebEventDetail,
   WebEventTemplate,

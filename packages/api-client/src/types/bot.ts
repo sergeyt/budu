@@ -18,6 +18,14 @@ export type BotPlace = {
   info_url: string | null;
 };
 
+export type EventBanner = {
+  id: string;
+  kind: "URL" | "TELEGRAM";
+  url: string | null;
+  /** https URL or Telegram file_id. Present when the bot should send the photo. */
+  value?: string;
+};
+
 export type EventRow = {
   id: string;
   title: string;
@@ -30,6 +38,7 @@ export type EventRow = {
   place_id: string;
   place_name: string;
   place_timezone: string;
+  banner?: EventBanner | null;
 };
 
 export type AnnounceableEvent = EventRow & {
@@ -51,6 +60,9 @@ export type AnnouncementRef = {
   last_signature: string;
   /** Buttons as posted, so the web app can edit the text and keep them. */
   reply_markup?: Record<string, unknown>;
+  /** Absent on messages posted before banners; those are text. */
+  media?: "text" | "photo";
+  banner_key?: string | null;
 };
 
 export type TelegramChannel = {
@@ -66,6 +78,7 @@ export type TemplateRow = {
   title: string;
   description: string | null;
   info_url: string | null;
+  banner?: EventBanner | null;
   days_of_week: number[];
   local_time: string;
   duration_minutes: number | null;
@@ -125,7 +138,7 @@ export type CreateTemplateBody = {
 type EventDto = Omit<EventRow, "start_at"> & { start_at: string };
 
 export function parseEvent(d: EventDto): EventRow {
-  return { ...d, start_at: new Date(d.start_at) };
+  return { ...d, start_at: new Date(d.start_at), banner: d.banner ?? null };
 }
 
 export function parseAnnounceable(

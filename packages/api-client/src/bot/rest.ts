@@ -221,8 +221,55 @@ export function createBotAdminApi(client: ApiClient) {
         body: { telegram_user_id: telegramUserId, enabled },
       });
     },
+
+    listBanners(placeId: string, telegramUserId: number) {
+      return client.fetch<BotBanner[]>(
+        `${PREFIX}/places/${placeId}/banners?telegram_user_id=${telegramUserId}`,
+      );
+    },
+
+    setEventBanner(
+      eventId: string,
+      telegramUserId: number,
+      banner: BotBannerChoice,
+    ) {
+      return client.fetch<{ ok: true; place_id: string }>(
+        `${PREFIX}/events/${eventId}/admin`,
+        {
+          method: "PATCH",
+          body: { telegram_user_id: telegramUserId, banner },
+        },
+      );
+    },
+
+    setTemplateBanner(
+      templateId: string,
+      telegramUserId: number,
+      banner: BotBannerChoice,
+    ) {
+      return client.fetch<{ ok: true; place_id: string }>(
+        `${PREFIX}/templates/${templateId}`,
+        {
+          method: "PATCH",
+          body: { telegram_user_id: telegramUserId, banner },
+        },
+      );
+    },
   };
 }
+
+export type BotBanner = {
+  id: string;
+  kind: "URL" | "TELEGRAM";
+  url: string | null;
+  created_at?: string;
+};
+
+export type BotBannerChoice =
+  | null
+  | { id: string }
+  | { url: string }
+  | { file_id: string; file_unique_id: string };
 
 export function createBotMaterializeApi(client: ApiClient) {
   return {

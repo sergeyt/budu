@@ -35,6 +35,7 @@ const TODAY = {
 };
 
 const PLACE = { id: "p1", name: "Club" };
+const BANNER_ID = "cm5bannerabcdefghijklmnop";
 const EVENT = {
   id: "ev_1",
   title: "Ladder",
@@ -70,6 +71,12 @@ function setup() {
   } as typeof bot.botInfo;
   const requests: Call[] = [];
   let bookingEnabled = true;
+  const banners = [{
+    id: BANNER_ID,
+    kind: "URL",
+    url: "https://cdn.example/old.jpg",
+    created_at: "2026-01-01T00:00:00.000Z",
+  }];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const path = String(input).replace("http://web.test/api/internal/bot", "");
@@ -90,9 +97,11 @@ function setup() {
       ? { place_name: "Club", already_admin: false }
       : path.endsWith("/participants")
       ? []
-      : path === "/events/ev_1"
-      ? EVENT
-      : { id: "t1", title: "Daily", ok: true };
+      : /^\/events\/ev_\w+$/.test(path)
+      ? { ...EVENT, id: path.split("/")[2] }
+      : path.startsWith("/places/p1/banners")
+      ? banners
+      : { id: "t1", title: "Daily", ok: true, place_id: "p1" };
     return Promise.resolve(Response.json(reply));
   };
 
@@ -118,6 +127,17 @@ function setup() {
     requests,
     say: (text: string) =>
       bot.handleUpdate({ update_id: ++id, message: message(text) }),
+    send: (extra: Record<string, unknown>) =>
+      bot.handleUpdate({
+        update_id: ++id,
+        message: {
+          message_id: ++id,
+          date: 0,
+          chat,
+          from,
+          ...extra,
+        },
+      }),
     tap: (data: string) =>
       bot.handleUpdate({
         update_id: ++id,
@@ -290,6 +310,67 @@ Deno.test("/admin: an invite link carries its token back to the server", async (
   }
 });
 
+Deno.test("/admin: a banner can be a link, a photo, or one used before", async () => {
+  const t = setup();
+  try {
+    await t.tap("adm:bsend:ev_1");
+    await t.say("https://cdn.example/a.jpg");
+    await t.tap("adm:bset:ev_1:ghijklmnop");
+    await t.tap("adm:bsend:ev_1");
+    await t.send({
+      photo: [{
+        file_id: "ph_1",
+        file_unique_id: "ph_1-u",
+        width: 8,
+        height: 8,
+      }],
+    });
+    await t.tap("adm:tbset:t1:ban_1");
+    assertEquals(t.changes(), [
+      {
+        method: "PATCH",
+        path: "/events/ev_1/admin",
+        body: {
+          telegram_user_id: 7,
+          banner: { url: "https://cdn.example/a.jpg" },
+        },
+      },
+      {
+        method: "PATCH",
+        path: "/events/ev_1/admin",
+        body: { telegram_user_id: 7, banner: { id: BANNER_ID } },
+      },
+      {
+        method: "PATCH",
+        path: "/events/ev_1/admin",
+        body: {
+          telegram_user_id: 7,
+          banner: { file_id: "ph_1", file_unique_id: "ph_1-u" },
+        },
+      },
+      {
+        method: "PATCH",
+        path: "/templates/t1",
+        body: { telegram_user_id: 7, banner: { id: "ban_1" } },
+      },
+    ]);
+  } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/admin: a file that is not a photo is refused", async () => {
+  const t = setup();
+  try {
+    await t.tap("adm:bsend:ev_1");
+    await t.send({ document: { file_id: "doc", file_unique_id: "doc-u" } });
+    assertEquals(t.changes(), []);
+    assertStringIncludes(t.lastText(), "Send a photo, or an https link");
+  } finally {
+    t.restore();
+  }
+});
+
 Deno.test("/new_template: replaces an unanswered admin question", async () => {
   const t = setup();
   try {
@@ -298,6 +379,28 @@ Deno.test("/new_template: replaces an unanswered admin question", async () => {
     assertStringIncludes(t.lastText(), "Pick a place");
     await t.say("12");
     assertEquals(t.changes(), []);
+  } finally {
+    t.restore();
+  }
+});
+
+Deno.test("/admin: banner buttons of a recurring event fit Telegram's limit", async () => {
+  const t = setup();
+  try {
+    const eventId = `ev_${"a".repeat(32)}`;
+    await t.tap(`adm:banner:${eventId}`);
+    const markup = t.sent.findLast((c) => c.body.reply_markup)?.body
+      .reply_markup as { inline_keyboard: { callback_data: string }[][] };
+    const data = markup.inline_keyboard.flat().map((b) => b.callback_data);
+    for (const value of data) {
+      assertEquals(new TextEncoder().encode(value).length <= 64, true, value);
+    }
+    await t.tap(data[0]);
+    assertEquals(t.changes(), [{
+      method: "PATCH",
+      path: `/events/${eventId}/admin`,
+      body: { telegram_user_id: 7, banner: { id: BANNER_ID } },
+    }]);
   } finally {
     t.restore();
   }

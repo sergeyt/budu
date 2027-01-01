@@ -57,6 +57,7 @@ async function insertOccurrence(
     title: string;
     description: string | null;
     info_url: string | null;
+    banner_id: string | null;
     duration_minutes: number | null;
     capacity: number | null;
     reserve_capacity: number | null;
@@ -76,6 +77,7 @@ async function insertOccurrence(
           title: tpl.title,
           description: tpl.description,
           info_url: tpl.info_url,
+          banner_id: tpl.banner_id,
           start_at: startAt,
           duration_minutes: tpl.duration_minutes,
           place_id: tpl.place_id,
