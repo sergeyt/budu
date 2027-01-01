@@ -8,6 +8,7 @@ vi.mock("@/lib/auth", () => ({ auth: async () => session }));
 
 import { GET as streamBanner } from "@/app/api/banners/[id]/route";
 import { PATCH as changeEvent } from "@/app/api/events/[id]/route";
+import { findNextEventForPlace } from "@/lib/bot/events";
 import { materializeUpcoming } from "@/lib/bot/materialize";
 import { localTimeToDate } from "@/lib/templates";
 import { prisma } from "../helpers/db";
@@ -74,6 +75,21 @@ describe("event banners", () => {
       where: { place_id: place.id },
     });
     expect(events.every((event) => event.banner_id === banner.id)).toBe(true);
+  });
+
+  it("gives /announce_next the photo to post", async () => {
+    const place = await makePlace();
+    const banner = await prisma.placeBanner.create({
+      data: { place_id: place.id, kind: "TELEGRAM", value: "file-next" },
+    });
+    const event = await makeEvent({ place_id: place.id });
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { banner_id: banner.id },
+    });
+    expect((await findNextEventForPlace(place.id))?.banner?.value).toBe(
+      "file-next",
+    );
   });
 
   it("streams a stored Telegram banner and ignores a raw file id", async () => {

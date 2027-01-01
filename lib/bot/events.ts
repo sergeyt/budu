@@ -81,7 +81,7 @@ export async function findNextEventForPlace(
     orderBy: { start_at: "asc" },
     include: eventInclude,
   });
-  return event ? toEventDto(event, false) : null;
+  return event ? toEventDto(event, true) : null;
 }
 
 export async function listUpcomingEvents(
