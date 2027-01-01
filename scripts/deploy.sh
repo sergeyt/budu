@@ -6,10 +6,10 @@
 #   ./scripts/deploy.sh --no-push   # skip local git push
 #   ./scripts/deploy.sh --logs      # follow logs after rebuild
 #
-# Pushes the current branch, SSHs to the VM (same host as `ssh-budu`),
+# Pushes the current branch, SSHs to the VM (key auth, see ~/.ssh/config),
 # then runs scripts/redeploy.sh (git pull --ff-only + compose rebuild).
 # Remote dir: ~/budu. Override:
-#   DEPLOY_HOST=root@1.2.3.4 DEPLOY_DIR=/root/budu SSHPASS=... ./scripts/deploy.sh
+#   DEPLOY_HOST=root@1.2.3.4 DEPLOY_DIR=/root/budu ./scripts/deploy.sh
 
 set -euo pipefail
 
@@ -32,35 +32,10 @@ for arg in "$@"; do
   esac
 done
 
-fill_sshpass_from_budu_alias() {
-  [[ -n "${SSHPASS:-}" ]] && return 0
-  local zshrc="${HOME}/.zshrc"
-  [[ -f "$zshrc" ]] || return 0
-  local line rest
-  line="$(grep -E "^alias ssh-budu=" "$zshrc" | tail -n1 || true)"
-  [[ -n "$line" ]] || return 0
-  rest="${line#*ssh-budu=}"
-  rest="${rest#\'}"
-  rest="${rest%\'}"
-  rest="${rest#\"}"
-  rest="${rest%\"}"
-  if [[ "$rest" =~ sshpass[[:space:]]+-p[[:space:]]+([^[:space:]]+)[[:space:]]+ssh[[:space:]]+([^[:space:]]+) ]]; then
-    export SSHPASS="${BASH_REMATCH[1]}"
-    if [[ -z "${DEPLOY_HOST:-}" ]]; then
-      DEPLOY_HOST="${BASH_REMATCH[2]}"
-    fi
-  fi
-}
-
-fill_sshpass_from_budu_alias
-
 HOST="${DEPLOY_HOST:-root@37.27.240.1}"
 REMOTE_DIR="${DEPLOY_DIR:-/root/budu}"
 
 SSH=(ssh -o StrictHostKeyChecking=accept-new)
-if command -v sshpass >/dev/null 2>&1 && [[ -n "${SSHPASS:-}" ]]; then
-  SSH=(sshpass -e ssh -o StrictHostKeyChecking=accept-new)
-fi
 
 cd "$ROOT"
 
