@@ -1,6 +1,10 @@
 import { type Bot, type Context, InlineKeyboard } from "grammy";
 import { createConversation } from "@grammyjs/conversations";
-import { escapeHtml, formatEventWhen } from "@budu/api-client/announcement";
+import {
+  escapeHtml,
+  formatEventWhen,
+  isPhotoRejected,
+} from "@budu/api-client/announcement";
 import {
   type AdminBookings,
   api,
@@ -24,7 +28,12 @@ const INVITE_PREFIX = "adm_";
  * Buttons carry `adm:<view>:<id>`. They are not signed: the server checks the
  * rights of whoever taps, on every request.
  */
-type View = { text: string; keyboard: InlineKeyboard };
+type View = {
+  text: string;
+  keyboard: InlineKeyboard;
+  /** The banner, shown above the text. */
+  photo?: string;
+};
 
 async function placesView(ctx: BotContext, userId: number): Promise<View> {
   const places = await api.admin.listPlaces(userId);
@@ -100,7 +109,7 @@ async function eventsView(
   };
 }
 
-async function eventText(ctx: BotContext, event: EventRow): Promise<string> {
+async function eventText(ctx: Context, event: EventRow): Promise<string> {
   const participants = await api.events.listParticipants(event.id);
   const count = (status: string) =>
     participants.filter((p) => p.status === status).length;
@@ -117,7 +126,7 @@ async function eventText(ctx: BotContext, event: EventRow): Promise<string> {
   ].join("\n");
 }
 
-async function eventView(ctx: BotContext, eventId: string): Promise<View> {
+async function eventView(ctx: Context, eventId: string): Promise<View> {
   const event = await api.events.findById(eventId);
   if (!event) {
     return {
@@ -137,6 +146,7 @@ async function eventView(ctx: BotContext, eventId: string): Promise<View> {
   }
   return {
     text: await eventText(ctx, event),
+    photo: event.banner?.value,
     keyboard: keyboard.text(
       tr(ctx, "admin.back"),
       `adm:events:${event.place_id}`,
@@ -160,7 +170,10 @@ async function templatesView(
         } · ${tpl.title}`,
         `adm:${tpl.enabled ? "off" : "on"}:${tpl.id}:${placeId}`,
       )
-      .text(tr(ctx, "admin.banner"), `adm:tbanner:${tpl.id}:${placeId}`)
+      .text(
+        `${tr(ctx, "admin.banner")}${tpl.banner ? " ✓" : ""}`,
+        `adm:tbanner:${tpl.id}:${placeId}`,
+      )
       .row();
   }
   return {
@@ -287,13 +300,14 @@ function httpsUrl(text: string): string | null {
 }
 
 async function bannerView(
-  ctx: BotContext,
+  ctx: Context,
   userId: number,
   target: {
     kind: "event" | "template";
     id: string;
     placeId: string;
     back: string;
+    current?: string;
   },
 ): Promise<View> {
   const banners = await api.admin.listBanners(target.placeId, userId);
@@ -316,13 +330,100 @@ async function bannerView(
     .text(tr(ctx, "admin.banner_clear"), `adm:${clearAction}:${target.id}`)
     .row()
     .text(tr(ctx, "admin.back"), target.back);
-  return { text: tr(ctx, "admin.banner_prompt"), keyboard };
+  return {
+    text: tr(ctx, "admin.banner_prompt"),
+    keyboard,
+    photo: target.current,
+  };
 }
 
-async function show(ctx: BotContext, view: View): Promise<void> {
-  await editMenu(ctx, view.text, {
-    parse_mode: "HTML",
+async function templateBannerView(
+  ctx: Context,
+  userId: number,
+  templateId: string,
+  placeId: string,
+): Promise<View> {
+  const { templates } = await api.admin.getPlace(placeId, userId);
+  return await bannerView(ctx, userId, {
+    kind: "template",
+    id: templateId,
+    placeId,
+    back: `adm:tpls:${placeId}`,
+    current: templates.find((tpl) => tpl.id === templateId)?.banner?.value,
+  });
+}
+
+async function sendView(ctx: Context, view: View): Promise<void> {
+  const options = {
+    parse_mode: "HTML" as const,
     reply_markup: view.keyboard,
+  };
+  if (view.photo) {
+    try {
+      await ctx.replyWithPhoto(view.photo, {
+        ...options,
+        caption: view.text,
+      });
+      return;
+    } catch (err) {
+      if (!isPhotoRejected(err)) {
+        throw err;
+      }
+    }
+  }
+  await ctx.reply(view.text, options);
+}
+
+/** Telegram can't edit text into a photo or back, so those are sent anew. */
+async function show(ctx: Context, view: View): Promise<void> {
+  if (!view.photo && !ctx.callbackQuery?.message?.photo) {
+    await editMenu(ctx, view.text, {
+      parse_mode: "HTML",
+      reply_markup: view.keyboard,
+    });
+    return;
+  }
+  await sendView(ctx, view);
+  // The old menu stays if Telegram won't delete it.
+  await ctx.deleteMessage().catch((err) => {
+    console.warn("[admin] menu delete failed", err);
+  });
+}
+
+/** The menu behind an announcement's "⋯" button. */
+export async function handleEventMore(
+  ctx: Context,
+  eventId: string,
+): Promise<void> {
+  const from = ctx.from;
+  // Telegram rejects `web_app` buttons outside private chats.
+  if (!from || ctx.chat?.type !== "private") {
+    return;
+  }
+  const event = await api.events.findById(eventId);
+  if (!event) {
+    await ctx.reply(tr(ctx, "start.event_not_found"));
+    return;
+  }
+  const keyboard = new InlineKeyboard();
+  const base = webAppBaseUrl();
+  if (base.startsWith("https://")) {
+    keyboard.webApp(tr(ctx, "more.open"), `${base}/tg/events/${eventId}`).row();
+  }
+  if (event.status !== "CANCELLED") {
+    const places = await api.admin.listPlaces(from.id);
+    if (places.some((place) => place.id === event.place_id)) {
+      keyboard.text(tr(ctx, "admin.banner"), `adm:banner:${eventId}`);
+    }
+  }
+  await sendView(ctx, {
+    text: `🏓 <b>${escapeHtml(event.title)}</b> — ${
+      escapeHtml(event.place_name)
+    }\n🗓 ${
+      formatEventWhen(event.start_at, event.place_timezone, localeFrom(ctx))
+    }`,
+    photo: event.banner?.value,
+    keyboard,
   });
 }
 
@@ -403,20 +504,13 @@ async function handleMenuTap(ctx: BotContext): Promise<void> {
             id: event.id,
             placeId: event.place_id,
             back: `adm:event:${event.id}`,
+            current: event.banner?.value,
           }),
         );
         break;
       }
       case "tbanner":
-        await show(
-          ctx,
-          await bannerView(ctx, from.id, {
-            kind: "template",
-            id,
-            placeId,
-            back: `adm:tpls:${placeId}`,
-          }),
-        );
+        await show(ctx, await templateBannerView(ctx, from.id, id, placeId));
         break;
       case "bset": {
         const event = await api.events.findById(id);
@@ -435,7 +529,10 @@ async function handleMenuTap(ctx: BotContext): Promise<void> {
         const saved = await api.admin.setTemplateBanner(id, from.id, {
           id: placeId,
         });
-        await show(ctx, await templatesView(ctx, from.id, saved.place_id));
+        await show(
+          ctx,
+          await templateBannerView(ctx, from.id, id, saved.place_id),
+        );
         break;
       }
       case "bclear":
@@ -444,7 +541,10 @@ async function handleMenuTap(ctx: BotContext): Promise<void> {
         break;
       case "tbclear": {
         const saved = await api.admin.setTemplateBanner(id, from.id, null);
-        await show(ctx, await templatesView(ctx, from.id, saved.place_id));
+        await show(
+          ctx,
+          await templateBannerView(ctx, from.id, id, saved.place_id),
+        );
         break;
       }
       case "bsend":
@@ -501,22 +601,23 @@ export function parseCapacity(text: string): { value: number | null } | null {
   return /^\d+$/.test(text) && value <= 2_147_483_647 ? { value } : null;
 }
 
-/** Run a change, then report the outcome in the chat. */
-async function runChange(
+/** Run a change, then report the outcome in the chat. Null if it failed. */
+async function runChange<T>(
   conversation: BotConversation,
   ctx: Context,
   doneKey: string,
-  change: () => Promise<unknown>,
-): Promise<void> {
-  const text = await conversation.external(async () => {
+  change: () => Promise<T>,
+): Promise<{ result: T } | null> {
+  const { done, text } = await conversation.external(async () => {
     try {
-      await change();
-      return tr(ctx, doneKey);
+      const result = await change();
+      return { done: { result }, text: tr(ctx, doneKey) };
     } catch (err) {
-      return errorText(ctx, err);
+      return { done: null, text: errorText(ctx, err) };
     }
   });
   await ctx.reply(text);
+  return done;
 }
 
 async function capacityConversation(
@@ -648,7 +749,7 @@ async function bannerConversation(
   if (!choice) {
     return;
   }
-  await runChange(
+  const saved = await runChange(
     conversation,
     ctx,
     "admin.banner_saved",
@@ -657,6 +758,16 @@ async function bannerConversation(
         ? api.admin.setTemplateBanner(targetId, from.id, choice)
         : api.admin.setEventBanner(targetId, from.id, choice),
   );
+  if (!saved) {
+    return;
+  }
+  // Show the banner where it now is.
+  const view = await conversation.external(() =>
+    action === "tbsend"
+      ? templateBannerView(ctx, from.id, targetId, saved.result.place_id)
+      : eventView(ctx, targetId)
+  );
+  await sendView(ctx, view);
 }
 
 export function registerAdminMenu(bot: Bot<BotContext>): void {

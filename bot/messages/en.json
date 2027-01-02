@@ -117,10 +117,14 @@
     "not_registered": "You were not registered"
   },
   "keyboard": {
+    "more": "⋯",
     "register": "✅ I'm in",
     "waitlist": "⏳ Waitlist",
     "cancel": "❌ Cancel",
     "list": "📋 List"
+  },
+  "more": {
+    "open": "📱 Open the app"
   },
   "days": {
     "every": "Every day"

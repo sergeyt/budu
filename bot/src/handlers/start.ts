@@ -1,9 +1,13 @@
 import type { Bot, Context } from "grammy";
 import type { BotContext } from "@/context.ts";
 import { api } from "@/api/client.ts";
-import { handleAdminInvite, parseInvitePayload } from "@/handlers/admin.ts";
+import {
+  handleAdminInvite,
+  handleEventMore,
+  parseInvitePayload,
+} from "@/handlers/admin.ts";
 import { handleLogin, parseLoginPayload } from "@/handlers/login.ts";
-import { buildAnnouncement } from "@/services/announce.ts";
+import { buildAnnouncement, MORE_PREFIX } from "@/services/announce.ts";
 import { canRegisterNow } from "@/services/registrationWindow.ts";
 import { tr } from "@/i18n.ts";
 
@@ -84,6 +88,11 @@ export function handleStart(bot: Bot<BotContext>) {
     const inviteToken = parseInvitePayload(payload);
     if (inviteToken) {
       await handleAdminInvite(ctx, inviteToken);
+      return;
+    }
+
+    if (payload?.startsWith(MORE_PREFIX)) {
+      await handleEventMore(ctx, payload.slice(MORE_PREFIX.length));
       return;
     }
 

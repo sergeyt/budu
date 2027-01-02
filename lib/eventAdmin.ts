@@ -62,6 +62,46 @@ export async function changeEvent(
   return event;
 }
 
+/**
+ * Give a template's new banner to its upcoming events, except those with a
+ * banner of their own. Call before saving the template, in the same
+ * transaction. Returns the changed events, for `refreshLater`.
+ */
+export async function carryBannerToEvents(
+  tx: Prisma.TransactionClient,
+  templateId: string,
+  bannerId: string | null,
+): Promise<string[]> {
+  const { banner_id: previous } = await tx.eventTemplate.findUniqueOrThrow({
+    where: { id: templateId },
+    select: { banner_id: true },
+  });
+  if (!previous && !bannerId) {
+    return [];
+  }
+  const events = await tx.event.updateManyAndReturn({
+    where: {
+      template_id: templateId,
+      status: "SCHEDULED",
+      start_at: { gt: new Date() },
+      OR: [{ banner_id: null }, { banner_id: previous }],
+    },
+    data: { banner_id: bannerId },
+    select: { id: true },
+  });
+  return events.map((event) => event.id);
+}
+
+/** Update posted announcements once the response is sent. */
+export function refreshLater(eventIds: string[]) {
+  after(async () => {
+    // One at a time, to stay under Telegram's flood limit.
+    for (const eventId of eventIds) {
+      await refreshAnnouncements(eventId);
+    }
+  });
+}
+
 /** A time without an offset, as from a form field, is the venue's own. */
 async function parseStartAt(eventId: string, raw: string): Promise<Date> {
   const current = await prisma.event.findUnique({

@@ -8,6 +8,7 @@ vi.mock("@/lib/auth", () => ({ auth: async () => session }));
 
 import { GET as streamBanner } from "@/app/api/banners/[id]/route";
 import { PATCH as changeEvent } from "@/app/api/events/[id]/route";
+import { PATCH as changeTemplate } from "@/app/api/templates/[id]/route";
 import { findNextEventForPlace } from "@/lib/bot/events";
 import { materializeUpcoming } from "@/lib/bot/materialize";
 import { localTimeToDate } from "@/lib/templates";
@@ -75,6 +76,75 @@ describe("event banners", () => {
       where: { place_id: place.id },
     });
     expect(events.every((event) => event.banner_id === banner.id)).toBe(true);
+  });
+
+  it("carries a template banner to upcoming events without their own", async () => {
+    const admin = await makeUser();
+    const place = await makePlace();
+    await makePlaceAdmin(admin.id, place.id);
+    const banner = (name: string) =>
+      prisma.placeBanner.create({
+        data: {
+          place_id: place.id,
+          kind: "URL",
+          value: `https://cdn.example/${name}.jpg`,
+        },
+      });
+    const [first, second, custom] = [
+      await banner("first"),
+      await banner("second"),
+      await banner("custom"),
+    ];
+    const template = await prisma.eventTemplate.create({
+      data: {
+        place_id: place.id,
+        title: "Weekly",
+        days_of_week: [1],
+        local_time: localTimeToDate("19:00"),
+      },
+    });
+    const event = async (data: {
+      banner_id?: string;
+      status?: "CANCELLED";
+      start_at?: Date;
+    }) => {
+      const { id } = await makeEvent({ place_id: place.id });
+      await prisma.event.update({
+        where: { id },
+        data: { template_id: template.id, ...data },
+      });
+      return id;
+    };
+    const ids = [
+      await event({ start_at: new Date(Date.now() + 86_400_000) }),
+      await event({
+        start_at: new Date(Date.now() + 2 * 86_400_000),
+        banner_id: custom.id,
+      }),
+      await event({
+        start_at: new Date(Date.now() + 3 * 86_400_000),
+        status: "CANCELLED",
+      }),
+      await event({ start_at: new Date(Date.now() - 86_400_000) }),
+    ];
+    session.user = { id: admin.id, role: "USER" };
+    const set = async (bannerId: string | null) => {
+      const res = await changeTemplate(
+        new NextRequest("http://localhost/x", {
+          method: "PATCH",
+          body: JSON.stringify({ banner_id: bannerId }),
+        }),
+        { params: Promise.resolve({ id: template.id }) },
+      );
+      expect(res.status).toBe(200);
+      const rows = await prisma.event.findMany({
+        where: { id: { in: ids } },
+      });
+      return ids.map((id) => rows.find((row) => row.id === id)?.banner_id);
+    };
+    expect(await set(first.id)).toEqual([first.id, custom.id, null, null]);
+    expect(await set(second.id)).toEqual([second.id, custom.id, null, null]);
+    expect(await set(null)).toEqual([null, custom.id, null, null]);
   });
 
   it("gives /announce_next the photo to post", async () => {

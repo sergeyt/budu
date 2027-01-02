@@ -3,6 +3,7 @@ import { isPlaceAdmin, isSuperAdmin, requireUser } from "@/lib/api-auth";
 import { resolveBannerId, toPublicBanner } from "@/lib/banners";
 import { UpdateEventTemplate } from "@/lib/validation";
 import { errorMiddleware, errors } from "@/lib/error";
+import { carryBannerToEvents, refreshLater } from "@/lib/eventAdmin";
 import { lockActivePlace, rejectArchived } from "@/lib/places";
 import { localTimeToDate } from "@/lib/templates";
 
@@ -50,8 +51,12 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
     banner_id: d.banner_id,
     banner_url: d.banner_url,
   });
+  let eventIds: string[] = [];
   const updated = await prisma.$transaction(async (tx) => {
     await lockActivePlace(tx, placeId);
+    if (bannerId !== undefined) {
+      eventIds = await carryBannerToEvents(tx, id, bannerId);
+    }
     return await tx.eventTemplate.update({
       where: { id },
       include: { banner: { select: { id: true, kind: true, value: true } } },
@@ -78,6 +83,7 @@ export const PATCH = errorMiddleware<Params>(async (req, ctx) => {
       },
     });
   });
+  refreshLater(eventIds);
   const { banner, ...rest } = updated;
   return { ...rest, banner: banner ? toPublicBanner(banner) : null };
 });

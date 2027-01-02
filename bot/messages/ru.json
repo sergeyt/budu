@@ -117,10 +117,14 @@
     "not_registered": "Записи не было"
   },
   "keyboard": {
+    "more": "⋯",
     "register": "✅ Я иду",
     "waitlist": "⏳ Резерв",
     "cancel": "❌ Отмена",
     "list": "📋 Список"
+  },
+  "more": {
+    "open": "📱 Открыть приложение"
   },
   "days": {
     "every": "Каждый день"

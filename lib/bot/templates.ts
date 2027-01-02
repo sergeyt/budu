@@ -5,26 +5,30 @@ import { isTelegramUserPlaceAdmin } from "@/lib/bot/admin";
 import { toPublicBanner } from "@/lib/banners";
 import type { TemplateDto } from "@/lib/bot/types";
 
-export function toTemplateDto(row: {
-  id: string;
-  place_id: string;
-  title: string;
-  description: string | null;
-  info_url: string | null;
-  banner: {
+export function toTemplateDto(
+  row: {
     id: string;
-    kind: "URL" | "TELEGRAM";
-    value: string;
-  } | null;
-  days_of_week: number[];
-  local_time: Date;
-  duration_minutes: number | null;
-  capacity: number | null;
-  reserve_capacity: number | null;
-  announce_offset_minutes: number;
-  enabled: boolean;
-  place: { name: string; timezone: string };
-}): TemplateDto {
+    place_id: string;
+    title: string;
+    description: string | null;
+    info_url: string | null;
+    banner: {
+      id: string;
+      kind: "URL" | "TELEGRAM";
+      value: string;
+    } | null;
+    days_of_week: number[];
+    local_time: Date;
+    duration_minutes: number | null;
+    capacity: number | null;
+    reserve_capacity: number | null;
+    announce_offset_minutes: number;
+    enabled: boolean;
+    place: { name: string; timezone: string };
+  },
+  /** Telegram file ids are for the bot's admin menu only. */
+  includeValue = false,
+): TemplateDto {
   return {
     id: row.id,
     place_id: row.place_id,
@@ -33,7 +37,12 @@ export function toTemplateDto(row: {
     title: row.title,
     description: row.description,
     info_url: row.info_url,
-    banner: row.banner ? toPublicBanner(row.banner) : null,
+    banner: row.banner
+      ? {
+          ...toPublicBanner(row.banner),
+          ...(includeValue && { value: row.banner.value }),
+        }
+      : null,
     days_of_week: row.days_of_week,
     local_time: `${dateToLocalTime(row.local_time)}:00`,
     duration_minutes: row.duration_minutes,
@@ -55,7 +64,7 @@ export async function listActiveTemplates(): Promise<TemplateDto[]> {
     include: templateInclude,
     orderBy: [{ place: { name: "asc" } }, { title: "asc" }],
   });
-  return rows.map(toTemplateDto);
+  return rows.map((row) => toTemplateDto(row));
 }
 
 export async function listTemplatesForChat(
@@ -74,7 +83,7 @@ export async function listTemplatesForChat(
     include: templateInclude,
     orderBy: [{ place: { name: "asc" } }, { title: "asc" }],
   });
-  return rows.map(toTemplateDto);
+  return rows.map((row) => toTemplateDto(row));
 }
 
 export async function listTemplatesForPlace(
@@ -85,7 +94,7 @@ export async function listTemplatesForPlace(
     include: templateInclude,
     orderBy: [{ days_of_week: "asc" }, { local_time: "asc" }],
   });
-  return rows.map(toTemplateDto);
+  return rows.map((row) => toTemplateDto(row, true));
 }
 
 export async function createTemplateForTelegramAdmin(input: {

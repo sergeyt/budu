@@ -21,6 +21,9 @@ const EDIT_DEBOUNCE_MS = 5_000;
 
 const pendingRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
 
+/** `t.me/<bot>?start=more_<eventId>` opens an event's extra actions. */
+export const MORE_PREFIX = "more_";
+
 export type KeyboardTarget = { chat_id: number | string; botUsername: string };
 
 /**
@@ -70,6 +73,12 @@ export async function buildKeyboard(
       [
         { text: t(locale, "keyboard.cancel"), callback_data: can },
         list,
+        // A keyboard is the same for everyone, so the extras are in the DM.
+        {
+          text: t(locale, "keyboard.more"),
+          url:
+            `https://t.me/${target.botUsername}?start=${MORE_PREFIX}${eventId}`,
+        },
       ],
     ],
   };

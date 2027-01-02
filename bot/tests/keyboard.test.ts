@@ -41,3 +41,16 @@ Deno.test("list button: never web_app in groups or channels", async () => {
     cfg.MINI_APP_SHORT_NAME = original;
   }
 });
+
+Deno.test("more button: a link to the bot's chat, everywhere", async () => {
+  for (const chatId of ["42", "-1001234567890"]) {
+    const { inline_keyboard } = await buildKeyboard("ev_1", {
+      chat_id: chatId,
+      botUsername: "budu_bot",
+    });
+    assertEquals(inline_keyboard[1][2], {
+      text: "⋯",
+      url: "https://t.me/budu_bot?start=more_ev_1",
+    });
+  }
+});
