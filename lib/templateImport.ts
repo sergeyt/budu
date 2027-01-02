@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { upsertUrlBanner } from "@/lib/banners";
+import { carryBannerToEvents, refreshLater } from "@/lib/eventAdmin";
 import { lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 import { localTimeToDate } from "@/lib/templates";
@@ -46,6 +47,7 @@ export async function importTemplatesMarkdown(
   });
   const existingIds = new Set(existing.map((t) => t.id));
 
+  const eventIds: string[] = [];
   const result = await prisma.$transaction(async (tx) => {
     await lockActivePlace(tx, placeId);
     let created = 0;
@@ -56,6 +58,9 @@ export async function importTemplatesMarkdown(
       const data = toPrismaData(entry);
       const bannerId = await bannerIdForImport(tx, placeId, entry.banner_url);
       if (entry.id && existingIds.has(entry.id)) {
+        if (bannerId !== undefined) {
+          eventIds.push(...(await carryBannerToEvents(tx, entry.id, bannerId)));
+        }
         await tx.eventTemplate.update({
           where: { id: entry.id },
           data: {
@@ -103,6 +108,7 @@ export async function importTemplatesMarkdown(
     return { created, updated, deleted, templates };
   });
 
+  refreshLater(eventIds);
   return { ok: true, result };
 }
 

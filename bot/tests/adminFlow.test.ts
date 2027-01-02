@@ -405,3 +405,55 @@ Deno.test("/admin: banner buttons of a recurring event fit Telegram's limit", as
     t.restore();
   }
 });
+
+Deno.test("/admin: the event screen shows its banner", async () => {
+  const t = setup();
+  const url = "https://cdn.example/a.jpg";
+  Object.assign(EVENT, { banner: { id: BANNER_ID, kind: "URL", value: url } });
+  try {
+    await t.tap("adm:event:ev_1");
+    const photo = t.sent.find((c) => c.method === "sendPhoto");
+    assertEquals(photo?.body.photo, url);
+    assertStringIncludes(String(photo?.body.caption), "Registered: 0 of 10");
+    assertEquals(t.sent.some((c) => c.method === "deleteMessage"), true);
+  } finally {
+    delete (EVENT as { banner?: unknown }).banner;
+    t.restore();
+  }
+});
+
+Deno.test("⋯ menu: only an admin of the place can change the banner", async () => {
+  const t = setup();
+  try {
+    const buttons = () =>
+      JSON.stringify(
+        t.sent.findLast((c) => c.method === "sendMessage")?.body.reply_markup,
+      );
+    await t.say("/start more_ev_1");
+    assertStringIncludes(buttons(), "adm:banner:ev_1");
+    Object.assign(EVENT, { place_id: "other" });
+    await t.say("/start more_ev_1");
+    assertEquals(buttons().includes("adm:banner"), false);
+  } finally {
+    Object.assign(EVENT, { place_id: PLACE.id });
+    t.restore();
+  }
+});
+
+Deno.test("/admin: text too long for a caption is sent without the photo", async () => {
+  const t = setup();
+  const title = EVENT.title;
+  Object.assign(EVENT, {
+    title: "t".repeat(1100),
+    banner: { id: BANNER_ID, kind: "URL", value: "https://cdn.example/a.jpg" },
+  });
+  try {
+    await t.tap("adm:event:ev_1");
+    assertEquals(t.sent.some((c) => c.method === "sendPhoto"), false);
+    assertStringIncludes(t.lastText(), "Registered: 0 of 10");
+  } finally {
+    delete (EVENT as { banner?: unknown }).banner;
+    Object.assign(EVENT, { title });
+    t.restore();
+  }
+});

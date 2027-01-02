@@ -3,6 +3,7 @@ import { isTelegramUserPlaceAdmin } from "@/lib/bot/admin";
 import { resolveBannerAssignment } from "@/lib/banners";
 import { botRoute } from "@/lib/bot-api-route";
 import { errors } from "@/lib/error";
+import { carryBannerToEvents, refreshLater } from "@/lib/eventAdmin";
 import { lockActivePlace } from "@/lib/places";
 import { prisma } from "@/lib/prisma";
 import { BannerAssignment } from "@/lib/validation";
@@ -42,8 +43,12 @@ export const PATCH = botRoute<Params>(async (req, ctx) => {
     banner === undefined
       ? undefined
       : await resolveBannerAssignment(template.place_id, banner);
+  let eventIds: string[] = [];
   await prisma.$transaction(async (tx) => {
     await lockActivePlace(tx, template.place_id);
+    if (bannerId !== undefined) {
+      eventIds = await carryBannerToEvents(tx, id, bannerId);
+    }
     await tx.eventTemplate.update({
       where: { id },
       data: {
@@ -52,5 +57,6 @@ export const PATCH = botRoute<Params>(async (req, ctx) => {
       },
     });
   });
+  refreshLater(eventIds);
   return { ok: true, place_id: template.place_id };
 });

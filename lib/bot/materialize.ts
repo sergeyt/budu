@@ -57,7 +57,6 @@ async function insertOccurrence(
     title: string;
     description: string | null;
     info_url: string | null;
-    banner_id: string | null;
     duration_minutes: number | null;
     capacity: number | null;
     reserve_capacity: number | null;
@@ -71,13 +70,20 @@ async function insertOccurrence(
       if (!(await holdPlace(tx, tpl.place_id))) {
         return false;
       }
+      // The template was read earlier; its banner may have changed since.
+      const [current] = await tx.$queryRaw<{ banner_id: string | null }[]>`
+        SELECT banner_id FROM event_templates WHERE id = ${tpl.id} FOR SHARE
+      `;
+      if (!current) {
+        return false;
+      }
       await tx.event.create({
         data: {
           id,
           title: tpl.title,
           description: tpl.description,
           info_url: tpl.info_url,
-          banner_id: tpl.banner_id,
+          banner_id: current.banner_id,
           start_at: startAt,
           duration_minutes: tpl.duration_minutes,
           place_id: tpl.place_id,
