@@ -72,10 +72,12 @@ export async function carryBannerToEvents(
   templateId: string,
   bannerId: string | null,
 ): Promise<string[]> {
-  const { banner_id: previous } = await tx.eventTemplate.findUniqueOrThrow({
-    where: { id: templateId },
-    select: { banner_id: true },
-  });
+  // Locked, so another banner change or a new event can't slip in between.
+  const [template] = await tx.$queryRaw<{ banner_id: string | null }[]>`
+    SELECT banner_id FROM event_templates
+    WHERE id = ${templateId} FOR NO KEY UPDATE
+  `;
+  const previous = template?.banner_id ?? null;
   if (!previous && !bannerId) {
     return [];
   }

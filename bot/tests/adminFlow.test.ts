@@ -439,3 +439,21 @@ Deno.test("⋯ menu: only an admin of the place can change the banner", async ()
     t.restore();
   }
 });
+
+Deno.test("/admin: text too long for a caption is sent without the photo", async () => {
+  const t = setup();
+  const title = EVENT.title;
+  Object.assign(EVENT, {
+    title: "t".repeat(1100),
+    banner: { id: BANNER_ID, kind: "URL", value: "https://cdn.example/a.jpg" },
+  });
+  try {
+    await t.tap("adm:event:ev_1");
+    assertEquals(t.sent.some((c) => c.method === "sendPhoto"), false);
+    assertStringIncludes(t.lastText(), "Registered: 0 of 10");
+  } finally {
+    delete (EVENT as { banner?: unknown }).banner;
+    Object.assign(EVENT, { title });
+    t.restore();
+  }
+});

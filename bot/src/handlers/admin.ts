@@ -1,6 +1,7 @@
 import { type Bot, type Context, InlineKeyboard } from "grammy";
 import { createConversation } from "@grammyjs/conversations";
 import {
+  CAPTION_LIMIT,
   escapeHtml,
   formatEventWhen,
   isPhotoRejected,
@@ -358,7 +359,8 @@ async function sendView(ctx: Context, view: View): Promise<void> {
     parse_mode: "HTML" as const,
     reply_markup: view.keyboard,
   };
-  if (view.photo) {
+  // A long title can outgrow a caption, which holds less than a message.
+  if (view.photo && view.text.length <= CAPTION_LIMIT) {
     try {
       await ctx.replyWithPhoto(view.photo, {
         ...options,

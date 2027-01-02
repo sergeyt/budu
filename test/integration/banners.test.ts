@@ -11,6 +11,7 @@ import { PATCH as changeEvent } from "@/app/api/events/[id]/route";
 import { PATCH as changeTemplate } from "@/app/api/templates/[id]/route";
 import { findNextEventForPlace } from "@/lib/bot/events";
 import { materializeUpcoming } from "@/lib/bot/materialize";
+import { importTemplatesMarkdown } from "@/lib/templateImport";
 import { localTimeToDate } from "@/lib/templates";
 import { prisma } from "../helpers/db";
 import {
@@ -145,6 +146,23 @@ describe("event banners", () => {
     expect(await set(first.id)).toEqual([first.id, custom.id, null, null]);
     expect(await set(second.id)).toEqual([second.id, custom.id, null, null]);
     expect(await set(null)).toEqual([null, custom.id, null, null]);
+
+    const imported = await importTemplatesMarkdown(
+      place.id,
+      [
+        "# Weekly",
+        "```meta",
+        `id: ${template.id}`,
+        "when: Mon 19:00",
+        "banner: https://cdn.example/first.jpg",
+        "```",
+      ].join("\n"),
+      { prune: false },
+    );
+    expect(imported.ok).toBe(true);
+    expect(
+      (await prisma.event.findUnique({ where: { id: ids[0] } }))?.banner_id,
+    ).toBe(first.id);
   });
 
   it("gives /announce_next the photo to post", async () => {
